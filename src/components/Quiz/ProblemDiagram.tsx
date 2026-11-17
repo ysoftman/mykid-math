@@ -7,6 +7,7 @@ import type {
 } from '../../types/math';
 import { BlockDiagram } from './BlockDiagram';
 import { GraphDiagram } from './GraphDiagram';
+import { RoundSolidDiagram } from './RoundSolidDiagram';
 
 const SHAPE_POINTS: Record<SymmetryFigureId, string> = {
   square: '42,30 158,30 158,146 42,146',
@@ -382,5 +383,6 @@ export const ProblemDiagram: React.FC<{ visual: ProblemVisual }> = ({ visual }) 
   if (visual.kind === 'cuboid') return <CuboidDiagram {...visual} />;
   if (visual.kind === 'ratio-graph') return <GraphDiagram {...visual} />;
   if (visual.kind === 'block-stack') return <BlockDiagram {...visual} />;
+  if (visual.kind === 'round-solid') return <RoundSolidDiagram {...visual} />;
   return <CongruentTrianglesDiagram {...visual} />;
 };

@@ -1,0 +1,260 @@
+import { expect, test } from 'bun:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { RoundSolidDiagram } from '../../components/Quiz/RoundSolidDiagram';
+import type { Difficulty, ProblemVisual } from '../../types/math';
+import { generateRoundSolidsProblem } from './roundSolids';
+
+type Visual = Extract<ProblemVisual, { kind: 'round-solid' }>;
+
+const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
+const RUNS = 600;
+const COMPARE = '원기둥, 원뿔, 구 비교';
+const SUBTOPICS: Record<Difficulty, string[]> = {
+  easy: [
+    '원기둥의 구성 요소',
+    '원뿔의 구성 요소',
+    '밑면의 지름과 반지름',
+    '구의 지름과 반지름',
+    '원뿔의 모선과 높이',
+    COMPARE,
+  ],
+  medium: [
+    '전개도에서 옆면의 가로',
+    '전개도에서 옆면의 세로',
+    '돌려서 만든 입체도형',
+    '구의 지름과 반지름',
+    '원뿔의 모선과 높이',
+    COMPARE,
+  ],
+  hard: [
+    '옆면의 가로로 밑면의 지름·반지름 구하기',
+    '원기둥의 옆면의 넓이',
+    '전개도의 둘레',
+    '원기둥의 겉넓이',
+    '원기둥의 부피',
+    '돌려 만든 원기둥의 전개도',
+  ],
+};
+
+// Written out by hand, independent of the generator's own table
+const TRUE_FOR: Record<string, string[]> = {
+  '밑면이 2개인': ['원기둥'],
+  '밑면이 1개인': ['원뿔'],
+  '밑면이 없는': ['구'],
+  '밑면이 있는': ['원기둥', '원뿔'],
+  '평평한 면이 있는': ['원기둥', '원뿔'],
+  '굽은 면이 있는': ['원기둥', '원뿔', '구'],
+  '뾰족한 꼭짓점이 있는': ['원뿔'],
+  '뾰족한 꼭짓점이 없는': ['원기둥', '구'],
+  '위에서 본 모양이 원인': ['원기둥', '원뿔', '구'],
+  '앞에서 본 모양이 직사각형인': ['원기둥'],
+  '앞에서 본 모양이 삼각형인': ['원뿔'],
+  '옆에서 본 모양이 삼각형인': ['원뿔'],
+  '옆에서 본 모양이 원인': ['구'],
+  '어느 방향에서 보아도 모양이 원인': ['구'],
+  '직사각형 모양의 종이를 한 변을 기준으로 한 바퀴 돌려 만든': ['원기둥'],
+  '직각삼각형 모양의 종이를 직각을 낀 한 변을 기준으로 한 바퀴 돌려 만든': ['원뿔'],
+  '반원 모양의 종이를 지름을 기준으로 한 바퀴 돌려 만든': ['구'],
+};
+
+const PI_NOTE = / \(단, 원주율은 (3|3\.1|3\.14)으?로 계산합니다\)$/;
+const numbers = (text: string) => (text.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+const length = (label?: string) => Number(label?.replace('cm', ''));
+
+// The answer worked out again from the question and the picture only
+function solve(question: string, subtopic: string, visual?: Visual): number {
+  const pi = Number(question.match(PI_NOTE)?.[1]);
+  const body = question.replace(PI_NOTE, '');
+  const n = numbers(body);
+  const labels = visual?.labels ?? {};
+  // "반지름이 5cm인 ..." gives a radius and asks for the diameter, and the other way round
+  const double = () => (/^(밑면의 )?반지름이|중심에서 .*거리가/.test(body) ? n[0] * 2 : n[0] / 2);
+
+  switch (subtopic) {
+    case '원기둥의 구성 요소':
+      if (body.includes('거리가')) return n[0];
+      return body.includes('더하면') ? 3 : body.includes('옆면은 몇') ? 1 : 2;
+    case '원뿔의 구성 요소':
+      if (body.includes('길이가')) return n[0];
+      return body.includes('더하면') ? 2 : 1;
+    case '밑면의 지름과 반지름':
+    case '구의 지름과 반지름':
+      return double();
+    case '원뿔의 모선과 높이': {
+      const [r, h, l] = [labels.radius, labels.height, labels.slant].map(length);
+      // A right triangle of radius, height and slant, so the slant is the longest
+      expect(r * r + h * h).toBe(l * l);
+      expect(visual?.size).toEqual([r, h]);
+      return body.includes('모선') ? l : body.includes('지름') ? r * 2 : h;
+    }
+    case COMPARE: {
+      const choice = body.match(/^(.+) 도형은 ① (.+), ② (.+), ③ (.+) 중 몇 번인가요\?$/);
+      if (choice) {
+        const [, clue, ...options] = choice;
+        expect([...options].sort()).toEqual(['구', '원기둥', '원뿔']);
+        const right = options.filter((o) => TRUE_FOR[clue].includes(o));
+        expect(right).toHaveLength(1);
+        return options.indexOf(right[0]) + 1;
+      }
+      const [, clue] = body.match(/^원기둥, 원뿔, 구 중에서 (.+) 도형은 모두 몇 개인가요\?$/) ?? [];
+      return TRUE_FOR[clue].length;
+    }
+    case '전개도에서 옆면의 가로': {
+      const diameter = body.includes('반지름이') ? n[0] * 2 : n[0];
+      expect((visual?.size?.[0] ?? 0) * 2).toBe(diameter);
+      expect(labels.width).toBe('?');
+      return diameter * pi;
+    }
+    case '옆면의 가로로 밑면의 지름·반지름 구하기': {
+      expect(labels.width).toBe(`${n[0]}cm`);
+      expect(labels[body.includes('반지름은') ? 'radius' : 'diameter']).toBe('?');
+      const diameter = n[0] / pi;
+      return body.includes('반지름은') ? diameter / 2 : diameter;
+    }
+    case '전개도에서 옆면의 세로':
+      return body.includes('가로가') ? n[1] : n[0];
+    case '돌려서 만든 입체도형': {
+      if (body.includes('반원')) return double();
+      // The side the paper turns around is the height, the other side the radius of the base
+      const [radius, height] = body.includes('가로를 기준') ? [n[1], n[0]] : [n[0], n[1]];
+      expect(radius).not.toBe(height);
+      expect(visual?.size).toEqual([radius, height]);
+      expect(visual?.solid).toBe(body.includes('직사각형') ? 'cylinder' : 'cone');
+      const [key, answer] = body.includes('밑면의 반지름은')
+        ? ['radius', radius]
+        : body.includes('밑면의 지름은')
+          ? ['diameter', radius * 2]
+          : ['height', height];
+      expect(labels).toEqual({ [key]: '?' });
+      return answer;
+    }
+    case '돌려 만든 원기둥의 전개도':
+      expect(visual?.size).toEqual([n[0], n[1]]);
+      return n[0] * 2 * pi;
+    case '원기둥의 옆면의 넓이':
+      return n[0] * 2 * pi * n[1];
+    case '전개도의 둘레':
+      return body.includes('옆면인 직사각형') ? (n[0] * pi + n[1]) * 2 : n[0] * pi * 4 + n[1] * 2;
+    case '원기둥의 겉넓이':
+      return n[0] * n[0] * pi * 2 + n[0] * 2 * pi * n[1];
+    case '원기둥의 부피':
+      return n[0] * n[0] * pi * n[1];
+  }
+  throw new Error(`unknown subtopic: ${subtopic}`);
+}
+
+test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficulty) => {
+  const seen = new Set<string>();
+  const questions = new Set<string>();
+  for (let i = 0; i < RUNS; i++) {
+    const p = generateRoundSolidsProblem(difficulty);
+    seen.add(p.subtopic);
+    questions.add(p.question);
+    const answer = p.correctAnswer as number;
+    const visual = p.visual as Visual | undefined;
+    expect(p.topicId).toBe('roundSolids');
+    expect(p.answerType).toBe('number');
+    expect(JSON.stringify(p)).not.toMatch(/NaN|undefined|Infinity/);
+    expect(p.question).not.toContain('\n');
+    expect(Number.isFinite(answer) && answer > 0).toBe(true);
+    // At most two decimal places, as in 6.28
+    expect(Math.round(answer * 100) / 100).toBe(answer);
+    expect(Math.max(answer, ...numbers(p.question))).toBeLessThanOrEqual(200);
+
+    expect(solve(p.question, p.subtopic, visual)).toBeCloseTo(answer, 9);
+
+    // 원주율 is stated whenever it is needed, and easy combinations only below hard
+    const pi = Number(p.question.match(PI_NOTE)?.[1]);
+    const needsPi = /옆면의 가로|넓이|둘레|부피|전개도$/.test(p.subtopic);
+    expect(p.question.includes('원주율')).toBe(needsPi);
+    if (needsPi) {
+      expect([3, 3.1, 3.14]).toContain(pi);
+      if (/넓이|둘레|부피|돌려/.test(p.subtopic)) expect(pi).toBe(3);
+      if (pi !== 3 && difficulty !== 'hard')
+        expect([10, 20]).toContain((visual?.size?.[0] ?? 0) * 2);
+    }
+
+    if (p.subtopic === COMPARE) {
+      expect(visual).toBeUndefined();
+      expect(p.explanations.at(-1)?.content).toMatch(new RegExp(`${answer}(번|개)`));
+      continue;
+    }
+    // Every other problem shows a picture whose lengths are the ones in the question
+    expect(visual?.kind).toBe('round-solid');
+    if (!visual) continue;
+    for (const label of Object.values(visual.labels ?? {})) {
+      expect(label).toMatch(/^(\?|\d+(\.\d+)?cm)$/);
+      if (label !== '?' && p.subtopic !== '원뿔의 모선과 높이') expect(p.question).toContain(label);
+    }
+    expect(renderToStaticMarkup(createElement(RoundSolidDiagram, visual))).toContain('<svg');
+  }
+
+  expect([...seen].sort()).toEqual([...SUBTOPICS[difficulty]].sort());
+  expect(questions.size).toBeGreaterThan(40);
+});
+
+test('compare clues cover every solid and both question forms', () => {
+  const forms = new Set<string>();
+  const answers = new Set<string>();
+  for (let i = 0; i < 2000; i++) {
+    const p = generateRoundSolidsProblem(pickDifficulty(i));
+    if (p.subtopic !== COMPARE) continue;
+    const form = p.question.includes('몇 번') ? 'choice' : 'count';
+    forms.add(form);
+    answers.add(`${form}${p.correctAnswer}`);
+  }
+  expect([...forms].sort()).toEqual(['choice', 'count']);
+  expect([...answers].sort()).toEqual([
+    'choice1',
+    'choice2',
+    'choice3',
+    'count1',
+    'count2',
+    'count3',
+  ]);
+});
+
+const pickDifficulty = (i: number): Difficulty => (i % 2 ? 'easy' : 'medium');
+
+test('the diagram and the lab render without throwing', async () => {
+  const solids = ['cylinder', 'cone', 'sphere', 'cylinder-net'] as const;
+  const labels = { radius: '5cm', height: '?', slant: '13cm', width: '31.4cm' };
+  for (const solid of solids) {
+    for (const size of [undefined, [1, 10], [5, 1], [10, 3]] as const) {
+      const html = renderToStaticMarkup(
+        createElement(RoundSolidDiagram, {
+          kind: 'round-solid',
+          solid,
+          size: size && [...size],
+          labels,
+        } as Visual),
+      );
+      expect(html).not.toMatch(/NaN|undefined|Infinity/);
+      expect(html).toContain('5cm');
+      // Every coordinate stays inside the 240 × 190 view box
+      for (const [, value] of html.matchAll(/ (?:x|y|x1|x2|y1|y2|cx|cy)="(-?[\d.]+)"/g)) {
+        expect(Number(value)).toBeGreaterThanOrEqual(0);
+        expect(Number(value)).toBeLessThanOrEqual(240);
+      }
+    }
+    expect(
+      renderToStaticMarkup(
+        createElement(RoundSolidDiagram, {
+          kind: 'round-solid',
+          solid,
+          labels: { diameter: '8cm' },
+        }),
+      ),
+    ).toContain('8cm');
+  }
+  // The lab pulls in the sound module, which reads its on/off setting from localStorage on import
+  const stubbed = !('localStorage' in globalThis);
+  if (stubbed) globalThis.localStorage = { getItem: () => null } as unknown as Storage;
+  const { RoundSolidsLab } = await import('../../components/Lab/RoundSolidsLab');
+  if (stubbed) delete (globalThis as { localStorage?: Storage }).localStorage;
+  const lab = renderToStaticMarkup(createElement(RoundSolidsLab));
+  expect(lab).not.toMatch(/NaN|undefined|Infinity/);
+  expect(lab).toContain('원기둥의 전개도');
+  expect(lab).toContain('4 × 3 = 12cm');
+});

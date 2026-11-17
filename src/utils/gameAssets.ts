@@ -123,6 +123,9 @@ import resultDuelWin from '../assets/game/result-duel-win.webp';
 import resultReviewEmpty from '../assets/game/result-review-empty.webp';
 import resultTimeout from '../assets/game/result-timeout.webp';
 import rocket from '../assets/game/rocket.webp';
+import rsCone from '../assets/game/rs-cone.webp';
+import rsCylinder from '../assets/game/rs-cylinder.webp';
+import rsSphere from '../assets/game/rs-sphere.webp';
 import shield from '../assets/game/shield.webp';
 import shopItems from '../assets/game/shop-items.webp';
 import shopTitle from '../assets/game/shop-title.webp';
@@ -163,6 +166,7 @@ import topicGraphs from '../assets/game/topic-graphs.webp';
 import topicMixedOps from '../assets/game/topic-mixed-ops.webp';
 import topicPatterns from '../assets/game/topic-patterns.webp';
 import topicRatios from '../assets/game/topic-ratios.webp';
+import topicRoundSolids from '../assets/game/topic-round-solids.webp';
 import topicSolids from '../assets/game/topic-solids.webp';
 import topicSymmetry from '../assets/game/topic-symmetry.webp';
 import uiBolt from '../assets/game/ui-bolt.webp';
@@ -229,6 +233,10 @@ export const GAME_ASSETS = {
   blStack,
   blViews,
   blFloor,
+  topicRoundSolids,
+  rsCylinder,
+  rsCone,
+  rsSphere,
   appLogo,
   tabRoadmap,
   tabLab,

@@ -11,7 +11,8 @@ export type TopicId =
   | 'averages'
   | 'ratios'
   | 'graphs'
-  | 'blocks';
+  | 'blocks'
+  | 'roundSolids';
 
 export interface TopicInfo {
   id: TopicId;
@@ -79,6 +80,20 @@ export type ProblemVisual =
       views: ('iso' | 'top' | 'front' | 'side' | 'layers')[];
       // write each cell's cube count on the top view
       numbers?: boolean;
+    }
+  | {
+      kind: 'round-solid';
+      solid: 'cylinder' | 'cone' | 'sphere' | 'cylinder-net';
+      // 밑면의 반지름 and 높이 drawn to scale (a sphere ignores it); a fixed shape when omitted
+      size?: [number, number];
+      // Text such as "5cm" or "?" written next to that length
+      labels?: {
+        radius?: string;
+        diameter?: string;
+        height?: string;
+        slant?: string;
+        width?: string;
+      };
     };
 
 export interface StepExplanation {

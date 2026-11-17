@@ -14,6 +14,7 @@ import { GraphsLab } from './components/Lab/GraphsLab';
 import { MixedOpsLab } from './components/Lab/MixedOpsLab';
 import { PatternsLab } from './components/Lab/PatternsLab';
 import { RatiosLab } from './components/Lab/RatiosLab';
+import { RoundSolidsLab } from './components/Lab/RoundSolidsLab';
 import { SolidsLab } from './components/Lab/SolidsLab';
 import { SymmetryLab } from './components/Lab/SymmetryLab';
 import { Navbar, type Tab } from './components/Navbar';
@@ -167,6 +168,7 @@ export const App: React.FC = () => {
             {selectedTopicId === 'ratios' && <RatiosLab />}
             {selectedTopicId === 'graphs' && <GraphsLab />}
             {selectedTopicId === 'blocks' && <BlocksLab />}
+            {selectedTopicId === 'roundSolids' && <RoundSolidsLab />}
           </div>
         )}
 

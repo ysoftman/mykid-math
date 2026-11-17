@@ -36,6 +36,7 @@ const BOSSES: Record<TopicId, { image: GameAssetKey; name: string }> = {
   ratios: { image: 'bossDino', name: '비율 공룡' },
   graphs: { image: 'bossDragon', name: '그래프 드래곤' },
   blocks: { image: 'bossRobot', name: '쌓기나무 로봇' },
+  roundSolids: { image: 'bossOni', name: '데굴데굴 도깨비' },
 };
 
 interface BossBattleProps {

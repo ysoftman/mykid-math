@@ -11,6 +11,7 @@ import { generateGraphsProblem } from './graphs';
 import { generateMixedOpsProblem } from './mixedOps';
 import { generatePatternsProblem } from './patterns';
 import { generateRatioProblem } from './ratios';
+import { generateRoundSolidsProblem } from './roundSolids';
 import { generateSolidsProblem } from './solids';
 import { generateSymmetryProblem } from './symmetry';
 
@@ -156,6 +157,17 @@ export const TOPICS: TopicInfo[] = [
     color: 'from-yellow-500 to-amber-600',
     accentColor: '#eab308',
   },
+  {
+    id: 'roundSolids',
+    title: '원기둥, 원뿔, 구',
+    grade: '6학년 2학기',
+    image: GAME_ASSETS.topicRoundSolids,
+    badge: '회전체 박사',
+    description:
+      '원기둥·원뿔·구의 구성 요소와 원기둥의 전개도를 알아보고 밑면의 둘레와 옆면의 관계를 익혀요.',
+    color: 'from-fuchsia-500 to-pink-600',
+    accentColor: '#d946ef',
+  },
 ];
 
 const recentQuestions: string[] = [];
@@ -201,5 +213,7 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateGraphsProblem(difficulty);
     case 'blocks':
       return generateBlocksProblem(difficulty);
+    case 'roundSolids':
+      return generateRoundSolidsProblem(difficulty);
   }
 }
