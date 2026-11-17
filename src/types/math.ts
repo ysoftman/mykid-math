@@ -9,13 +9,14 @@ export type TopicId =
   | 'decimalMul'
   | 'solids'
   | 'averages'
-  | 'ratios';
+  | 'ratios'
+  | 'graphs';
 
 export interface TopicInfo {
   id: TopicId;
   title: string;
   grade: string;
-  image: string; // chapter badge art
+  image: string; // unit image
   badge: string;
   description: string;
   color: string;
@@ -61,6 +62,13 @@ export type ProblemVisual =
       // Text such as "5cm" or "?" written next to one 가로, 세로 and 높이 edge
       labels?: { width?: string; depth?: string; height?: string };
       highlight?: 'top' | 'bottom' | 'vertex';
+    }
+  | {
+      kind: 'ratio-graph';
+      type: 'band' | 'pie';
+      title?: string;
+      // percent sets the drawn size; text replaces the default "N%" caption, e.g. "?"
+      items: { label: string; percent: number; text?: string }[];
     };
 
 export interface StepExplanation {

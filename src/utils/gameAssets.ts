@@ -5,6 +5,7 @@
 // shop/bill-1000 and shop/coin-* come from "Glossy Chibi Game Icon Sticker Sheet.png"
 // banner-* are opaque crops of "Colorful Cartoon Game Banner Collection.png"
 // topic-symmetry, badge-symmetry, lab-symmetry and sym-* come from "Colorful Geometry Sticker Sheet.png"
+// topic-graphs, topic-round-solids, gr-*, bl-* and rs-* come from the grade 6 unit icon sheet
 // topic-mixed-ops, topic-patterns, mx-* and pt-* come from "Colorful Math Learning Icon Sheet.png"
 // topic-decimal-mul, topic-solids, topic-averages, dm-*, so-* and av-* come from "Cute Math Learning Sticker Sheet.png"
 
@@ -41,6 +42,9 @@ import gameBoss from '../assets/game/game-boss.webp';
 import gameTime from '../assets/game/game-time.webp';
 import gemChest from '../assets/game/gem-chest.webp';
 import gift from '../assets/game/gift.webp';
+import grBand from '../assets/game/gr-band.webp';
+import grPie from '../assets/game/gr-pie.webp';
+import grSurvey from '../assets/game/gr-survey.webp';
 import hatBeanie from '../assets/game/hat-beanie.webp';
 import hatBunny from '../assets/game/hat-bunny.webp';
 import hatCap from '../assets/game/hat-cap.webp';
@@ -152,6 +156,7 @@ import topicDecimals from '../assets/game/topic-decimals.webp';
 import topicFactors from '../assets/game/topic-factors.webp';
 import topicFractions from '../assets/game/topic-fractions.webp';
 import topicGeometry from '../assets/game/topic-geometry.webp';
+import topicGraphs from '../assets/game/topic-graphs.webp';
 import topicMixedOps from '../assets/game/topic-mixed-ops.webp';
 import topicPatterns from '../assets/game/topic-patterns.webp';
 import topicRatios from '../assets/game/topic-ratios.webp';
@@ -213,6 +218,10 @@ export const GAME_ASSETS = {
   ptTable,
   ptMachine,
   ptRule,
+  topicGraphs,
+  grBand,
+  grPie,
+  grSurvey,
   appLogo,
   tabRoadmap,
   tabLab,

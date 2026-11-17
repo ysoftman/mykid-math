@@ -6,6 +6,7 @@ import { generateDecimalProblem } from './decimals';
 import { generateFactorProblem } from './factors';
 import { generateFractionProblem } from './fractions';
 import { generateGeometryProblem } from './geometry';
+import { generateGraphsProblem } from './graphs';
 import { generateMixedOpsProblem } from './mixedOps';
 import { generatePatternsProblem } from './patterns';
 import { generateRatioProblem } from './ratios';
@@ -132,6 +133,17 @@ export const TOPICS: TopicInfo[] = [
     color: 'from-rose-500 to-red-600',
     accentColor: '#f43f5e',
   },
+  {
+    id: 'graphs',
+    title: '여러 가지 그래프',
+    grade: '6학년 1학기',
+    image: GAME_ASSETS.topicGraphs,
+    badge: '그래프 해설가',
+    description:
+      '띠그래프와 원그래프에서 항목별 백분율을 읽고, 전체에 대한 비율로 실제 수와 전체 수를 구해요.',
+    color: 'from-indigo-500 to-blue-600',
+    accentColor: '#6366f1',
+  },
 ];
 
 const recentQuestions: string[] = [];
@@ -173,5 +185,7 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateAveragesProblem(difficulty);
     case 'ratios':
       return generateRatioProblem(difficulty);
+    case 'graphs':
+      return generateGraphsProblem(difficulty);
   }
 }

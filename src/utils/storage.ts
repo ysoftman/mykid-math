@@ -140,6 +140,7 @@ const defaultStats: UserStats = {
     solids: { solvedCount: 0, correctCount: 0, stars: 0 },
     averages: { solvedCount: 0, correctCount: 0, stars: 0 },
     ratios: { solvedCount: 0, correctCount: 0, stars: 0 },
+    graphs: { solvedCount: 0, correctCount: 0, stars: 0 },
   },
   spentStars: 0,
   bestCombo: 0,
@@ -228,6 +229,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicRatios',
   },
   {
+    id: 'graphs_master',
+    name: '그래프 해설가',
+    desc: '여러 가지 그래프 문제를 5개 이상 맞혔어요!',
+    image: 'topicGraphs',
+  },
+  {
     id: 'star_collector',
     name: '별자리 수집가',
     desc: '별을 20개 이상 모았어요!',
@@ -274,6 +281,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   mixed_ops_master: (s) => s.topicProgress.mixedOps.correctCount >= 5,
   patterns_master: (s) => s.topicProgress.patterns.correctCount >= 5,
   ratio_master: (s) => s.topicProgress.ratios.correctCount >= 5,
+  graphs_master: (s) => s.topicProgress.graphs.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,
   combo_5: (s) => s.bestCombo >= 5,
