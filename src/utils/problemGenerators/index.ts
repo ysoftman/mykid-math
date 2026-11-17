@@ -1,6 +1,7 @@
 import type { Difficulty, Problem, TopicId, TopicInfo } from '../../types/math';
 import { GAME_ASSETS } from '../gameAssets';
 import { generateAveragesProblem } from './averages';
+import { generateBlocksProblem } from './blocks';
 import { generateDecimalMulProblem } from './decimalMul';
 import { generateDecimalProblem } from './decimals';
 import { generateFactorProblem } from './factors';
@@ -144,6 +145,17 @@ export const TOPICS: TopicInfo[] = [
     color: 'from-indigo-500 to-blue-600',
     accentColor: '#6366f1',
   },
+  {
+    id: 'blocks',
+    title: '공간과 입체',
+    grade: '6학년 2학기',
+    image: GAME_ASSETS.topicBlocks,
+    badge: '쌓기나무 건축가',
+    description:
+      '쌓기나무로 쌓은 모양을 위·앞·옆에서 본 모양과 층별 모양으로 나타내고 쌓기나무의 개수를 구해요.',
+    color: 'from-yellow-500 to-amber-600',
+    accentColor: '#eab308',
+  },
 ];
 
 const recentQuestions: string[] = [];
@@ -187,5 +199,7 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateRatioProblem(difficulty);
     case 'graphs':
       return generateGraphsProblem(difficulty);
+    case 'blocks':
+      return generateBlocksProblem(difficulty);
   }
 }

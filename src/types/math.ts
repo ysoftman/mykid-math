@@ -10,7 +10,8 @@ export type TopicId =
   | 'solids'
   | 'averages'
   | 'ratios'
-  | 'graphs';
+  | 'graphs'
+  | 'blocks';
 
 export interface TopicInfo {
   id: TopicId;
@@ -69,6 +70,15 @@ export type ProblemVisual =
       title?: string;
       // percent sets the drawn size; text replaces the default "N%" caption, e.g. "?"
       items: { label: string; percent: number; text?: string }[];
+    }
+  | {
+      kind: 'block-stack';
+      // heights[row][col] = cubes stacked on that cell; row 0 is the back row
+      heights: number[][];
+      // drawn side by side in this order; side is the view from the right, layers is one floor plan per level
+      views: ('iso' | 'top' | 'front' | 'side' | 'layers')[];
+      // write each cell's cube count on the top view
+      numbers?: boolean;
     };
 
 export interface StepExplanation {

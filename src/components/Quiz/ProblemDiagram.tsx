@@ -5,6 +5,7 @@ import type {
   TriangleSideId,
   TriangleVertexId,
 } from '../../types/math';
+import { BlockDiagram } from './BlockDiagram';
 import { GraphDiagram } from './GraphDiagram';
 
 const SHAPE_POINTS: Record<SymmetryFigureId, string> = {
@@ -380,5 +381,6 @@ export const ProblemDiagram: React.FC<{ visual: ProblemVisual }> = ({ visual }) 
   if (visual.kind === 'shape-set') return <ShapeSetDiagram {...visual} />;
   if (visual.kind === 'cuboid') return <CuboidDiagram {...visual} />;
   if (visual.kind === 'ratio-graph') return <GraphDiagram {...visual} />;
+  if (visual.kind === 'block-stack') return <BlockDiagram {...visual} />;
   return <CongruentTrianglesDiagram {...visual} />;
 };

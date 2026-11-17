@@ -28,6 +28,9 @@ import badgeWrong from '../assets/game/badge-wrong.webp';
 import bannerForest from '../assets/game/banner-forest.webp';
 import bannerSea from '../assets/game/banner-sea.webp';
 import bannerSunset from '../assets/game/banner-sunset.webp';
+import blFloor from '../assets/game/bl-floor.webp';
+import blStack from '../assets/game/bl-stack.webp';
+import blViews from '../assets/game/bl-views.webp';
 import bossDino from '../assets/game/boss-dino.webp';
 import bossDragon from '../assets/game/boss-dragon.webp';
 import bossOni from '../assets/game/boss-oni.webp';
@@ -222,6 +225,10 @@ export const GAME_ASSETS = {
   grBand,
   grPie,
   grSurvey,
+  topicBlocks: blStack,
+  blStack,
+  blViews,
+  blFloor,
   appLogo,
   tabRoadmap,
   tabLab,

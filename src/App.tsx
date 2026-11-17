@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { GameIcon } from './components/GameIcon';
 import { GameHub } from './components/Games/GameHub';
 import { AveragesLab } from './components/Lab/AveragesLab';
+import { BlocksLab } from './components/Lab/BlocksLab';
 import { DecimalMulLab } from './components/Lab/DecimalMulLab';
 import { DecimalsLab } from './components/Lab/DecimalsLab';
 // Labs
@@ -165,6 +166,7 @@ export const App: React.FC = () => {
             {selectedTopicId === 'averages' && <AveragesLab />}
             {selectedTopicId === 'ratios' && <RatiosLab />}
             {selectedTopicId === 'graphs' && <GraphsLab />}
+            {selectedTopicId === 'blocks' && <BlocksLab />}
           </div>
         )}
 
