@@ -136,12 +136,15 @@ export const TOPICS: TopicInfo[] = [
 
 const recentQuestions: string[] = [];
 
+// Picture problems can share one sentence, so the drawing is part of what makes a repeat
+const recentKey = (p: Problem) => p.question + JSON.stringify(p.visual ?? '');
+
 export function generateProblem(topicId: TopicId, difficulty: Difficulty = 'medium'): Problem {
   let problem = generateFreshProblem(topicId, difficulty);
-  for (let i = 0; i < 20 && recentQuestions.includes(problem.question); i++) {
+  for (let i = 0; i < 20 && recentQuestions.includes(recentKey(problem)); i++) {
     problem = generateFreshProblem(topicId, difficulty);
   }
-  recentQuestions.push(problem.question);
+  recentQuestions.push(recentKey(problem));
   if (recentQuestions.length > 30) recentQuestions.shift();
   return problem;
 }
