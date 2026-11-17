@@ -23,6 +23,7 @@ const START_HEARTS = 3;
 const MAX_HEARTS = 5;
 
 const BOSSES: Record<TopicId, { image: GameAssetKey; name: string }> = {
+  mixedOps: { image: 'bossOni', name: '뒤죽박죽 계산 도깨비' },
   factors: { image: 'bossDragon', name: '약수 드래곤' },
   fractions: { image: 'bossOni', name: '분수 도깨비' },
   decimals: { image: 'bossZombie', name: '소수점 좀비' },

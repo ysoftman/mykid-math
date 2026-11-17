@@ -5,7 +5,9 @@
 // shop/bill-1000 and shop/coin-* come from "Glossy Chibi Game Icon Sticker Sheet.png"
 // banner-* are opaque crops of "Colorful Cartoon Game Banner Collection.png"
 // topic-symmetry, badge-symmetry, lab-symmetry and sym-* come from "Colorful Geometry Sticker Sheet.png"
+// topic-mixed-ops and mx-* come from "Colorful Math Learning Icon Sheet.png"
 // topic-decimal-mul, topic-solids, topic-averages, dm-*, so-* and av-* come from "Cute Math Learning Sticker Sheet.png"
+
 import appLogo from '../assets/game/app-logo.webp';
 import arrowLeft from '../assets/game/arrow-left.webp';
 import arrowRight from '../assets/game/arrow-right.webp';
@@ -84,6 +86,9 @@ import labSymmetry from '../assets/game/lab-symmetry.webp';
 import labTiles from '../assets/game/lab-tiles.webp';
 import labTrapezoid from '../assets/game/lab-trapezoid.webp';
 import labTriangle from '../assets/game/lab-triangle.webp';
+import mxBrackets from '../assets/game/mx-brackets.webp';
+import mxExpression from '../assets/game/mx-expression.webp';
+import mxOrder from '../assets/game/mx-order.webp';
 import petCactus from '../assets/game/pet-cactus.webp';
 import petCat from '../assets/game/pet-cat.webp';
 import petChick from '../assets/game/pet-chick.webp';
@@ -144,6 +149,7 @@ import topicDecimals from '../assets/game/topic-decimals.webp';
 import topicFactors from '../assets/game/topic-factors.webp';
 import topicFractions from '../assets/game/topic-fractions.webp';
 import topicGeometry from '../assets/game/topic-geometry.webp';
+import topicMixedOps from '../assets/game/topic-mixed-ops.webp';
 import topicRatios from '../assets/game/topic-ratios.webp';
 import topicSolids from '../assets/game/topic-solids.webp';
 import topicSymmetry from '../assets/game/topic-symmetry.webp';
@@ -195,6 +201,10 @@ export const GAME_ASSETS = {
   topicDecimalMul,
   topicSolids,
   topicAverages,
+  topicMixedOps,
+  mxOrder,
+  mxBrackets,
+  mxExpression,
   appLogo,
   tabRoadmap,
   tabLab,

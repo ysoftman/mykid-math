@@ -556,7 +556,7 @@ test('no shape subtopic takes over a run of back-to-back questions', () => {
   }
 });
 
-test('only the chance-word choices are split over lines', () => {
+test('only numbered choices are split over lines', () => {
   for (const topic of TOPICS) {
     for (const difficulty of DIFFICULTIES) {
       for (let i = 0; i < 300; i++) {
@@ -564,6 +564,10 @@ test('only the chance-word choices are split over lines', () => {
         const lines = p.question.split('\n');
         if (p.subtopic === '가능성을 말로 나타내기') {
           expect(lines.slice(1).map((l) => l[0])).toEqual(['①', '②', '③']);
+        } else if (p.subtopic === '가장 먼저 계산할 부분 찾기') {
+          // question, expression, then one line per choice
+          expect(lines.slice(2).map((l) => l[0])).toEqual([...'①②③④'.slice(0, lines.length - 2)]);
+          expect(lines.length).toBeGreaterThanOrEqual(4);
         } else {
           expect(lines.length).toBe(1);
         }

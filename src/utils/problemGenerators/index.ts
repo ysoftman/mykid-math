@@ -6,11 +6,23 @@ import { generateDecimalProblem } from './decimals';
 import { generateFactorProblem } from './factors';
 import { generateFractionProblem } from './fractions';
 import { generateGeometryProblem } from './geometry';
+import { generateMixedOpsProblem } from './mixedOps';
 import { generateRatioProblem } from './ratios';
 import { generateSolidsProblem } from './solids';
 import { generateSymmetryProblem } from './symmetry';
 
 export const TOPICS: TopicInfo[] = [
+  {
+    id: 'mixedOps',
+    title: '자연수의 혼합 계산',
+    grade: '5학년 1학기',
+    image: GAME_ASSETS.topicMixedOps,
+    badge: '계산 순서 지휘자',
+    description:
+      '덧셈·뺄셈·곱셈·나눗셈이 섞여 있고 괄호가 있는 식에서 무엇을 먼저 계산하는지 순서를 익혀요.',
+    color: 'from-orange-500 to-red-500',
+    accentColor: '#f97316',
+  },
   {
     id: 'factors',
     title: '약수와 배수',
@@ -124,6 +136,8 @@ export function generateProblem(topicId: TopicId, difficulty: Difficulty = 'medi
 
 function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem {
   switch (topicId) {
+    case 'mixedOps':
+      return generateMixedOpsProblem(difficulty);
     case 'factors':
       return generateFactorProblem(difficulty);
     case 'fractions':
