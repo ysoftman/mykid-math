@@ -131,6 +131,7 @@ const defaultStats: UserStats = {
   topicProgress: {
     mixedOps: { solvedCount: 0, correctCount: 0, stars: 0 },
     factors: { solvedCount: 0, correctCount: 0, stars: 0 },
+    patterns: { solvedCount: 0, correctCount: 0, stars: 0 },
     fractions: { solvedCount: 0, correctCount: 0, stars: 0 },
     decimals: { solvedCount: 0, correctCount: 0, stars: 0 },
     geometry: { solvedCount: 0, correctCount: 0, stars: 0 },
@@ -215,6 +216,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicMixedOps',
   },
   {
+    id: 'patterns_master',
+    name: '규칙 발견가',
+    desc: '규칙과 대응 문제를 5개 이상 맞혔어요!',
+    image: 'topicPatterns',
+  },
+  {
     id: 'ratio_master',
     name: '비율의 달인',
     desc: '비와 비율 문제를 5개 이상 맞혔어요!',
@@ -265,6 +272,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   solids_master: (s) => s.topicProgress.solids.correctCount >= 5,
   averages_master: (s) => s.topicProgress.averages.correctCount >= 5,
   mixed_ops_master: (s) => s.topicProgress.mixedOps.correctCount >= 5,
+  patterns_master: (s) => s.topicProgress.patterns.correctCount >= 5,
   ratio_master: (s) => s.topicProgress.ratios.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,

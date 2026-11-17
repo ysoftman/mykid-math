@@ -7,6 +7,7 @@ import { generateFactorProblem } from './factors';
 import { generateFractionProblem } from './fractions';
 import { generateGeometryProblem } from './geometry';
 import { generateMixedOpsProblem } from './mixedOps';
+import { generatePatternsProblem } from './patterns';
 import { generateRatioProblem } from './ratios';
 import { generateSolidsProblem } from './solids';
 import { generateSymmetryProblem } from './symmetry';
@@ -33,6 +34,17 @@ export const TOPICS: TopicInfo[] = [
       '약수와 배수, 공약수와 최대공약수, 공배수와 최소공배수를 찾고 생활 속 문제에 활용해요.',
     color: 'from-amber-500 to-orange-500',
     accentColor: '#f59e0b',
+  },
+  {
+    id: 'patterns',
+    title: '규칙과 대응',
+    grade: '5학년 1학기',
+    image: GAME_ASSETS.topicPatterns,
+    badge: '규칙 발견가',
+    description:
+      '한 양이 변할 때 다른 양이 어떻게 변하는지 대응 관계를 찾아 표로 정리하고 □, △를 사용한 식으로 나타내요.',
+    color: 'from-teal-500 to-cyan-600',
+    accentColor: '#14b8a6',
   },
   {
     id: 'fractions',
@@ -138,6 +150,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
   switch (topicId) {
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
+    case 'patterns':
+      return generatePatternsProblem(difficulty);
     case 'factors':
       return generateFactorProblem(difficulty);
     case 'fractions':

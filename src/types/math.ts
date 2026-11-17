@@ -1,6 +1,7 @@
 export type TopicId =
   | 'mixedOps'
   | 'factors'
+  | 'patterns'
   | 'fractions'
   | 'decimals'
   | 'geometry'

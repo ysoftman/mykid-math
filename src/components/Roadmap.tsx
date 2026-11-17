@@ -48,6 +48,8 @@ function badgeProgress(id: string, s: UserStats): [number, number] | null {
       return [s.topicProgress.averages.correctCount, 5];
     case 'mixed_ops_master':
       return [s.topicProgress.mixedOps.correctCount, 5];
+    case 'patterns_master':
+      return [s.topicProgress.patterns.correctCount, 5];
     case 'ratio_master':
       return [s.topicProgress.ratios.correctCount, 5];
     case 'star_collector':

@@ -5,7 +5,7 @@
 // shop/bill-1000 and shop/coin-* come from "Glossy Chibi Game Icon Sticker Sheet.png"
 // banner-* are opaque crops of "Colorful Cartoon Game Banner Collection.png"
 // topic-symmetry, badge-symmetry, lab-symmetry and sym-* come from "Colorful Geometry Sticker Sheet.png"
-// topic-mixed-ops and mx-* come from "Colorful Math Learning Icon Sheet.png"
+// topic-mixed-ops, topic-patterns, mx-* and pt-* come from "Colorful Math Learning Icon Sheet.png"
 // topic-decimal-mul, topic-solids, topic-averages, dm-*, so-* and av-* come from "Cute Math Learning Sticker Sheet.png"
 
 import appLogo from '../assets/game/app-logo.webp';
@@ -101,6 +101,9 @@ import petPenguin from '../assets/game/pet-penguin.webp';
 import petRobot from '../assets/game/pet-robot.webp';
 import petSlime from '../assets/game/pet-slime.webp';
 import petUnicorn from '../assets/game/pet-unicorn.webp';
+import ptMachine from '../assets/game/pt-machine.webp';
+import ptRule from '../assets/game/pt-rule.webp';
+import ptTable from '../assets/game/pt-table.webp';
 import quizCombo from '../assets/game/quiz-combo.webp';
 import quizCorrect from '../assets/game/quiz-correct.webp';
 import quizHint from '../assets/game/quiz-hint.webp';
@@ -150,6 +153,7 @@ import topicFactors from '../assets/game/topic-factors.webp';
 import topicFractions from '../assets/game/topic-fractions.webp';
 import topicGeometry from '../assets/game/topic-geometry.webp';
 import topicMixedOps from '../assets/game/topic-mixed-ops.webp';
+import topicPatterns from '../assets/game/topic-patterns.webp';
 import topicRatios from '../assets/game/topic-ratios.webp';
 import topicSolids from '../assets/game/topic-solids.webp';
 import topicSymmetry from '../assets/game/topic-symmetry.webp';
@@ -205,6 +209,10 @@ export const GAME_ASSETS = {
   mxOrder,
   mxBrackets,
   mxExpression,
+  topicPatterns,
+  ptTable,
+  ptMachine,
+  ptRule,
   appLogo,
   tabRoadmap,
   tabLab,
