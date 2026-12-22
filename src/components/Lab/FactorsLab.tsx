@@ -43,6 +43,7 @@ export const FactorsLab: React.FC = () => {
   const commonFactors = factorsA.filter((f) => factorsB.includes(f));
   const { steps, divisors } = commonDivisions(numA, numB);
   const [w, h] = selectedPair;
+  const tileGap = `round(down, min(4px, ${20 / h}cqw), 1px)`;
 
   return (
     <div className="bg-white rounded-2xl p-6 shadow-sm border border-amber-100 space-y-6">
@@ -99,7 +100,7 @@ export const FactorsLab: React.FC = () => {
       {tab === 'rect' ? (
         <div className="space-y-6">
           <div className="bg-amber-50/60 p-4 rounded-xl flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+            <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
               <span className="font-bold text-amber-900">살펴볼 수:</span>
               <input
                 type="range"
@@ -108,7 +109,7 @@ export const FactorsLab: React.FC = () => {
                 value={targetNum}
                 aria-label="살펴볼 수"
                 onChange={(e) => handleNumChange(Number(e.target.value))}
-                className="w-40 sm:w-60 accent-amber-500 cursor-pointer"
+                className="order-last w-full sm:order-none sm:w-60 accent-amber-500 cursor-pointer"
               />
               <span className="text-2xl font-black text-amber-700 bg-white px-3 py-1 rounded-lg border border-amber-200">
                 {targetNum}
@@ -152,27 +153,32 @@ export const FactorsLab: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-slate-900 rounded-2xl p-6 flex flex-col items-center justify-center min-h-[220px] text-white">
+          <div className="@container bg-slate-900 rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center min-h-[220px] text-white">
             <div className="text-xs text-slate-300 mb-3">
               {targetNum}개의 타일로 만든 직사각형 (가로 {selectedPair[1]}칸 × 세로{' '}
               {selectedPair[0]}칸)
             </div>
-            <div className="max-w-full overflow-x-auto">
-              <div
-                className="grid w-max gap-1 bg-slate-800/80 p-3 rounded-xl border border-slate-700"
-                style={{
-                  gridTemplateColumns: `repeat(${selectedPair[1]}, auto)`,
-                }}
-              >
-                {Array.from({ length: targetNum }).map((_, idx) => (
-                  <div
-                    key={idx}
-                    className="w-6 h-6 sm:w-7 sm:h-7 bg-amber-400 rounded flex items-center justify-center text-xs font-bold text-amber-950 shadow-sm"
-                  >
+            {/* Tiles shrink with the panel so that a long row stays in view. The width is rounded to
+                whole pixels per tile (26px is the padding and border), which keeps every gap equal. */}
+            <div
+              className="grid w-max max-w-full gap-px bg-slate-800/80 p-3 rounded-xl border border-slate-700"
+              style={{
+                gridTemplateColumns: `repeat(${h}, minmax(0, 28px))`,
+                gap: tileGap,
+                maxWidth: `calc(round(down, 100cqw - 26px + ${tileGap}, ${h}px) - ${tileGap} + 26px)`,
+              }}
+            >
+              {Array.from({ length: targetNum }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="@container aspect-square bg-amber-400 rounded-[15%] flex items-center justify-center font-bold text-amber-950"
+                >
+                  {/* A tile too small for a 10px number shows no number */}
+                  <span className="hidden text-[10px] leading-none @min-[14px]:inline @min-[22px]:text-xs">
                     {idx + 1}
-                  </div>
-                ))}
-              </div>
+                  </span>
+                </div>
+              ))}
             </div>
             <div className="mt-4 text-center text-sm text-amber-200">
               <GameIcon name="uiBulb" className="h-4 w-4" /> {targetNum} = {w} × {h}이므로 이

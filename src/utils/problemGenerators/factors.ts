@@ -288,7 +288,7 @@ export function generateFactorProblem(difficulty: Difficulty): Problem {
       topicId: 'factors',
       subtopic: '약수 찾기',
       difficulty,
-      question: `자연수 ${num}의 약수의 개수는 모두 몇 개인가요?`,
+      question: `자연수 ${num}의 약수는 모두 몇 개인가요?`,
       hint: `약수는 ${josa(num, '을')} 나누어떨어지게 하는 수예요. 1부터 차례대로 곱해서 ${josa(num, '이')} 되는 짝을 찾아보세요.`,
       answerType: 'number',
       correctAnswer: factors.length,
