@@ -2,6 +2,15 @@ import type { Difficulty, Problem } from '../../types/math';
 import { copula, gcd, josa, lcm, pickOne, randomInt, randomNumerator } from '../mathHelpers';
 import { KID_CALL } from '../profile';
 
+// "52/80 = 13/20 = 65/100이므로 ...": reduced first, unless one step already makes the denominator 100
+function percentStep(part: number, total: number): string {
+  const percent = (part * 100) / total;
+  if (total === 100) return `분모가 이미 100이므로 ${part}/100 = ${percent}%입니다.`;
+  const g = gcd(part, total);
+  const reduced = 100 % total === 0 || total % 100 === 0 ? '' : ` = ${part / g}/${total / g}`;
+  return `${part}/${total}${reduced} = ${percent}/100이므로 백분율은 ${percent}%입니다.`;
+}
+
 export function generateRatioProblem(difficulty: Difficulty): Problem {
   const type = pickOne([
     'percentage',
@@ -417,8 +426,12 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
           content: `${syrup} + ${total - syrup} = ${total}mL`,
         },
         {
-          title: '2단계: 백분율로 나타내기',
-          content: `(${syrup} ÷ ${total}) × 100 = ${percent}%`,
+          title: '2단계: 비율 구하기',
+          content: `비교하는 양은 딸기 시럽 ${syrup}mL이므로 비율은 ${syrup}/${total}입니다.`,
+        },
+        {
+          title: '3단계: 백분율로 나타내기',
+          content: percentStep(syrup, total),
         },
       ],
     };
@@ -505,12 +518,6 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         ? randomInt(1, 9) * (total / 10)
         : randomInt(1, total / step - 1) * step;
     const percent = (part * 100) / total;
-    const g = gcd(part, total);
-    // 52/80 = 13/20 = 65/100; a denominator that divides 100 goes straight to hundredths
-    const chain =
-      100 % total === 0
-        ? [`${part}/${total}`, `${percent}/100`]
-        : [`${part}/${total}`, `${part / g}/${total / g}`, `${percent}/100`];
 
     return {
       id,
@@ -532,10 +539,7 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         },
         {
           title: '2단계: 백분율로 나타내기',
-          content:
-            total === 100
-              ? `분모가 이미 100이므로 ${part}/100 = ${percent}%입니다.`
-              : `${chain.join(' = ')}이므로 백분율은 ${percent}%입니다.`,
+          content: percentStep(part, total),
         },
       ],
     };

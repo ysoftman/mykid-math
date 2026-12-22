@@ -4,8 +4,65 @@ import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { gcd, josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
-import { Fraction } from '../MathText';
+import { Fraction, MathText } from '../MathText';
 import { LabGuide } from './LabGuide';
+
+const MAX_SYRUP = 6;
+const MAX_WATER = 8;
+// One cup of juice is one cell, and a glass holds as many cells as the sliders allow
+const CELL = 14;
+const GLASS_FLOOR = 8 + (MAX_SYRUP + MAX_WATER) * CELL;
+
+function JuiceGlass({ syrup, water }: { syrup: number; water: number }) {
+  const parts = [
+    { name: '시럽', cups: syrup, below: 0, fill: '#fb7185' },
+    { name: '탄산수', cups: water, below: syrup, fill: '#bae6fd' },
+  ];
+  return (
+    <svg
+      viewBox={`0 0 184 ${GLASS_FLOOR + 8}`}
+      role="img"
+      aria-label={`유리컵에 시럽 ${syrup}컵과 탄산수 ${water}컵을 담은 그림`}
+      className="w-46"
+    >
+      {parts.map(({ name, cups, below, fill }) => {
+        const top = GLASS_FLOOR - (below + cups) * CELL;
+        return (
+          <g key={name}>
+            {Array.from({ length: cups }, (_, i) => (
+              <rect
+                key={i}
+                x="10"
+                y={top + i * CELL}
+                width="92"
+                height={CELL}
+                fill={fill}
+                stroke="#1e293b"
+                strokeWidth="1.5"
+              />
+            ))}
+            <path d={`M116 ${top + 2}V${top + cups * CELL - 2}`} stroke={fill} strokeWidth="3" />
+            <text
+              x="123"
+              y={top + (cups * CELL) / 2 + 4.5}
+              fill={fill}
+              fontSize="12"
+              fontWeight="700"
+            >
+              {name} {cups}컵
+            </text>
+          </g>
+        );
+      })}
+      <path
+        d={`M4 2V${GLASS_FLOOR - 2}Q4 ${GLASS_FLOOR + 4} 10 ${GLASS_FLOOR + 4}H102Q108 ${GLASS_FLOOR + 4} 108 ${GLASS_FLOOR - 2}V2`}
+        fill="none"
+        stroke="#94a3b8"
+        strokeWidth="4"
+      />
+    </svg>
+  );
+}
 
 export const RatiosLab: React.FC = () => {
   const [syrup, setSyrup] = useState<number>(2);
@@ -19,8 +76,8 @@ export const RatiosLab: React.FC = () => {
   // A big batch of at least 30 cups that the ratio's total divides, so each share is a whole number
   const batch = Math.ceil(30 / total) * total;
   const unit = batch / total;
-  // Red color opacity/intensity based on syrup ratio
-  const juiceOpacity = Math.min(1, Math.max(0.15, syrup / total));
+  // Non-breaking spaces keep a ratio such as 2 : 3 on one line
+  const ratio = (a: number | string, b: number | string) => `${a}\u00a0:\u00a0${b}`;
 
   return (
     <div className="bg-white rounded-2xl p-6 shadow-sm border border-rose-100 space-y-6">
@@ -56,7 +113,7 @@ export const RatiosLab: React.FC = () => {
           <input
             type="range"
             min="1"
-            max="6"
+            max={MAX_SYRUP}
             value={syrup}
             aria-label="딸기 시럽 컵 수"
             onChange={(e) => {
@@ -79,7 +136,7 @@ export const RatiosLab: React.FC = () => {
           <input
             type="range"
             min="1"
-            max="8"
+            max={MAX_WATER}
             value={water}
             aria-label="탄산수 컵 수"
             onChange={(e) => {
@@ -94,22 +151,12 @@ export const RatiosLab: React.FC = () => {
       <div className="bg-slate-900 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-around gap-6 text-white">
         {/* Juice Glass Visualizer */}
         <div className="flex flex-col items-center">
-          <div className="relative w-28 h-44 border-4 border-slate-400 border-t-0 rounded-b-2xl bg-slate-800/80 overflow-hidden flex flex-col justify-end p-1 shadow-inner">
-            <div
-              className="w-full rounded-b-xl transition-all duration-300 relative flex items-center justify-center font-bold text-xs"
-              style={{
-                height: `${Math.min(95, (total / 12) * 100)}%`,
-                backgroundColor: `rgba(244, 63, 94, ${juiceOpacity})`,
-                boxShadow: '0 -4px 12px rgba(244, 63, 94, 0.4)',
-              }}
-            >
-              <span className="bg-black/40 px-2 py-0.5 rounded-full text-xs text-white">
-                진하기 {approx === '≈' && '약 '}
-                {ratioVal}%
-              </span>
-            </div>
-          </div>
+          <JuiceGlass syrup={syrup} water={water} />
           <div className="text-xs text-slate-200 mt-2 font-medium">총 {total}컵의 주스 완성!</div>
+          <span className="mt-1 whitespace-nowrap text-sm font-bold text-white">
+            진하기 {approx === '≈' && '약 '}
+            {ratioVal}%
+          </span>
         </div>
 
         {/* Ratio Stats */}
@@ -136,29 +183,33 @@ export const RatiosLab: React.FC = () => {
             </div>
             <div className="text-xs text-slate-200">
               {g > 1
-                ? `전항과 후항을 최대공약수 ${josa(g, '으로')} 나누면 가장 간단한 자연수의 비 ${josa(`${syrup / g} : ${water / g}`, '이')} 돼요.`
-                : `${syrup} : ${josa(water, '은')} 1 말고는 공약수가 없어 이미 가장 간단한 자연수의 비예요.`}
+                ? `전항과 후항을 최대공약수 ${josa(g, '으로')} 나누면 가장 간단한 자연수의 비 ${josa(ratio(syrup / g, water / g), '이')} 돼요.`
+                : `${josa(ratio(syrup, water), '은')} 1 말고는 공약수가 없어 이미 가장 간단한 자연수의 비예요.`}
             </div>
           </div>
 
           <div className="bg-slate-800/90 p-4 rounded-xl border border-slate-700 space-y-2">
             <div className="text-xs text-slate-200">
-              {`주스 ${batch}컵을 시럽과 탄산수 ${josa(`${syrup} : ${water}`, '으로')} 비례배분하기`}
+              {`주스 ${batch}컵을 시럽과 탄산수 ${josa(ratio(syrup, water), '으로')} 비례배분하기`}
             </div>
             <div className="text-xs text-slate-200">
               {`비의 합은 ${syrup} + ${water} = ${total}이므로 ${batch} ÷ ${total} = ${unit}, 1묶음은 ${unit}컵이에요.`}
             </div>
             <div className="text-sm font-bold text-white">
-              {`시럽: ${batch} × ${syrup}/${total} = ${unit} × ${syrup} = ${unit * syrup}컵`}
+              <MathText
+                text={`시럽: ${batch} × ${syrup}/${total} = ${unit} × ${syrup} = ${unit * syrup}컵`}
+              />
             </div>
             <div className="text-sm font-bold text-white">
-              {`탄산수: ${batch} × ${water}/${total} = ${unit} × ${water} = ${unit * water}컵`}
+              <MathText
+                text={`탄산수: ${batch} × ${water}/${total} = ${unit} × ${water} = ${unit * water}컵`}
+              />
             </div>
           </div>
 
           <div className="bg-slate-800/90 p-4 rounded-xl border border-slate-700 space-y-2">
             <div className="text-xs text-slate-200">
-              전체 주스에 대한 시럽의 비율 (시럽 : 전체 = {syrup} : {total})
+              전체 주스에 대한 시럽의 비율 ({ratio('시럽', '전체')} = {ratio(syrup, total)})
             </div>
             <div className="text-xl font-bold text-white flex items-center gap-2">
               <Fraction num={syrup} den={total} />
