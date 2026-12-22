@@ -286,7 +286,8 @@ test('point symmetry and congruence questions name their figures', () => {
         for (const s of p.visual.shapes) expect(p.question).toContain(s.label.split(' · ')[1]);
       }
       if (p.subtopic === '합동인 도형의 대응각') {
-        const angles = [...p.question.matchAll(/각 [A-C]가 (\d+)°/g)].map((m) => Number(m[1]));
+        const angles = [...p.question.matchAll(/각 [ㄱ-ㄷ]{3}이 (\d+)°/g)].map((m) => Number(m[1]));
+        expect(angles.length).toBeGreaterThan(1);
         if (angles.length === 3) expect(angles[0] + angles[1] + angles[2]).toBe(180);
       }
     }
@@ -396,9 +397,14 @@ test('congruent angle labels match the question and hide the asked angle', () =>
         continue;
       }
       const given = Object.fromEntries(
-        [...p.question.matchAll(/각 ([A-C])가 (\d+)°/g)].map((m) => [m[1], `${m[2]}°`]),
+        // The middle letter is the corner: ㄱ, ㄴ, ㄷ are drawn at A, B, C and ㄹ, ㅁ, ㅂ at D, E, F
+        [...p.question.matchAll(/각 [ㄱ-ㄷ]([ㄱ-ㄷ])[ㄱ-ㄷ]이 (\d+)°/g)].map((m) => [
+          'ABC'['ㄱㄴㄷ'.indexOf(m[1])],
+          `${m[2]}°`,
+        ]),
       );
-      const asked = p.question.match(/각 ([D-F])의 크기/)?.[1] ?? '';
+      const corner = p.question.match(/각 [ㄹ-ㅂ]([ㄹ-ㅂ])[ㄹ-ㅂ]의 크기/)?.[1] ?? '';
+      const asked = 'DEF'['ㄹㅁㅂ'.indexOf(corner)];
       const source = 'ABC'['DEF'.indexOf(asked)];
       expect(p.visual.firstAngles).toEqual(given);
       expect(p.visual.secondAngles).toEqual({ [asked]: '?' });

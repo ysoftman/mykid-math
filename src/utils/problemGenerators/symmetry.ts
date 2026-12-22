@@ -76,8 +76,17 @@ const FIGURES: Figure[] = [
     isPointSymmetric: false,
   },
 ];
+// Positions the drawing knows its sides and corners by
 const SIDES = ['AB', 'BC', 'CA'] as const;
 const SIDE_PAIRS = { AB: 'DE', BC: 'EF', CA: 'FD' } as const;
+// Names the child sees; every consonant name ends in a consonant (기역, 니은, ...), so it takes 은, 이, 을, 과
+const NAMES: [string, string] = ['ㄱㄴㄷ', 'ㄹㅁㅂ'];
+const sideName = (triangle: string, i: number) => `변 ${triangle[i]}${triangle[(i + 1) % 3]}`;
+// The corner is the middle letter, as in 각 ㄴㄱㄷ for the corner ㄱ
+const angleName = (triangle: string, i: number) => {
+  const [from, to] = [...triangle].filter((_, j) => j !== i);
+  return `각 ${from}${triangle[i]}${to}`;
+};
 
 // Sides AB, BC, CA that are all different and not too flat, so the drawing to scale reads clearly
 function randomTriangle(max: number): [number, number, number] {
@@ -133,13 +142,13 @@ export function generateSymmetryProblem(difficulty: Difficulty): Problem {
     }
     const index = randomInt(0, 2);
     const [other1, other2] = [0, 1, 2].filter((i) => i !== index);
-    const vertex = 'ABC'[index];
-    const matchingVertex = 'DEF'[index];
+    const angle = angleName(NAMES[0], index);
+    const matchingAngle = angleName(NAMES[1], index);
     const answer = angles[index];
     // From hard on, the matching angle is missing and has to come from the angle sum of 180°
     const useSum = difficulty === 'hard';
     const shownIndexes = useSum ? [other1, other2] : [0, 1, 2];
-    const given = shownIndexes.map((i) => `각 ${'ABC'[i]}가 ${angles[i]}°`).join(', ');
+    const given = shownIndexes.map((i) => `${angleName(NAMES[0], i)}이 ${angles[i]}°`).join(', ');
     const firstAngles: Partial<Record<TriangleVertexId, string>> = Object.fromEntries(
       shownIndexes.map((i) => ['ABC'[i], `${angles[i]}°`]),
     );
@@ -157,33 +166,34 @@ export function generateSymmetryProblem(difficulty: Difficulty): Problem {
       topicId: 'symmetry',
       subtopic: '합동인 도형의 대응각',
       difficulty,
-      question: `삼각형 ABC와 삼각형 DEF는 서로 합동입니다. ${given}일 때, 각 ${matchingVertex}의 크기는 몇 도인가요?`,
+      question: `삼각형 ㄱㄴㄷ과 삼각형 ㄹㅁㅂ은 서로 합동입니다. ${given}일 때, ${matchingAngle}의 크기는 몇 도인가요?`,
       visual: {
         kind: 'congruent-triangles',
+        names: NAMES,
         lengths,
         firstSides: {},
         firstAngles,
-        secondAngles: { [matchingVertex]: '?' },
+        secondAngles: { ['DEF'[index]]: '?' },
       },
-      hint: `합동인 도형에서 서로 대응하는 각의 크기는 같아요. 각 ${matchingVertex}와 대응하는 각은 삼각형 ABC의 어느 각일까요?${useSum ? ' 삼각형의 세 각의 크기의 합은 180°예요.' : ''}`,
+      hint: `합동인 도형에서 서로 대응하는 각의 크기는 같아요. ${matchingAngle}은 꼭짓점 ${NAMES[1][index]}에 있는 각이에요. 이 각과 대응하는 각은 삼각형 ㄱㄴㄷ의 어느 각일까요?${useSum ? ' 삼각형의 세 각의 크기의 합은 180°예요.' : ''}`,
       answerType: 'number',
       correctAnswer: answer,
       explanations: [
         {
           title: '1단계: 대응하는 꼭짓점 찾기',
-          content: `삼각형 DEF를 뒤집어 포개면 꼭짓점 A와 D, B와 E, C와 F가 서로 만나요. 그래서 각 ${matchingVertex}의 대응각은 각 ${vertex}예요.`,
+          content: `삼각형 ㄹㅁㅂ을 뒤집어 포개면 꼭짓점 ㄱ과 ㄹ, ㄴ과 ㅁ, ㄷ과 ㅂ이 서로 만나요. 그래서 ${matchingAngle}의 대응각은 ${angle}이에요.`,
         },
         ...(useSum
           ? [
               {
-                title: `2단계: 각 ${vertex}의 크기 구하기`,
-                content: `삼각형의 세 각의 크기의 합은 180°예요. ${angles[other1]} + ${angles[other2]} = ${sum}이므로 각 ${vertex} = 180 - ${sum} = ${answer}°`,
+                title: `2단계: ${angle}의 크기 구하기`,
+                content: `삼각형의 세 각의 크기의 합은 180°예요. ${angles[other1]} + ${angles[other2]} = ${sum}이므로 ${angle} = 180 - ${sum} = ${answer}°`,
               },
             ]
           : []),
         {
           title: `${useSum ? 3 : 2}단계: 대응각의 크기 알기`,
-          content: `대응각의 크기는 같으므로 각 ${matchingVertex} = 각 ${vertex} = ${answer}°`,
+          content: `대응각의 크기는 같으므로 ${matchingAngle} = ${angle} = ${answer}°`,
         },
       ],
     };
@@ -202,14 +212,14 @@ export function generateSymmetryProblem(difficulty: Difficulty): Problem {
       difficulty,
       question:
         kind === 'angle'
-          ? '선대칭 도형에서 점 A의 대응점은 점 B입니다. 선분 AB와 대칭축이 만나서 이루는 각의 크기는 몇 도인가요?'
+          ? '선대칭 도형에서 점 ㄱ의 대응점은 점 ㄴ입니다. 선분 ㄱㄴ과 대칭축이 만나서 이루는 각의 크기는 몇 도인가요?'
           : kind === 'half'
-            ? `선대칭 도형에서 점 A의 대응점은 점 B이고, 선분 AB는 대칭축과 점 M에서 만납니다. 선분 AB의 길이가 ${half * 2}cm일 때, 선분 AM의 길이는 몇 cm인가요?`
-            : `선대칭 도형에서 점 A의 대응점은 점 B이고, 선분 AB는 대칭축과 점 M에서 만납니다. 선분 AM의 길이가 ${half}cm일 때, 선분 AB의 길이는 몇 cm인가요?`,
+            ? `선대칭 도형에서 점 ㄱ의 대응점은 점 ㄴ이고, 선분 ㄱㄴ은 대칭축과 점 ㅁ에서 만납니다. 선분 ㄱㄴ의 길이가 ${half * 2}cm일 때, 선분 ㄱㅁ의 길이는 몇 cm인가요?`
+            : `선대칭 도형에서 점 ㄱ의 대응점은 점 ㄴ이고, 선분 ㄱㄴ은 대칭축과 점 ㅁ에서 만납니다. 선분 ㄱㅁ의 길이가 ${half}cm일 때, 선분 ㄱㄴ의 길이는 몇 cm인가요?`,
       hint:
         kind === 'angle'
           ? '선대칭 도형을 대칭축을 따라 접으면 대응점끼리 꼭 맞게 포개져요. 대응점을 이은 선분과 대칭축은 어떤 각으로 만날까요?'
-          : '대칭축은 대응점끼리 이은 선분을 둘로 똑같이 나눠요. 그래서 선분 AM과 선분 BM의 길이가 같아요.',
+          : '대칭축은 대응점끼리 이은 선분을 둘로 똑같이 나눠요. 그래서 선분 ㄱㅁ과 선분 ㄴㅁ의 길이가 같아요.',
       answerType: 'number',
       correctAnswer: answer,
       explanations: [
@@ -222,10 +232,10 @@ export function generateSymmetryProblem(difficulty: Difficulty): Problem {
           title: kind === 'angle' ? '2단계: 각의 크기' : '2단계: 길이 구하기',
           content:
             kind === 'angle'
-              ? '수직으로 만나므로 선분 AB와 대칭축이 이루는 각의 크기는 90°예요.'
+              ? '수직으로 만나므로 선분 ㄱㄴ과 대칭축이 이루는 각의 크기는 90°예요.'
               : kind === 'half'
-                ? `선분 AM은 선분 AB의 절반이므로 ${half * 2} ÷ 2 = ${half}cm`
-                : `선분 AB는 선분 AM의 2배이므로 ${half} × 2 = ${half * 2}cm`,
+                ? `선분 ㄱㅁ은 선분 ㄱㄴ의 절반이므로 ${half * 2} ÷ 2 = ${half}cm`
+                : `선분 ㄱㄴ은 선분 ㄱㅁ의 2배이므로 ${half} × 2 = ${half * 2}cm`,
         },
       ],
     };
@@ -275,8 +285,8 @@ export function generateSymmetryProblem(difficulty: Difficulty): Problem {
       subtopic: '점대칭 도형의 성질',
       difficulty,
       question: askHalf
-        ? `점대칭 도형에서 점 A의 대응점은 점 B이고, 대칭의 중심은 점 O입니다. 선분 AB의 길이가 ${half * 2}cm일 때, 선분 AO의 길이는 몇 cm인가요?`
-        : `점대칭 도형에서 점 A의 대응점은 점 B이고, 대칭의 중심은 점 O입니다. 선분 AO의 길이가 ${half}cm일 때, 선분 AB의 길이는 몇 cm인가요?`,
+        ? `점대칭 도형에서 점 ㄱ의 대응점은 점 ㄴ이고, 대칭의 중심은 점 ㅇ입니다. 선분 ㄱㄴ의 길이가 ${half * 2}cm일 때, 선분 ㄱㅇ의 길이는 몇 cm인가요?`
+        : `점대칭 도형에서 점 ㄱ의 대응점은 점 ㄴ이고, 대칭의 중심은 점 ㅇ입니다. 선분 ㄱㅇ의 길이가 ${half}cm일 때, 선분 ㄱㄴ의 길이는 몇 cm인가요?`,
       hint: '대응점끼리 이은 선분은 대칭의 중심을 지나고, 대칭의 중심은 그 선분을 둘로 똑같이 나눠요.',
       answerType: 'number',
       correctAnswer: askHalf ? half : half * 2,
@@ -284,13 +294,13 @@ export function generateSymmetryProblem(difficulty: Difficulty): Problem {
         {
           title: '1단계: 점대칭 도형의 성질',
           content:
-            '점대칭 도형에서 대응점끼리 이은 선분은 대칭의 중심을 지나고, 대칭의 중심에서 두 대응점까지의 거리는 같아요. 그래서 선분 AO와 선분 BO의 길이가 같아요.',
+            '점대칭 도형에서 대응점끼리 이은 선분은 대칭의 중심을 지나고, 대칭의 중심에서 두 대응점까지의 거리는 같아요. 그래서 선분 ㄱㅇ과 선분 ㄴㅇ의 길이가 같아요.',
         },
         {
           title: '2단계: 길이 구하기',
           content: askHalf
-            ? `선분 AO는 선분 AB의 절반이므로 ${half * 2} ÷ 2 = ${half}cm`
-            : `선분 AB는 선분 AO의 2배이므로 ${half} × 2 = ${half * 2}cm`,
+            ? `선분 ㄱㅇ은 선분 ㄱㄴ의 절반이므로 ${half * 2} ÷ 2 = ${half}cm`
+            : `선분 ㄱㄴ은 선분 ㄱㅇ의 2배이므로 ${half} × 2 = ${half * 2}cm`,
         },
       ],
     };
@@ -299,14 +309,15 @@ export function generateSymmetryProblem(difficulty: Difficulty): Problem {
   if (problemType === 'matching_side') {
     const lengths = randomTriangle(difficulty === 'easy' ? 12 : 30);
     const index = randomInt(0, 2);
-    const side = SIDES[index];
-    const matchingSide = SIDE_PAIRS[side];
+    const sideId = SIDES[index];
+    const side = sideName(NAMES[0], index);
+    const matchingSide = sideName(NAMES[1], index);
     const length = lengths[index];
-    // From medium on, every side of ABC is shown and the child has to pick the matching one
+    // From medium on, every side of the first triangle is shown and the child has to pick the matching one
     const showAll = difficulty !== 'easy';
     const firstSides: Partial<Record<TriangleSideId, string>> = showAll
       ? Object.fromEntries(SIDES.map((s, i) => [s, `${lengths[i]}cm`]))
-      : { [side]: `${length}cm` };
+      : { [sideId]: `${length}cm` };
 
     return {
       id,
@@ -314,13 +325,14 @@ export function generateSymmetryProblem(difficulty: Difficulty): Problem {
       subtopic: '합동인 도형의 대응변',
       difficulty,
       question: showAll
-        ? `삼각형 ABC와 삼각형 DEF는 서로 합동입니다. ${SIDES.map((s, i) => `변 ${s}가 ${lengths[i]}cm`).join(', ')}일 때, 변 ${matchingSide}의 길이는 몇 cm인가요?`
-        : `삼각형 ABC와 삼각형 DEF는 서로 합동입니다. 변 ${side}의 길이가 ${length}cm일 때, 변 ${matchingSide}의 길이는 몇 cm인가요?`,
+        ? `삼각형 ㄱㄴㄷ과 삼각형 ㄹㅁㅂ은 서로 합동입니다. ${lengths.map((l, i) => `${sideName(NAMES[0], i)}이 ${l}cm`).join(', ')}일 때, ${matchingSide}의 길이는 몇 cm인가요?`
+        : `삼각형 ㄱㄴㄷ과 삼각형 ㄹㅁㅂ은 서로 합동입니다. ${side}의 길이가 ${length}cm일 때, ${matchingSide}의 길이는 몇 cm인가요?`,
       visual: {
         kind: 'congruent-triangles',
+        names: NAMES,
         lengths,
         firstSides,
-        secondSides: { [matchingSide]: '?' },
+        secondSides: { [SIDE_PAIRS[sideId]]: '?' },
       },
       hint: '합동인 도형에서 서로 대응하는 변의 길이는 같아요. 꼭짓점의 순서대로 대응하는 점을 찾아보세요.',
       answerType: 'number',
@@ -328,11 +340,11 @@ export function generateSymmetryProblem(difficulty: Difficulty): Problem {
       explanations: [
         {
           title: '1단계: 대응하는 꼭짓점 찾기',
-          content: '삼각형 DEF를 뒤집어 포개면 꼭짓점 A와 D, B와 E, C와 F가 서로 만나요.',
+          content: '삼각형 ㄹㅁㅂ을 뒤집어 포개면 꼭짓점 ㄱ과 ㄹ, ㄴ과 ㅁ, ㄷ과 ㅂ이 서로 만나요.',
         },
         {
           title: '2단계: 대응변의 길이 알기',
-          content: `변 ${side}와 변 ${matchingSide}는 서로 대응하는 변이라 길이가 같아요. 변 ${matchingSide} = ${length}cm`,
+          content: `${side}과 ${matchingSide}은 서로 대응하는 변이라 길이가 같아요. ${matchingSide} = ${length}cm`,
         },
       ],
     };
@@ -348,23 +360,24 @@ export function generateSymmetryProblem(difficulty: Difficulty): Problem {
       topicId: 'symmetry',
       subtopic: '합동인 도형의 둘레',
       difficulty,
-      question: `삼각형 ABC와 삼각형 DEF는 서로 합동입니다. 삼각형 ABC의 세 변의 길이가 각각 ${ab}cm, ${bc}cm, ${ca}cm일 때, 삼각형 DEF의 둘레는 몇 cm인가요?`,
+      question: `삼각형 ㄱㄴㄷ과 삼각형 ㄹㅁㅂ은 서로 합동입니다. 삼각형 ㄱㄴㄷ의 세 변의 길이가 각각 ${ab}cm, ${bc}cm, ${ca}cm일 때, 삼각형 ㄹㅁㅂ의 둘레는 몇 cm인가요?`,
       visual: {
         kind: 'congruent-triangles',
+        names: NAMES,
         lengths,
         firstSides: { AB: `${ab}cm`, BC: `${bc}cm`, CA: `${ca}cm` },
       },
-      hint: '합동인 도형은 대응하는 변의 길이가 모두 같아요. 먼저 삼각형 ABC의 둘레를 구해 보세요.',
+      hint: '합동인 도형은 대응하는 변의 길이가 모두 같아요. 먼저 삼각형 ㄱㄴㄷ의 둘레를 구해 보세요.',
       answerType: 'number',
       correctAnswer: perimeter,
       explanations: [
         {
-          title: '1단계: 삼각형 ABC의 둘레 구하기',
+          title: '1단계: 삼각형 ㄱㄴㄷ의 둘레 구하기',
           content: `${ab} + ${bc} + ${ca} = ${perimeter}cm`,
         },
         {
           title: '2단계: 합동인 도형의 둘레',
-          content: `대응하는 변의 길이가 모두 같으니 둘레도 같아요. 삼각형 DEF의 둘레도 ${perimeter}cm예요.`,
+          content: `대응하는 변의 길이가 모두 같으니 둘레도 같아요. 삼각형 ㄹㅁㅂ의 둘레도 ${perimeter}cm예요.`,
         },
       ],
     };
@@ -385,7 +398,7 @@ export function generateSymmetryProblem(difficulty: Difficulty): Problem {
         kind: 'shape-set',
         shapes: selection.map((figure, index) => ({
           figure: figure.visual,
-          label: `${String.fromCharCode(65 + index)} · ${figure.name}`,
+          label: `${'가나다라마'[index]} · ${figure.name}`,
         })),
       },
       hint: '각 도형을 한 점을 중심으로 180° 돌렸을 때 처음 모양과 포개지는지 생각해 보세요.',

@@ -26,6 +26,26 @@ const POINT_SYMMETRY_POINTS = [
 
 const polygonPoints = (points: number[][]) => points.map(([x, y]) => `${x},${y}`).join(' ');
 
+// Dashed segments between matching corners, drawn over the shapes so that both ends show
+const matchLines = (points: number[][], turned: boolean) =>
+  points.map(([x, y]) => {
+    const other = { x: 280 - x, y: turned ? 150 - y : 150 + y };
+    return (
+      <g key={`${x},${y}`} fill="#ffffff" stroke="#ffffff">
+        <line
+          x1={280 + x}
+          y1={150 + y}
+          x2={other.x}
+          y2={other.y}
+          strokeDasharray="4 4"
+          strokeWidth="1.5"
+        />
+        <circle cx={280 + x} cy={150 + y} r="3.5" />
+        <circle cx={other.x} cy={other.y} r="3.5" />
+      </g>
+    );
+  });
+
 export const SymmetryLab: React.FC = () => {
   const [mode, setMode] = useState<LabMode>('congruence');
   const [pose, setPose] = useState<ShapePose>('turn');
@@ -130,19 +150,19 @@ export const SymmetryLab: React.FC = () => {
 
             <div className="overflow-hidden rounded-2xl bg-slate-900 p-3 sm:p-5">
               <svg
-                viewBox="0 0 560 280"
+                viewBox="0 68 360 154"
                 role="img"
                 aria-label="방향은 달라도 같은 모양과 크기인 두 도형"
-                className="h-56 w-full sm:h-64"
+                className="mx-auto block w-full max-w-md"
               >
-                <path d="M 280 28 V 252" stroke="#334155" strokeDasharray="5 7" />
-                <text x="132" y="238" fill="#e2e8f0" fontSize="16" textAnchor="middle">
-                  도형 A
+                <path d="M 177 76 V 118 M 177 148 V 214" stroke="#64748b" strokeDasharray="5 7" />
+                <text x="88" y="212" fill="#e2e8f0" fontSize="16" textAnchor="middle">
+                  도형 가
                 </text>
-                <text x="410" y="238" fill="#e2e8f0" fontSize="16" textAnchor="middle">
-                  도형 B
+                <text x="272" y="212" fill="#e2e8f0" fontSize="16" textAnchor="middle">
+                  도형 나
                 </text>
-                <g transform="translate(132 133)">
+                <g transform="translate(88 133)">
                   <polygon
                     points={CONGRUENT_POINTS}
                     fill="#06b6d4"
@@ -152,7 +172,7 @@ export const SymmetryLab: React.FC = () => {
                   />
                 </g>
                 <g
-                  transform={`translate(410 133) ${
+                  transform={`translate(272 133) ${
                     pose === 'flip' ? 'scale(-1 1)' : pose === 'turn' ? 'rotate(180)' : ''
                   }`}
                 >
@@ -164,8 +184,15 @@ export const SymmetryLab: React.FC = () => {
                     strokeWidth="3"
                   />
                 </g>
-                <text x="280" y="137" fill="#fbbf24" fontSize="24" textAnchor="middle">
-                  ≡
+                <text
+                  x="177"
+                  y="139"
+                  fill="#fbbf24"
+                  fontSize="16"
+                  fontWeight="700"
+                  textAnchor="middle"
+                >
+                  합동
                 </text>
               </svg>
             </div>
@@ -192,28 +219,11 @@ export const SymmetryLab: React.FC = () => {
 
           <div className="overflow-hidden rounded-2xl bg-slate-900 p-3 sm:p-5">
             <svg
-              viewBox="0 0 560 300"
+              viewBox="110 24 340 196"
               role="img"
               aria-label="대칭축을 기준으로 좌우가 서로 거울처럼 대응하는 도형"
-              className="h-60 w-full sm:h-72"
+              className="mx-auto block w-full max-w-md"
             >
-              {!lineFolded &&
-                SYMMETRY_POINTS.map(([x, y], index) => (
-                  <line
-                    key={index}
-                    x1={280 + x}
-                    y1={150 + y}
-                    x2={280 - x}
-                    y2={150 + y}
-                    stroke="#94a3b8"
-                    strokeDasharray="4 5"
-                    strokeWidth="1.5"
-                  />
-                ))}
-              <line x1="280" y1="24" x2="280" y2="276" stroke="#fbbf24" strokeWidth="3" />
-              <text x="280" y="20" fill="#fde68a" fontSize="14" textAnchor="middle">
-                대칭축
-              </text>
               <g transform="translate(280 150)">
                 <polygon
                   points={polygonPoints(SYMMETRY_POINTS)}
@@ -232,6 +242,11 @@ export const SymmetryLab: React.FC = () => {
                   strokeWidth="3"
                 />
               </g>
+              {!lineFolded && matchLines(SYMMETRY_POINTS, false)}
+              <line x1="280" y1="46" x2="280" y2="214" stroke="#fbbf24" strokeWidth="3" />
+              <text x="280" y="39" fill="#fde68a" fontSize="14" textAnchor="middle">
+                대칭축
+              </text>
             </svg>
           </div>
 
@@ -272,29 +287,11 @@ export const SymmetryLab: React.FC = () => {
 
           <div className="overflow-hidden rounded-2xl bg-slate-900 p-3 sm:p-5">
             <svg
-              viewBox="0 0 560 300"
+              viewBox="130 50 300 200"
               role="img"
               aria-label="중심을 기준으로 180도 돌리면 포개지는 점대칭 도형"
-              className="h-60 w-full sm:h-72"
+              className="mx-auto block w-full max-w-md"
             >
-              {!pointFolded &&
-                POINT_SYMMETRY_POINTS.map(([x, y], index) => (
-                  <line
-                    key={index}
-                    x1={280 + x}
-                    y1={150 + y}
-                    x2={280 - x}
-                    y2={150 - y}
-                    stroke="#94a3b8"
-                    strokeDasharray="4 5"
-                    strokeWidth="1.5"
-                  />
-                ))}
-              <circle cx="280" cy="150" r="7" fill="#fbbf24" />
-              <circle cx="280" cy="150" r="18" fill="none" stroke="#fbbf24" strokeDasharray="3 4" />
-              <text x="290" y="104" fill="#fde68a" fontSize="14" textAnchor="middle">
-                대칭의 중심
-              </text>
               <g transform="translate(280 150)">
                 <polygon
                   points={polygonPoints(POINT_SYMMETRY_POINTS)}
@@ -308,11 +305,17 @@ export const SymmetryLab: React.FC = () => {
                 <polygon
                   points={polygonPoints(POINT_SYMMETRY_POINTS)}
                   fill="#fbbf24"
-                  fillOpacity="0.72"
+                  fillOpacity="0.6"
                   stroke="#fef3c7"
                   strokeWidth="3"
                 />
               </g>
+              {!pointFolded && matchLines(POINT_SYMMETRY_POINTS, true)}
+              <circle cx="280" cy="150" r="7" fill="#fbbf24" />
+              <circle cx="280" cy="150" r="18" fill="none" stroke="#fbbf24" strokeDasharray="3 4" />
+              <text x="290" y="104" fill="#fde68a" fontSize="14" textAnchor="middle">
+                대칭의 중심
+              </text>
             </svg>
           </div>
 

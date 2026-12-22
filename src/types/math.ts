@@ -45,6 +45,7 @@ export type SymmetryFigureId =
   | 'hexagon'
   | 'trapezoid';
 
+// Positions in the drawing, not the names shown to the child: see names in congruent-triangles
 export type TriangleSideId = 'AB' | 'BC' | 'CA' | 'DE' | 'EF' | 'FD';
 export type TriangleVertexId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 
@@ -55,6 +56,9 @@ export type ProblemVisual =
     }
   | {
       kind: 'congruent-triangles';
+      // Three letters written at the corners of each triangle, in the order A, B, C and D, E, F.
+      // Missing in wrong notes saved while the questions still said ABC and DEF.
+      names?: [string, string];
       // Side lengths AB, BC, CA used to draw both triangles to scale
       lengths?: [number, number, number];
       firstSides: Partial<Record<TriangleSideId, string>>;

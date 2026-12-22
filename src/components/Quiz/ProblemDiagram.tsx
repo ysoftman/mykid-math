@@ -61,10 +61,12 @@ const ShapeSetDiagram: React.FC<Extract<ProblemVisual, { kind: 'shape-set' }>> =
 
 // Old wrong notes saved before lengths existed fall back to this shape
 const DEFAULT_LENGTHS: [number, number, number] = [5, 6, 7];
+// Old wrong notes saved before names existed say ABC and DEF in their question
+const DEFAULT_NAMES: [string, string] = ['ABC', 'DEF'];
 
 type Point = { x: number; y: number };
 
-// A, B, C of a triangle with sides AB, BC, CA drawn to scale inside a 200×150 box, its base centered on origin
+// A, B, C of a triangle with sides AB, BC, CA drawn to scale inside a 192×150 box, its base centered on origin
 function trianglePoints(
   [ab, bc, ca]: [number, number, number],
   origin: Point,
@@ -78,7 +80,7 @@ function trianglePoints(
   ];
   const minX = Math.min(0, bx);
   const maxX = Math.max(ca, bx);
-  const scale = Math.min(200 / (maxX - minX), 150 / -raw[1].y);
+  const scale = Math.min(192 / (maxX - minX), 150 / -raw[1].y);
   return raw.map(({ x, y }) => {
     const dx = (x - (minX + maxX) / 2) * scale;
     return { x: origin.x + (mirror ? -dx : dx), y: origin.y + y * scale };
@@ -112,7 +114,8 @@ const LAYOUTS = [
       { x: 450, y: 190 },
     ],
     titleGap: 55,
-    equals: { x: 300, y: 120 },
+    // On the line of the titles: higher up it would run into the lengths of the sides that face each other
+    equals: { x: 300, y: 245 },
   },
   {
     viewBox: '0 0 300 500',
@@ -138,6 +141,7 @@ const labelStyle = {
 const CongruentTrianglesDiagram: React.FC<
   Extract<ProblemVisual, { kind: 'congruent-triangles' }>
 > = ({
+  names = DEFAULT_NAMES,
   lengths = DEFAULT_LENGTHS,
   firstSides,
   secondSides = {},
@@ -154,7 +158,7 @@ const CongruentTrianglesDiagram: React.FC<
           key={viewBox}
           viewBox={viewBox}
           role="img"
-          aria-label="서로 합동인 삼각형 ABC와 삼각형 DEF 및 변의 길이와 각의 크기"
+          aria-label={`서로 합동인 두 삼각형 ${names.join(', ')}. 변의 길이와 각의 크기`}
           className={className}
         >
           {TRIANGLES.map(({ vertices, sides, mirror, fill, stroke }, t) => {
@@ -195,7 +199,7 @@ const CongruentTrianglesDiagram: React.FC<
                       textAnchor="middle"
                       dominantBaseline="middle"
                     >
-                      {vertices[index]}
+                      {names[t][index]}
                     </text>
                   );
                 })}
@@ -208,8 +212,11 @@ const CongruentTrianglesDiagram: React.FC<
                     return { x: (other.x - point.x) / length, y: (other.y - point.y) / length };
                   });
                   const angle = Math.acos(u.x * v.x + u.y * v.y);
-                  // Along the bisector, far enough in that the label fits between the two sides
-                  const distance = Math.min(60, Math.max(24, 16 / Math.tan(angle / 2)));
+                  // Along the bisector, just far enough in that a label such as "85°" (24 × 14) clears both sides
+                  const reach = Math.max(
+                    ...[u, v].map((side) => 12 * Math.abs(side.y) + 7 * Math.abs(side.x) + 4.5),
+                  );
+                  const distance = Math.max(24, reach / Math.sin(angle / 2));
                   const bisector = Math.hypot(u.x + v.x, u.y + v.y);
                   return (
                     <text
@@ -217,7 +224,7 @@ const CongruentTrianglesDiagram: React.FC<
                       x={point.x + ((u.x + v.x) / bisector) * distance}
                       y={point.y + ((u.y + v.y) / bisector) * distance}
                       fill={value === '?' ? '#4f46e5' : '#0f172a'}
-                      fontSize={value === '?' ? 16 : 13}
+                      fontSize={value === '?' ? 16 : 14}
                       textAnchor="middle"
                       {...labelStyle}
                     >
@@ -264,7 +271,7 @@ const CongruentTrianglesDiagram: React.FC<
                   fontWeight="700"
                   textAnchor="middle"
                 >
-                  삼각형 {vertices}
+                  삼각형 {names[t]}
                 </text>
               </g>
             );
@@ -277,7 +284,7 @@ const CongruentTrianglesDiagram: React.FC<
             fontWeight="700"
             textAnchor="middle"
           >
-            ≡
+            합동
           </text>
         </svg>
       ))}
