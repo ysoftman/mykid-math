@@ -531,6 +531,7 @@ test('only numbered choices are split over lines', () => {
     '몫의 크기 비교': 3,
     '각기둥과 각뿔의 이름': 3,
     '밑면과 옆면의 모양': 3,
+    '알맞은 그래프 고르기': 4,
     '원주율에 대한 설명': 3,
   };
   const seen = new Set<string>();
@@ -546,7 +547,9 @@ test('only numbered choices are split over lines', () => {
           expect(lines.length).toBeGreaterThanOrEqual(4);
           continue;
         }
-        const count = choices[p.subtopic] ?? 0;
+        // Easy asks for one of three graphs, the other levels for one of four aims
+        const easyGraph = p.subtopic === '알맞은 그래프 고르기' && difficulty === 'easy';
+        const count = easyGraph ? 3 : (choices[p.subtopic] ?? 0);
         const marks = lines.slice(1).map((l) => l[0]);
         expect(`${p.subtopic}: ${marks.join('')}`).toBe(`${p.subtopic}: ${'①②③④'.slice(0, count)}`);
       }

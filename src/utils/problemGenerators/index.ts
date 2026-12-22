@@ -193,7 +193,7 @@ export const TOPICS: TopicInfo[] = [
     image: GAME_ASSETS.topicGraphs,
     badge: '그래프 해설가',
     description:
-      '띠그래프와 원그래프에서 항목별 백분율을 읽고, 전체에 대한 비율로 실제 수와 전체 수를 구해요.',
+      '띠그래프와 원그래프에서 항목별 백분율을 읽고, 전체에 대한 비율로 실제 수와 전체 수를 구하며 자료에 알맞은 그래프를 골라요.',
     color: 'from-indigo-500 to-blue-600',
     accentColor: '#6366f1',
   },

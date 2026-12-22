@@ -22,15 +22,202 @@ interface Item {
 }
 
 // Four different multiples of 5 that add up to 100, largest first like a textbook graph
-function survey(ok: (items: Item[]) => boolean = () => true) {
-  const theme = pickOne(THEMES);
+function shares(): number[] {
   for (;;) {
     const three = [randomInt(1, 10), randomInt(1, 10), randomInt(1, 10)].map((n) => n * 5);
     const percents = [...three, 100 - three[0] - three[1] - three[2]].sort((a, b) => b - a);
-    if (percents[3] < 5 || new Set(percents).size < 4) continue;
+    if (percents[3] >= 5 && new Set(percents).size === 4) return percents;
+  }
+}
+
+function survey(ok: (items: Item[]) => boolean = () => true, themes = THEMES) {
+  const theme = pickOne(themes);
+  for (;;) {
     const labels = shuffle(theme.labels);
-    const items = percents.map((percent, i) => ({ label: labels[i], percent }));
+    const items = shares().map((percent, i) => ({ label: labels[i], percent }));
     if (ok(items)) return { title: theme.title, items };
+  }
+}
+
+type Aim = 'compare' | 'change' | 'ratio';
+// What someone wants to find out. 띠그래프 and 원그래프 both fit 'ratio', so one question only ever names one of them.
+// Every topic is followed by 의, and every goal by 이므로, whatever its last letter is.
+const AIMS: Record<
+  Aim,
+  { goal: string; ask: string; short: string; use: string; topics: string[] }
+> = {
+  compare: {
+    goal: '항목별 수의 많고 적음',
+    ask: '많고 적음을 서로 비교하려고 합니다',
+    short: '많고 적음 비교',
+    use: '항목별 수의 많고 적음을 비교할 때',
+    topics: [
+      '우리 반 학생들이 좋아하는 운동별 학생 수',
+      '우리 학교의 학년별 학생 수',
+      '과수원별 사과 생산량',
+      '우리 모둠 학생별 줄넘기 횟수',
+      '반별로 모은 빈 병 수',
+      '마을별 놀이터 수',
+    ],
+  },
+  change: {
+    goal: '시간에 따른 변화',
+    ask: '변화를 한눈에 알아보려고 합니다',
+    short: '변화',
+    use: '시간에 따른 변화를 알아볼 때',
+    topics: [
+      '하루 동안 교실 온도',
+      '2주 동안 강낭콩 키',
+      '낮 동안 운동장 그림자 길이',
+      '1년 동안 아이스크림 판매량',
+      '10년 동안 우리 마을 인구',
+      '해마다 잰 내 키',
+    ],
+  },
+  ratio: {
+    goal: '전체에 대한 각 부분의 비율',
+    ask: '비율을 한눈에 알아보려고 합니다',
+    short: '비율',
+    use: '전체에 대한 각 부분의 비율을 알아볼 때',
+    topics: [
+      '전체 학생 수에 대한 혈액형별 학생 수',
+      '하루 24시간에 대한 활동별 시간',
+      '한 달 용돈 전체에 대한 쓰임새별 금액',
+      '마을 전체 넓이에 대한 땅의 쓰임별 넓이',
+      '전체 쓰레기양에 대한 종류별 쓰레기양',
+      '도서관 전체 책 수에 대한 종류별 책 수',
+    ],
+  },
+};
+const AIM_KEYS: Aim[] = ['compare', 'change', 'ratio'];
+
+function pickGraph(difficulty: Difficulty) {
+  const graphs: Record<Aim, string> = {
+    compare: '막대그래프',
+    change: '꺾은선그래프',
+    ratio: pickOne(['띠그래프', '원그래프']),
+  };
+  const target = pickOne(AIM_KEYS);
+  const others = AIM_KEYS.filter((aim) => aim !== target);
+  const features = {
+    title: '1단계: 그래프의 쓰임 떠올리기',
+    content: `${AIM_KEYS.map((aim) => `${graphs[aim]}는 ${AIMS[aim].use}`).join(', ')} 알맞아요.`,
+  };
+  const make = (question: string, choices: string[], answer: number, step: StepExplanation) => ({
+    subtopic: '알맞은 그래프 고르기',
+    question: `${question}\n${choices.map((c, i) => `${'①②③④'[i]} ${c}`).join('\n')}`,
+    hint: '막대는 길이를, 꺾은선은 오르내리는 모양을, 띠나 원은 전체를 나눈 부분을 보는 그래프예요. 무엇을 알려고 하는지 먼저 찾아보세요.',
+    correctAnswer: answer,
+    explanations: [features, step],
+  });
+
+  // easy: one aim, three graphs
+  if (difficulty === 'easy') {
+    const { goal, ask, topics } = AIMS[target];
+    const order = shuffle(AIM_KEYS);
+    const answer = order.indexOf(target) + 1;
+    return make(
+      `${pickOne(topics)}의 ${ask}. 가장 알맞은 그래프는 몇 번인가요?`,
+      order.map((aim) => graphs[aim]),
+      answer,
+      {
+        title: '2단계: 알맞은 그래프 고르기',
+        content: `알려는 것이 ${goal}이므로 ${graphs[target]}가 가장 알맞아요. 답은 ${answer}번이에요.`,
+      },
+    );
+  }
+
+  // Four aims in random order: the target once, and each of the other two at least once
+  const aims = shuffle([target, ...others, pickOne(others)]);
+  const topics = Object.fromEntries(AIM_KEYS.map((aim) => [aim, shuffle(AIMS[aim].topics)]));
+  const texts = aims.map((aim) => `${topics[aim].pop()}의 ${AIMS[aim].short}`);
+  const answer = aims.indexOf(target) + 1;
+
+  // medium: one graph, four aims
+  if (difficulty === 'medium') {
+    return make(
+      `다음 중 ${graphs[target]}로 나타내기에 가장 알맞은 것은 몇 번인가요?`,
+      texts,
+      answer,
+      {
+        title: '2단계: 알려는 것 비교하기',
+        content: `${aims.map((aim, i) => `${i + 1}번은 ${AIMS[aim].goal}`).join(', ')}이므로 ${graphs[target]}로 나타내기에 가장 알맞은 것은 ${answer}번이에요.`,
+      },
+    );
+  }
+
+  // hard: four pairs, one of them wrong. Bars for a change or for a ratio can be argued for, so those are never the wrong pair.
+  const wrong = target === 'change' ? graphs.ratio : graphs.change;
+  return make(
+    '알려는 것에 맞게 그래프를 고르려고 합니다. 그래프를 알맞지 않게 고른 것은 몇 번인가요?',
+    texts.map((text, i) => `${text} → ${aims[i] === target ? wrong : graphs[aims[i]]}`),
+    answer,
+    {
+      title: '2단계: 알맞지 않은 것 찾기',
+      content: `${answer}번은 알려는 것이 ${AIMS[target].goal}이므로 ${wrong}가 아니라 ${graphs[target]}가 알맞아요. 답은 ${answer}번이에요.`,
+    },
+  );
+}
+
+// Two band graphs of the same survey, years apart. "몇 % 늘었나요" could also mean a relative change, so the
+// question asks for the difference of the two percentages.
+function compareBands(difficulty: Difficulty) {
+  const up = Math.random() < 0.5;
+  const [grown, bigger] = up ? ['늘어난', '커진'] : ['줄어든', '작아진'];
+  const ago = `${pickOne([5, 10, 20])}년 전`;
+  // Blood types do not change over the years the way likes do
+  const themes = THEMES.filter((t) => t.title !== '혈액형');
+  for (;;) {
+    const { title, items } = survey(undefined, themes);
+    const now = shuffle(shares());
+    const moved = items
+      .map(({ label, percent }, i) => {
+        const [low, high] = up ? [percent, now[i]] : [now[i], percent];
+        return { label, before: percent, after: now[i], low, high, gap: high - low };
+      })
+      .filter((item) => item.gap > 0)
+      .sort((a, b) => b.gap - a.gap);
+    // The biggest move must be one item only, and not the only move in that direction
+    if (moved.length < 2 || moved[0].gap === moved[1].gap) continue;
+
+    const list = (percents: number[]) =>
+      items.map((item, i) => `${item.label} ${percents[i]}%`).join(', ');
+    const intro = `${ago}과 올해에 학생들의 ${title}을 조사하여 각각 띠그래프로 나타냈습니다. 띠그래프의 백분율은 ${ago}에는 ${list(items.map((i) => i.percent))}이고, 올해에는 ${list(now)}입니다.`;
+    if (difficulty === 'medium') {
+      const { label, before, after, low, high, gap } = pickOne(moved);
+      return {
+        subtopic: '두 띠그래프 비교하기',
+        question: `${intro} ${label}의 백분율은 ${ago}보다 ${up ? '늘었습니다' : '줄었습니다'}. 두 백분율의 차는 몇 %인가요?`,
+        hint: '두 띠그래프에서 같은 항목의 백분율을 각각 찾아 큰 수에서 작은 수를 빼요.',
+        correctAnswer: gap,
+        explanations: [
+          {
+            title: '1단계: 같은 항목의 백분율 찾기',
+            content: `${label}: ${ago} ${before}%, 올해 ${after}%`,
+          },
+          {
+            title: '2단계: 차 구하기',
+            content: `${high} - ${low} = ${gap}이므로 두 백분율의 차는 ${gap}%예요.`,
+          },
+        ],
+      };
+    }
+    return {
+      subtopic: '두 띠그래프 비교하기',
+      question: `${intro} 백분율이 가장 많이 ${grown} 항목을 찾아 두 백분율의 차를 구하면 몇 %인가요?`,
+      hint: `올해의 백분율이 ${ago}보다 ${bigger} 항목만 골라 차를 구한 다음, 차가 가장 큰 항목을 찾아보세요.`,
+      correctAnswer: moved[0].gap,
+      explanations: [
+        {
+          title: `1단계: ${grown} 항목의 차 구하기`,
+          content: moved.map((m) => `${m.label}: ${m.high} - ${m.low} = ${m.gap}`).join(', '),
+        },
+        {
+          title: '2단계: 차의 크기 비교하기',
+          content: `가장 많이 ${grown} 항목은 ${moved[0].label}이고, 두 백분율의 차는 ${moved[0].gap}%예요.`,
+        },
+      ],
+    };
   }
 }
 
@@ -39,11 +226,14 @@ export function generateGraphsProblem(difficulty: Difficulty): Problem {
   const base = { id, topicId: 'graphs' as const, difficulty, answerType: 'number' as const };
   const type = pickOne(
     difficulty === 'easy'
-      ? ['read', 'rank', 'sum', 'diff', 'times']
+      ? ['read', 'rank', 'sum', 'diff', 'times', 'pick_graph']
       : difficulty === 'medium'
-        ? ['hidden', 'count', 'data', 'length', 'times']
-        : ['total', 'hidden_count', 'data', 'length'],
+        ? ['hidden', 'count', 'data', 'length', 'times', 'pick_graph', 'two_bands']
+        : ['total', 'hidden_count', 'data', 'length', 'pick_graph', 'two_bands'],
   );
+
+  if (type === 'pick_graph') return { ...base, ...pickGraph(difficulty) };
+  if (type === 'two_bands') return { ...base, ...compareBands(difficulty) };
 
   if (type === 'data') {
     // medium: out of 20 or 50; hard: out of 40 or 200
@@ -140,7 +330,7 @@ export function generateGraphsProblem(difficulty: Difficulty): Problem {
     const item = most ? items[0] : items[3];
     return make(
       '가장 많은 항목과 적은 항목',
-      `가장 ${most ? '많은' : '적은'} 학생이 고른 항목은 전체의 몇 %인가요?`,
+      `학생 수가 가장 ${most ? '많은' : '적은'} 항목은 전체의 몇 %인가요?`,
       `${graphName}에서 차지하는 부분이 가장 ${most ? '넓은' : '좁은'} 항목을 찾아보세요.`,
       item.percent,
       [
