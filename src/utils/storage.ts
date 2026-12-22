@@ -141,6 +141,7 @@ const defaultStats: UserStats = {
     solids: { solvedCount: 0, correctCount: 0, stars: 0 },
     averages: { solvedCount: 0, correctCount: 0, stars: 0 },
     fractionDiv: { solvedCount: 0, correctCount: 0, stars: 0 },
+    prisms: { solvedCount: 0, correctCount: 0, stars: 0 },
     decimalDiv: { solvedCount: 0, correctCount: 0, stars: 0 },
     ratios: { solvedCount: 0, correctCount: 0, stars: 0 },
     graphs: { solvedCount: 0, correctCount: 0, stars: 0 },
@@ -264,6 +265,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicFractionDiv',
   },
   {
+    id: 'prisms_master',
+    name: '각기둥 조각가',
+    desc: '각기둥과 각뿔 문제를 5개 이상 맞혔어요!',
+    image: 'topicPrisms',
+  },
+  {
     id: 'decimal_div_master',
     name: '소수 나눗셈 선수',
     desc: '소수의 나눗셈 문제를 5개 이상 맞혔어요!',
@@ -321,6 +328,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   round_solids_master: (s) => s.topicProgress.roundSolids.correctCount >= 5,
   rounding_master: (s) => s.topicProgress.rounding.correctCount >= 5,
   fraction_div_master: (s) => s.topicProgress.fractionDiv.correctCount >= 5,
+  prisms_master: (s) => s.topicProgress.prisms.correctCount >= 5,
   decimal_div_master: (s) => s.topicProgress.decimalDiv.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,

@@ -236,6 +236,7 @@ export const GAME_ASSETS = {
   topicRoundSolids,
   topicRounding: uiTarget,
   topicFractionDiv: labTiles,
+  topicPrisms: soPrism,
   topicDecimalDiv: itemCalculator,
   rsCylinder,
   rsCone,

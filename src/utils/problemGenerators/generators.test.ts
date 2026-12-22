@@ -537,6 +537,8 @@ test('only numbered choices are split over lines', () => {
     '알맞은 어림 방법 고르기': 3,
     '가능성을 말로 나타내기': 3,
     '몫의 크기 비교': 3,
+    '각기둥과 각뿔의 이름': 3,
+    '밑면과 옆면의 모양': 3,
   };
   const seen = new Set<string>();
   for (const topic of TOPICS) {

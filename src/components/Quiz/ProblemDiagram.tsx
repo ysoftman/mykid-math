@@ -8,6 +8,7 @@ import type {
 import { BlockDiagram } from './BlockDiagram';
 import { GraphDiagram } from './GraphDiagram';
 import { NumberLineDiagram } from './NumberLineDiagram';
+import { PrismDiagram } from './PrismDiagram';
 import { RoundSolidDiagram } from './RoundSolidDiagram';
 
 const SHAPE_POINTS: Record<SymmetryFigureId, string> = {
@@ -386,5 +387,6 @@ export const ProblemDiagram: React.FC<{ visual: ProblemVisual }> = ({ visual }) 
   if (visual.kind === 'block-stack') return <BlockDiagram {...visual} />;
   if (visual.kind === 'round-solid') return <RoundSolidDiagram {...visual} />;
   if (visual.kind === 'number-line') return <NumberLineDiagram {...visual} />;
+  if (visual.kind === 'prism') return <PrismDiagram {...visual} />;
   return <CongruentTrianglesDiagram {...visual} />;
 };

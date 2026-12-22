@@ -221,6 +221,7 @@ test('old saves without new fields still work', () => {
 const NEW_UNIT_BADGES: [TopicId, string][] = [
   ['rounding', 'rounding_master'],
   ['fractionDiv', 'fraction_div_master'],
+  ['prisms', 'prisms_master'],
   ['decimalDiv', 'decimal_div_master'],
 ];
 

@@ -62,6 +62,8 @@ function badgeProgress(id: string, s: UserStats): [number, number] | null {
       return [s.topicProgress.rounding.correctCount, 5];
     case 'fraction_div_master':
       return [s.topicProgress.fractionDiv.correctCount, 5];
+    case 'prisms_master':
+      return [s.topicProgress.prisms.correctCount, 5];
     case 'decimal_div_master':
       return [s.topicProgress.decimalDiv.correctCount, 5];
     case 'star_collector':

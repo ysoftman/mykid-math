@@ -11,6 +11,7 @@ export type TopicId =
   | 'solids'
   | 'averages'
   | 'fractionDiv'
+  | 'prisms'
   | 'decimalDiv'
   | 'ratios'
   | 'graphs'
@@ -109,6 +110,20 @@ export type ProblemVisual =
         from?: { value: number; closed: boolean };
         to?: { value: number; closed: boolean };
       };
+    }
+  | {
+      kind: 'prism';
+      solid: 'prism' | 'pyramid' | 'prism-net';
+      // sides of the base polygon, 3 to 8
+      sides: number;
+      // 밑면의 한 변 and 높이 drawn to scale; a fixed shape when omitted
+      size?: [number, number];
+      // Text such as "5cm" or "?" written next to one base edge, the height, an edge where two side faces
+      // meet, and the whole row of side faces in a net
+      labels?: { base?: string; height?: string; edge?: string; width?: string };
+      // Names such as "㉠" on edges of the net: 'side' is the top edge of a side face (0 = leftmost),
+      // 'base' an edge of the upper base counted to the right from the one joined to the side faces
+      marks?: { on: 'side' | 'base'; index: number; text: string }[];
     };
 
 export interface StepExplanation {

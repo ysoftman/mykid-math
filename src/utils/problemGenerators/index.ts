@@ -12,6 +12,7 @@ import { generateGeometryProblem } from './geometry';
 import { generateGraphsProblem } from './graphs';
 import { generateMixedOpsProblem } from './mixedOps';
 import { generatePatternsProblem } from './patterns';
+import { generatePrismsProblem } from './prisms';
 import { generateRatioProblem } from './ratios';
 import { generateRoundingProblem } from './rounding';
 import { generateRoundSolidsProblem } from './roundSolids';
@@ -150,6 +151,17 @@ export const TOPICS: TopicInfo[] = [
     accentColor: '#ef4444',
   },
   {
+    id: 'prisms',
+    title: '각기둥과 각뿔',
+    grade: '6학년 1학기',
+    image: GAME_ASSETS.topicPrisms,
+    badge: '각기둥 조각가',
+    description:
+      '각기둥과 각뿔의 밑면과 옆면을 살펴보고 면·모서리·꼭짓점의 수와 각기둥의 전개도를 알아봐요.',
+    color: 'from-pink-500 to-rose-500',
+    accentColor: '#ec4899',
+  },
+  {
     id: 'decimalDiv',
     title: '소수의 나눗셈',
     grade: '6학년 1~2학기',
@@ -247,6 +259,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateAveragesProblem(difficulty);
     case 'fractionDiv':
       return generateFractionDivProblem(difficulty);
+    case 'prisms':
+      return generatePrismsProblem(difficulty);
     case 'decimalDiv':
       return generateDecimalDivProblem(difficulty);
     case 'ratios':
