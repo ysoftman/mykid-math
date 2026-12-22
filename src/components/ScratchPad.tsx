@@ -14,29 +14,85 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
   const [color, setColor] = useState('#2563eb'); // blue default
   const [lineWidth, setLineWidth] = useState(3);
   const [isEraser, setIsEraser] = useState(false);
-  // Resizing a canvas clears it, so size it only on the first open and keep it mounted afterwards
-  const isSizedRef = useRef(false);
+  // CSS size and pixel ratio the canvas was last sized for
+  const sizeRef = useRef({ width: 0, height: 0, dpr: 1 });
 
   useEffect(() => {
-    if (isOpen && !isSizedRef.current && canvasRef.current) {
-      isSizedRef.current = true;
-      const canvas = canvasRef.current;
-      const parent = canvas.parentElement;
-      if (parent) {
-        // Handle high DPI
-        const dpr = window.devicePixelRatio || 1;
-        const rect = parent.getBoundingClientRect();
-        canvas.width = rect.width * dpr;
-        canvas.height = rect.height * dpr;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.scale(dpr, dpr);
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-        }
+    const canvas = canvasRef.current;
+    const parent = canvas?.parentElement;
+    if (!canvas || !parent) return;
+
+    const fitCanvas = () => {
+      if (!parent.clientWidth || !parent.clientHeight) return; // closed
+      const old = sizeRef.current;
+      const dpr = window.devicePixelRatio || 1;
+      // clientWidth/Height ignore the scale of the entrance animation. The canvas only ever grows, so turning
+      // the screen and back keeps the parts of the drawing that did not fit in between.
+      const width = Math.max(old.width, parent.clientWidth);
+      const height = Math.max(old.height, parent.clientHeight);
+      if (width === old.width && height === old.height && dpr === old.dpr) return;
+
+      // Resizing a canvas clears it, so carry the drawing over at the same size on screen
+      const drawing = document.createElement('canvas');
+      drawing.width = canvas.width;
+      drawing.height = canvas.height;
+      drawing.getContext('2d')?.drawImage(canvas, 0, 0);
+
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        const ratio = dpr / old.dpr;
+        ctx.drawImage(drawing, 0, 0, drawing.width * ratio, drawing.height * ratio);
+        ctx.scale(dpr, dpr);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
       }
-    }
-  }, [isOpen]);
+      sizeRef.current = { width, height, dpr };
+      // The resize also reset the pen, so a stroke in progress ends here
+      setIsDrawing(false);
+    };
+
+    // Also fires when the pad opens, as its size goes from zero to the real one
+    const observer = new ResizeObserver(fitCanvas);
+    observer.observe(parent);
+    // Zooming or moving to another monitor changes the pixel ratio without changing the size of the pad
+    let ratioQuery: MediaQueryList;
+    const watchRatio = () => {
+      ratioQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      ratioQuery.addEventListener('change', handleRatioChange, { once: true });
+    };
+    const handleRatioChange = () => {
+      fitCanvas();
+      watchRatio();
+    };
+    watchRatio();
+    return () => {
+      observer.disconnect();
+      ratioQuery.removeEventListener('change', handleRatioChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      sound.playPop();
+      onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  const getPoint = (canvas: HTMLCanvasElement, e: React.MouseEvent | React.TouchEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    const { clientX, clientY } = 'touches' in e ? e.touches[0] : e;
+    // Below 1 only while the entrance animation is scaling the pad
+    const scale = rect.width / canvas.offsetWidth;
+    return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
+  };
 
   const startDrawing = (e: React.MouseEvent | React.TouchEvent) => {
     setIsDrawing(true);
@@ -45,18 +101,20 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    const { x, y } = getPoint(canvas, e);
 
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
+    ctx.globalCompositeOperation = isEraser ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = isEraser ? 20 : lineWidth;
+
+    // A tap never moves, so draw its dot (a decimal point) right away
+    ctx.beginPath();
+    ctx.arc(x, y, ctx.lineWidth / 2, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.globalCompositeOperation = isEraser ? 'destination-out' : 'source-over';
-    ctx.strokeStyle = color;
-    ctx.lineWidth = isEraser ? 20 : lineWidth;
   };
 
   const draw = (e: React.MouseEvent | React.TouchEvent) => {
@@ -66,12 +124,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
+    const { x, y } = getPoint(canvas, e);
 
     ctx.lineTo(x, y);
     ctx.stroke();
@@ -92,7 +145,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
 
   return (
     <div
-      className={`${isOpen ? 'flex' : 'hidden'} fixed inset-0 sm:inset-auto sm:inset-x-0 sm:mx-auto sm:bottom-6 sm:w-[calc(min(100%,64rem)-3rem)] lg:w-[calc(min(100%,64rem)-4rem)] sm:h-[420px] bg-white rounded-2xl shadow-2xl border-2 border-indigo-200 z-50 flex-col overflow-hidden animate-in fade-in zoom-in-95`}
+      className={`${isOpen ? 'flex' : 'hidden'} fixed inset-0 sm:inset-auto sm:inset-x-0 sm:mx-auto sm:bottom-6 sm:w-[calc(min(100%,64rem)-3rem)] lg:w-[calc(min(100%,64rem)-4rem)] sm:h-[420px] sm:max-h-[calc(100dvh-3rem)] bg-white rounded-2xl shadow-2xl border-2 border-indigo-200 z-50 flex-col overflow-hidden animate-in fade-in zoom-in-95`}
     >
       {/* Header */}
       <div className="bg-indigo-600 text-white px-4 py-3 flex items-center justify-between select-none">
@@ -188,7 +241,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
       </div>
 
       {/* Canvas Drawing Area */}
-      <div className="flex-1 relative bg-white touch-none cursor-crosshair">
+      <div className="flex-1 relative overflow-hidden bg-white touch-none cursor-crosshair">
         {/* Graph Paper Grid Background */}
         <div
           className="absolute inset-0 pointer-events-none opacity-40"
@@ -207,7 +260,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
           onTouchStart={startDrawing}
           onTouchMove={draw}
           onTouchEnd={stopDrawing}
-          className="w-full h-full relative z-10"
+          className="absolute top-0 left-0 z-10"
         />
       </div>
     </div>
