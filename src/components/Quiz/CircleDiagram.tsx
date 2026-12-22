@@ -3,8 +3,6 @@ import type { ProblemVisual } from '../../types/math';
 type Props = Extract<ProblemVisual, { kind: 'circle' }>;
 type Anchor = 'start' | 'middle' | 'end';
 
-const CX = 120;
-
 const labelStyle = {
   fontWeight: 700,
   paintOrder: 'stroke',
@@ -43,13 +41,13 @@ function Label({
   );
 }
 
-// Radius from the center (CX, cy) toward the upper right, with its label beside the middle of it
-function Radius({ cy, r, text }: { cy: number; r: number; text: string }) {
+// Radius from the center (cx, cy) toward the upper right, with its label beside the middle of it
+function Radius({ cx, cy, r, text }: { cx: number; cy: number; r: number; text: string }) {
   const [dx, dy] = [r * Math.cos(Math.PI / 4), -r * Math.sin(Math.PI / 4)];
   return (
     <>
-      <line x1={CX} y1={cy} x2={CX + dx} y2={cy + dy} {...measure} />
-      <Label text={text} x={CX + dx / 2 - 8} y={cy + dy / 2 - 8} anchor="end" />
+      <line x1={cx} y1={cy} x2={cx + dx} y2={cy + dy} {...measure} />
+      <Label text={text} x={cx + dx / 2 - 4} y={cy + dy / 2 - 4.5} anchor="end" />
     </>
   );
 }
@@ -64,9 +62,11 @@ function ariaLabel({ half, outer }: Props) {
 
 export function CircleDiagram(props: Props) {
   const { half, labels = {}, outer } = props;
+  // A ring moves right to leave room for the label of the bigger radius
+  const cx = outer?.shape === 'circle' ? 139 : 120;
   // A half circle sits on its diameter, which is drawn at the bottom
   const cy = half ? 142 : outer?.shape === 'square' ? 86 : 95;
-  const bigRadius = 84;
+  const bigRadius = 90;
   // A very small inner circle would leave no room for its label
   const r = half
     ? 96
@@ -81,40 +81,45 @@ export function CircleDiagram(props: Props) {
       <svg viewBox="0 0 240 190" role="img" aria-label={ariaLabel(props)} className="w-full">
         {outer?.shape === 'square' && (
           <>
-            <rect x={CX - r} y={cy - r} width={r * 2} height={r * 2} {...outerStyle} />
-            <Label text={outer.label} x={CX} y={cy + r + 16} />
+            <rect x={cx - r} y={cy - r} width={r * 2} height={r * 2} {...outerStyle} />
+            <Label text={outer.label} x={cx} y={cy + r + 16} />
           </>
         )}
-        {outer?.shape === 'circle' && <circle cx={CX} cy={cy} r={bigRadius} {...outerStyle} />}
+        {outer?.shape === 'circle' && <circle cx={cx} cy={cy} r={bigRadius} {...outerStyle} />}
         {half ? (
           <path
-            d={`M ${CX - r} ${cy} A ${r} ${r} 0 0 1 ${CX + r} ${cy} Z`}
+            d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z`}
             {...solid}
             fill={fill}
           />
         ) : (
-          <circle cx={CX} cy={cy} r={r} {...solid} fill={fill} />
+          <circle cx={cx} cy={cy} r={r} {...solid} fill={fill} />
         )}
         {outer?.shape === 'circle' && outer.label && (
           <>
             {/* The bigger radius goes left so it never covers the smaller one */}
-            <line x1={CX - bigRadius} y1={cy} x2={CX} y2={cy} {...measure} />
-            {/* A thin ring has no room for the label, so it moves inside the smaller circle */}
-            <Label
-              text={outer.label}
-              x={CX - (r < bigRadius * 0.62 ? bigRadius + r : r) / 2}
-              y={cy + 14}
-            />
+            <line x1={cx - bigRadius} y1={cy} x2={cx} y2={cy} {...measure} />
+            {/* Outside at the end of its line, where it covers neither circle */}
+            <Label text={outer.label} x={cx - bigRadius - 7} y={cy} anchor="end" />
           </>
         )}
-        {labels.diameter && (
+        {labels.diameter && !half && (
           <>
-            <line x1={CX - r} y1={cy} x2={CX + r} y2={cy} {...measure} />
-            <Label text={labels.diameter} x={CX} y={half ? cy + 17 : cy + 15} />
+            <line x1={cx - r} y1={cy} x2={cx + r} y2={cy} {...measure} />
+            <Label text={labels.diameter} x={cx} y={cy + 15} />
           </>
         )}
-        {labels.radius && <Radius cy={cy} r={r} text={labels.radius} />}
-        <circle cx={CX} cy={cy} r="3.5" fill="#d97706" />
+        {labels.diameter && half && (
+          <>
+            {/* The diameter is already a side of the half circle, so it is measured below that side */}
+            <line x1={cx - r} y1={cy + 4} x2={cx - r} y2={cy + 22} stroke="#d97706" />
+            <line x1={cx + r} y1={cy + 4} x2={cx + r} y2={cy + 22} stroke="#d97706" />
+            <line x1={cx - r} y1={cy + 18} x2={cx + r} y2={cy + 18} {...measure} />
+            <Label text={labels.diameter} x={cx} y={cy + 18} />
+          </>
+        )}
+        {labels.radius && <Radius cx={cx} cy={cy} r={r} text={labels.radius} />}
+        <circle cx={cx} cy={cy} r="3.5" fill="#d97706" />
       </svg>
     </div>
   );

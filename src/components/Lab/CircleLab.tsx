@@ -17,6 +17,9 @@ const GROUND = 84;
 // Cut-and-join pictures: pixels per cm
 const CUT_SCALE = 10;
 
+// White line between two slices, at the rim of the circle
+const CUT_LINE = 0.8;
+
 // Slices of a circle laid out tip-up / tip-down in turn: chord c apart, arcs bulging out
 function unfoldCircle(r: number, slices: number) {
   const c = 2 * r * Math.sin(Math.PI / slices);
@@ -27,7 +30,13 @@ function unfoldCircle(r: number, slices: number) {
     paths.push(`M ${x + c / 2} ${sag} L ${x} ${r} Q ${x + c / 2} ${r + 2 * sag} ${x + c} ${r} Z`);
     paths.push(`M ${x + c} ${r} L ${x + c / 2} ${sag} Q ${x + c} ${-sag} ${x + 1.5 * c} ${sag} Z`);
   }
-  return { paths, width: (slices / 2 + 0.5) * c, height: r + sag };
+  // Thin slices get a thinner line, or the lines would hide their color
+  return {
+    paths,
+    width: (slices / 2 + 0.5) * c,
+    height: r + sag,
+    line: Math.min(CUT_LINE, c * 0.1),
+  };
 }
 
 function RollingCircle({ diameter, turn }: { diameter: number; turn: number }) {
@@ -53,7 +62,7 @@ function RollingCircle({ diameter, turn }: { diameter: number; turn: number }) {
         cy={cy}
         r={r}
         fill="none"
-        stroke="#475569"
+        stroke="#94a3b8"
         strokeWidth="1.5"
         strokeDasharray="4 3"
       />
@@ -76,7 +85,8 @@ function RollingCircle({ diameter, turn }: { diameter: number; turn: number }) {
         strokeWidth="1.5"
       />
       <circle cx={mark.x} cy={mark.y} r="4" fill="#f43f5e" stroke="white" strokeWidth="1.5" />
-      {/* The circumference measured in diameters: three whole ones and a little more */}
+      {/* The circumference measured in diameters: three whole ones and a little more. A cell too
+          narrow for the word is only counted; the line below says what is counted */}
       {[0, 1, 2].map((i) => (
         <g key={i}>
           <rect
@@ -91,11 +101,11 @@ function RollingCircle({ diameter, turn }: { diameter: number; turn: number }) {
             x={ROLL_START + (i + 0.5) * d}
             y={GROUND + 22}
             fill="white"
-            fontSize={Math.min(13, d * 0.42)}
+            fontSize="13"
             fontWeight="700"
             textAnchor="middle"
           >
-            지름
+            {d < 28 ? i + 1 : '지름'}
           </text>
         </g>
       ))}
@@ -328,19 +338,19 @@ export const CircleLab: React.FC = () => {
               aria-label={`반지름이 ${radius}cm인 원을 ${slices}등분한 그림`}
               className="mx-auto w-full max-w-44"
             >
+              {/* The white behind the slices shows through as lines that narrow toward the center,
+                  so many thin slices keep their color there */}
+              <circle r={r + CUT_LINE / 2} fill="#f8fafc" />
               {Array.from({ length: slices }, (_, i) => {
-                const at = (k: number) => {
-                  const a = (2 * Math.PI * k) / slices;
+                const at = (k: number, side: number) => {
+                  const a = (2 * Math.PI * k) / slices + (side * CUT_LINE) / 2 / r;
                   return `${r * Math.cos(a)} ${r * Math.sin(a)}`;
                 };
                 return (
                   <path
                     key={i}
-                    d={`M 0 0 L ${at(i)} A ${r} ${r} 0 0 1 ${at(i + 1)} Z`}
+                    d={`M 0 0 L ${at(i, 1)} A ${r} ${r} 0 0 1 ${at(i + 1, -1)} Z`}
                     fill={i < slices / 2 ? '#3b82f6' : '#ec4899'}
-                    stroke="#f8fafc"
-                    strokeWidth="0.8"
-                    strokeLinejoin="round"
                   />
                 );
               })}
@@ -364,7 +374,7 @@ export const CircleLab: React.FC = () => {
                     d={d}
                     fill={i % 2 === 0 ? '#3b82f6' : '#ec4899'}
                     stroke="#f8fafc"
-                    strokeWidth="0.8"
+                    strokeWidth={unfold.line}
                     strokeLinejoin="round"
                   />
                 ))}
