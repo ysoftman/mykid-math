@@ -90,11 +90,15 @@ export function BoxSketch({
       line(at(w, 0, z), at(w, d, z)),
     ]),
   ];
-  // The part of the box still to be filled
+  // The part of the box still to be filled. Each edge is drawn once: dashes drawn twice fill each other's gaps
   const empty = [
-    face(at(0, 0, floors), at(w, 0, floors), at(w, 0, h), at(0, 0, h)),
-    face(at(0, 0, h), at(w, 0, h), at(w, d, h), at(0, d, h)),
-    face(at(w, 0, floors), at(w, d, floors), at(w, d, h), at(w, 0, h)),
+    line(at(0, 0, floors), at(0, 0, h)),
+    line(at(w, 0, floors), at(w, 0, h)),
+    line(at(w, d, floors), at(w, d, h)),
+    line(at(0, 0, h), at(w, 0, h)),
+    line(at(w, 0, h), at(w, d, h)),
+    line(at(0, d, h), at(w, d, h)),
+    line(at(0, 0, h), at(0, d, h)),
   ];
   const span = { x: left + (w * unit) / 2, z: bottom - (h * unit) / 2 };
 
@@ -115,7 +119,7 @@ export function BoxSketch({
       {floors < h && (
         <path
           d={empty.join('')}
-          stroke="#94a3b8"
+          stroke="#64748b"
           strokeWidth="1.5"
           strokeDasharray="5 4"
           fill="none"
@@ -150,56 +154,114 @@ export function PairNet({ size: [w, d, h], active }: { size: Size; active?: numb
     { name: '옆', pair: 2, x: d + w, y: d, width: d, height: h },
     { name: '뒤', pair: 1, x: 2 * d + w, y: d, width: w, height: h },
     { name: '아래', pair: 0, x: d, y: d + h, width: w, height: d },
+  ].map((face) => ({
+    ...face,
+    fits: face.height * unit >= 15 && face.width * unit >= face.name.length * 15,
+  }));
+  const at = (x: number, y: number) => `${left + x * unit} ${top + y * unit}`;
+  const cuts = [
+    at(d, 0),
+    at(d + w, 0),
+    at(d + w, d),
+    at(2 * (d + w), d),
+    at(2 * (d + w), d + h),
+    at(d + w, d + h),
+    at(d + w, 2 * d + h),
+    at(d, 2 * d + h),
+    at(d, d + h),
+    at(0, d + h),
+    at(0, d),
+    at(d, d),
+  ];
+  const folds = [
+    [at(d, d), at(d + w, d)],
+    [at(d, d + h), at(d + w, d + h)],
+    [at(d, d), at(d, d + h)],
+    [at(d + w, d), at(d + w, d + h)],
+    [at(2 * d + w, d), at(2 * d + w, d + h)],
   ];
   return (
-    <svg
-      viewBox="0 0 312 236"
-      role="img"
-      aria-label={`가로 ${w}cm, 세로 ${d}cm, 높이 ${h}cm인 상자의 전개도. 마주 보는 면끼리 같은 색`}
-      className="mx-auto w-full max-w-sm"
-    >
-      {faces.map(({ name, pair, x, y, width, height }) => {
-        // A thin strip has no room for its name; its color still tells which pair it is
-        const fits = height * unit >= 15 && width * unit >= name.length * 15;
-        return (
-          <g key={`${x}-${y}`} opacity={active == null || active === pair ? 1 : 0.25}>
-            <rect
-              x={left + x * unit}
-              y={top + y * unit}
-              width={width * unit}
-              height={height * unit}
-              fill={PAIRS[pair].fill}
-              stroke={INK}
-              strokeWidth="2"
-            />
-            {fits && (
-              <text
-                x={left + (x + width / 2) * unit}
-                y={top + (y + height / 2) * unit + 5}
-                textAnchor="middle"
-                {...textStyle}
-              >
-                {name}
-              </text>
-            )}
-          </g>
-        );
-      })}
-      <text
-        x={left + (d + w / 2) * unit}
-        y={top + (2 * d + h) * unit + 18}
-        textAnchor="middle"
-        {...textStyle}
+    <>
+      <svg
+        viewBox="0 0 312 236"
+        role="img"
+        aria-label={`가로 ${w}cm, 세로 ${d}cm, 높이 ${h}cm인 상자의 전개도. 마주 보는 면끼리 같은 색`}
+        className="mx-auto w-full max-w-sm"
       >
-        {w}cm
-      </text>
-      <text x={left + d * unit - 7} y={top + (d * unit) / 2 + 2} textAnchor="end" {...textStyle}>
-        {d}cm
-      </text>
-      <text x={left - 7} y={top + (d + h / 2) * unit + 5} textAnchor="end" {...textStyle}>
-        {h}cm
-      </text>
-    </svg>
+        {faces.map(({ name, pair, x, y, width, height, fits }) => {
+          const middle = top + (y + height / 2) * unit + 5;
+          return (
+            <g key={`${x}-${y}`} opacity={active == null || active === pair ? 1 : 0.25}>
+              <rect
+                x={left + x * unit}
+                y={top + y * unit}
+                width={width * unit}
+                height={height * unit}
+                fill={PAIRS[pair].fill}
+              />
+              {fits ? (
+                <text
+                  x={left + (x + width / 2) * unit}
+                  y={middle}
+                  textAnchor="middle"
+                  {...textStyle}
+                >
+                  {name}
+                </text>
+              ) : (
+                // Beside 위 and 아래 the paper is empty, so a name too big for the face goes there, clear of the row
+                y !== d && (
+                  <text
+                    x={left + (x + width) * unit + 6}
+                    y={
+                      y === 0
+                        ? Math.min(middle, top + d * unit - 4)
+                        : Math.max(middle, top + y * unit + 15)
+                    }
+                    {...textStyle}
+                  >
+                    {name}
+                  </text>
+                )
+              )}
+            </g>
+          );
+        })}
+        <path
+          d={folds.map((ends) => `M${ends.join('L')}`).join('')}
+          stroke={INK}
+          strokeWidth="2"
+          strokeDasharray="4 3"
+        />
+        <path
+          d={`M${cuts.join('L')}Z`}
+          fill="none"
+          stroke={INK}
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <text
+          x={left + (d + w / 2) * unit}
+          y={top + (2 * d + h) * unit + 18}
+          textAnchor="middle"
+          {...textStyle}
+        >
+          {w}cm
+        </text>
+        <text x={left + d * unit - 7} y={top + (d * unit) / 2 + 2} textAnchor="end" {...textStyle}>
+          {d}cm
+        </text>
+        <text x={left - 7} y={top + (d + h / 2) * unit + 5} textAnchor="end" {...textStyle}>
+          {h}cm
+        </text>
+      </svg>
+      {/* 앞 has a face on every side, so there is no empty place next to it for its name */}
+      {faces.some(({ y, fits }) => y === d && !fits) && (
+        <p className="mt-1 text-center text-xs text-slate-600">
+          가운데 줄은 왼쪽부터 옆, 앞, 옆, 뒤예요.
+        </p>
+      )}
+    </>
   );
 }
 

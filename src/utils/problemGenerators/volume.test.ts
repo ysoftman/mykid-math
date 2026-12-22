@@ -363,6 +363,18 @@ test('labels up to two digits leave the sketch where it was', () => {
   }
 });
 
+// Every straight line of the dashed or the solid paths, as its two ends in a fixed order
+function drawnLines(html: string, dashed: boolean): string[] {
+  return [...html.matchAll(/<path d="([^"]+)"([^>]*)>/g)]
+    .filter(([, , attributes]) => attributes.includes('stroke-dasharray') === dashed)
+    .flatMap(([, d]) => d.split('M').filter(Boolean))
+    .flatMap((part) => {
+      const points = part.replace('Z', '').split('L');
+      if (part.endsWith('Z')) points.push(points[0]);
+      return points.slice(1).map((point, i) => [points[i], point].sort().join(' to '));
+    });
+}
+
 test('the lab and its drawings render for every size', async () => {
   const { BoxSketch, PairNet, VolumeLab } = await importLabs(
     () => import('../../components/Lab/VolumeLab'),
@@ -400,6 +412,12 @@ test('the lab and its drawings render for every size', async () => {
         const [x, y] = point.split(' ').map(Number);
         expect(x >= 45 && x <= 260 && y >= 8 && y <= 200).toBe(true);
       }
+      // A dashed line drawn twice, or over a solid one, does not look dashed
+      const empty = drawnLines(html, true);
+      expect(empty).toHaveLength(floors < size[2] ? 7 : 0);
+      expect(new Set([...empty, ...drawnLines(html, false)]).size).toBe(
+        empty.length + new Set(drawnLines(html, false)).size,
+      );
     }
     const net = renderToStaticMarkup(createElement(PairNet, { size }));
     const rects = [
@@ -413,5 +431,16 @@ test('the lab and its drawings render for every size', async () => {
     for (const [, x, y, width, height] of rects.map((m) => [...m].map(Number))) {
       expect(x >= 40 && x + width <= 310 && y >= 0 && y + height <= 215).toBe(true);
     }
+    // The faces meet at five dashed folds, and the solid cuts go once around the net
+    const folds = drawnLines(net, true);
+    const cuts = drawnLines(net, false);
+    expect(folds).toHaveLength(5);
+    expect(cuts).toHaveLength(12);
+    expect(new Set([...folds, ...cuts]).size).toBe(17);
+    // A face too thin for its name is still named, beside the net or in the line of text under it
+    const names = [...net.matchAll(/>(위|아래|옆|앞|뒤)<\/text>/g)].map((m) => m[1]);
+    expect(names).toContain('위');
+    expect(names).toContain('아래');
+    expect(net.includes('왼쪽부터 옆, 앞, 옆, 뒤')).toBe(names.length < 6);
   }
 });
