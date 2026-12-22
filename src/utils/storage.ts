@@ -135,6 +135,7 @@ const defaultStats: UserStats = {
     fractions: { solvedCount: 0, correctCount: 0, stars: 0 },
     decimals: { solvedCount: 0, correctCount: 0, stars: 0 },
     geometry: { solvedCount: 0, correctCount: 0, stars: 0 },
+    rounding: { solvedCount: 0, correctCount: 0, stars: 0 },
     symmetry: { solvedCount: 0, correctCount: 0, stars: 0 },
     decimalMul: { solvedCount: 0, correctCount: 0, stars: 0 },
     solids: { solvedCount: 0, correctCount: 0, stars: 0 },
@@ -249,6 +250,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicRoundSolids',
   },
   {
+    id: 'rounding_master',
+    name: '어림 명사수',
+    desc: '수의 범위와 어림하기 문제를 5개 이상 맞혔어요!',
+    image: 'topicRounding',
+  },
+  {
     id: 'star_collector',
     name: '별자리 수집가',
     desc: '별을 20개 이상 모았어요!',
@@ -298,6 +305,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   graphs_master: (s) => s.topicProgress.graphs.correctCount >= 5,
   blocks_master: (s) => s.topicProgress.blocks.correctCount >= 5,
   round_solids_master: (s) => s.topicProgress.roundSolids.correctCount >= 5,
+  rounding_master: (s) => s.topicProgress.rounding.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,
   combo_5: (s) => s.bestCombo >= 5,

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
+import type { TopicId } from '../types/math';
 import { unlockEverything } from './devUnlock';
 import {
   BADGE_DEFINITIONS,
@@ -216,6 +217,42 @@ test('old saves without new fields still work', () => {
   expect(getAttendanceStreak(r.updatedStats)).toBe(0);
   expect(buyItem('hat_cap')).toBe(true);
 });
+
+const NEW_UNIT_BADGES: [TopicId, string][] = [['rounding', 'rounding_master']];
+
+test.each(NEW_UNIT_BADGES)(
+  'a save from before %s existed still loads and earns %s',
+  (id, badge) => {
+    // The 14 units that existed before the 5~6학년 units were split
+    const oldTopics = Object.fromEntries(
+      Object.keys(getStats().topicProgress)
+        .filter((key) => !NEW_UNIT_BADGES.some(([unit]) => unit === key))
+        .map((key) => [key, { solvedCount: 6, correctCount: 5, stars: 10 }]),
+    );
+    expect(Object.keys(oldTopics)).toHaveLength(14);
+    store.set(
+      'mykid_math_stats',
+      JSON.stringify({
+        stars: 140,
+        level: 15,
+        badges: ['fraction_master'],
+        topicProgress: oldTopics,
+      }),
+    );
+
+    const before = getStats();
+    expect(before.topicProgress[id]).toEqual({ solvedCount: 0, correctCount: 0, stars: 0 });
+    expect(before.topicProgress.fractions.correctCount).toBe(5);
+
+    for (let i = 0; i < 4; i++) {
+      expect(recordProblemResult(id, true).newBadges).not.toContain(badge);
+    }
+    const r = recordProblemResult(id, true);
+    expect(r.newBadges).toContain(badge);
+    expect(r.updatedStats.badges).toContain('fraction_master');
+    expect(getStats().topicProgress[id]).toEqual({ solvedCount: 5, correctCount: 5, stars: 10 });
+  },
+);
 
 test('old saves with equipped items still get the default character', () => {
   store.set(

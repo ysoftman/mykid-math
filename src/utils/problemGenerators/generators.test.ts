@@ -240,6 +240,11 @@ test('numbers stay small enough for mental math', () => {
     '길이·무게·들이 단위 바꾸기': 999,
     '소수의 크기 (0.1, 0.01의 개수)': 399,
     '원의 넓이': 201, // 8 × 8 × 3.14 = 200.96
+    '자연수 어림하기': 900,
+    '어림한 값의 차': 500,
+    '어림하기 전의 수': 399,
+    '범위에 따른 요금': 10000,
+    '어림의 활용 (돈)': 10000,
   };
   for (const topic of TOPICS) {
     for (const difficulty of DIFFICULTIES) {
@@ -564,23 +569,32 @@ test('no shape subtopic takes over a run of back-to-back questions', () => {
 });
 
 test('only numbered choices are split over lines', () => {
+  // How many numbered lines follow the question
+  const choices: Record<string, number> = {
+    '수직선을 보고 범위 말하기': 3,
+    '알맞은 어림 방법 고르기': 3,
+    '가능성을 말로 나타내기': 3,
+  };
+  const seen = new Set<string>();
   for (const topic of TOPICS) {
     for (const difficulty of DIFFICULTIES) {
       for (let i = 0; i < 300; i++) {
-        const p = generateProblem(topic.id as TopicId, difficulty);
+        const p = generateProblem(topic.id, difficulty);
+        seen.add(p.subtopic);
         const lines = p.question.split('\n');
-        if (p.subtopic === '가능성을 말로 나타내기') {
-          expect(lines.slice(1).map((l) => l[0])).toEqual(['①', '②', '③']);
-        } else if (p.subtopic === '가장 먼저 계산할 부분 찾기') {
+        if (p.subtopic === '가장 먼저 계산할 부분 찾기') {
           // question, expression, then one line per choice
           expect(lines.slice(2).map((l) => l[0])).toEqual([...'①②③④'.slice(0, lines.length - 2)]);
           expect(lines.length).toBeGreaterThanOrEqual(4);
-        } else {
-          expect(lines.length).toBe(1);
+          continue;
         }
+        const count = choices[p.subtopic] ?? 0;
+        const marks = lines.slice(1).map((l) => l[0]);
+        expect(`${p.subtopic}: ${marks.join('')}`).toBe(`${p.subtopic}: ${'①②③④'.slice(0, count)}`);
       }
     }
   }
+  expect(Object.keys(choices).filter((subtopic) => !seen.has(subtopic))).toEqual([]);
 });
 
 test('fractions to decimals come in enough kinds to avoid repeats', () => {

@@ -14,6 +14,7 @@ import { GraphsLab } from './components/Lab/GraphsLab';
 import { MixedOpsLab } from './components/Lab/MixedOpsLab';
 import { PatternsLab } from './components/Lab/PatternsLab';
 import { RatiosLab } from './components/Lab/RatiosLab';
+import { RoundingLab } from './components/Lab/RoundingLab';
 import { RoundSolidsLab } from './components/Lab/RoundSolidsLab';
 import { SolidsLab } from './components/Lab/SolidsLab';
 import { SymmetryLab } from './components/Lab/SymmetryLab';
@@ -161,6 +162,7 @@ export const App: React.FC = () => {
             {selectedTopicId === 'fractions' && <FractionsLab />}
             {selectedTopicId === 'decimals' && <DecimalsLab />}
             {selectedTopicId === 'geometry' && <GeometryLab />}
+            {selectedTopicId === 'rounding' && <RoundingLab />}
             {selectedTopicId === 'symmetry' && <SymmetryLab />}
             {selectedTopicId === 'decimalMul' && <DecimalMulLab />}
             {selectedTopicId === 'solids' && <SolidsLab />}

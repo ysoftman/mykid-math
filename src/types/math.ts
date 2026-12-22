@@ -5,6 +5,7 @@ export type TopicId =
   | 'fractions'
   | 'decimals'
   | 'geometry'
+  | 'rounding'
   | 'symmetry'
   | 'decimalMul'
   | 'solids'
@@ -93,6 +94,18 @@ export type ProblemVisual =
         height?: string;
         slant?: string;
         width?: string;
+      };
+    }
+  | {
+      kind: 'number-line';
+      min: number;
+      max: number;
+      // gap between ticks; 1 when omitted
+      step?: number;
+      // A closed dot includes the end (이상·이하), an open dot leaves it out (초과·미만); a missing end runs off the line
+      range?: {
+        from?: { value: number; closed: boolean };
+        to?: { value: number; closed: boolean };
       };
     };
 

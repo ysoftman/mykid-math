@@ -11,6 +11,7 @@ import { generateGraphsProblem } from './graphs';
 import { generateMixedOpsProblem } from './mixedOps';
 import { generatePatternsProblem } from './patterns';
 import { generateRatioProblem } from './ratios';
+import { generateRoundingProblem } from './rounding';
 import { generateRoundSolidsProblem } from './roundSolids';
 import { generateSolidsProblem } from './solids';
 import { generateSymmetryProblem } from './symmetry';
@@ -81,6 +82,17 @@ export const TOPICS: TopicInfo[] = [
       '다각형의 둘레와 넓이, 원주와 원의 넓이 공식이 왜 나오는지 알아보고 각기둥·각뿔의 구성 요소와 직육면체의 부피·겉넓이까지 구해요.',
     color: 'from-purple-500 to-pink-600',
     accentColor: '#a855f7',
+  },
+  {
+    id: 'rounding',
+    title: '수의 범위와 어림하기',
+    grade: '5학년 2학기',
+    image: GAME_ASSETS.topicRounding,
+    badge: '어림 명사수',
+    description:
+      '이상·이하·초과·미만으로 수의 범위를 나타내고 올림·버림·반올림으로 어림한 수를 생활 속 문제에 활용해요.',
+    color: 'from-lime-500 to-green-600',
+    accentColor: '#84cc16',
   },
   {
     id: 'symmetry',
@@ -199,6 +211,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateDecimalProblem(difficulty);
     case 'geometry':
       return generateGeometryProblem(difficulty);
+    case 'rounding':
+      return generateRoundingProblem(difficulty);
     case 'symmetry':
       return generateSymmetryProblem(difficulty);
     case 'decimalMul':
