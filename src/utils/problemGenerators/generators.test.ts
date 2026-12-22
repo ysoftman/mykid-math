@@ -232,10 +232,12 @@ test('numbers stay small enough for mental math', () => {
     '범위에 따른 요금': 10000,
     '어림의 활용 (돈)': 10000,
   };
+  const seen = new Set<string>();
   for (const topic of TOPICS) {
     for (const difficulty of DIFFICULTIES) {
       for (let i = 0; i < 2000; i++) {
         const p = generateProblem(topic.id, difficulty);
+        seen.add(p.subtopic);
         const answer =
           p.answerType === 'fraction'
             ? Math.max(
@@ -251,22 +253,26 @@ test('numbers stay small enough for mental math', () => {
       }
     }
   }
+  // An exception for a renamed or removed subtopic would silently stop working
+  expect(Object.keys(limits).filter((subtopic) => !seen.has(subtopic))).toEqual([]);
 });
 
 test('shape dimensions are not degenerate', () => {
-  for (const difficulty of DIFFICULTIES) {
-    for (let i = 0; i < 2000; i++) {
-      for (const topicId of ['geometry', 'solids'] as TopicId[]) {
+  for (const topicId of ['geometry', 'solids', 'volume', 'circle', 'prisms'] as TopicId[]) {
+    for (const difficulty of DIFFICULTIES) {
+      for (let i = 0; i < 2000; i++) {
         const p = generateProblem(topicId, difficulty);
-        const nums = (p.question.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
         // A "rectangle" with equal sides is a square, a "cuboid" with three equal edges is a cube
-        if (/가로가? \d+cm, 세로가? \d+cm인 직사각형/.test(p.question)) {
-          expect(nums[0]).not.toBe(nums[1]);
+        const rectangle = p.question.match(/가로가? (\d+)cm, 세로가? (\d+)cm인 직사각형/);
+        if (rectangle) expect(rectangle[1]).not.toBe(rectangle[2]);
+        const cuboid = p.question.match(
+          /가로가? (\d+)c?m, 세로가? (\d+)c?m, 높이가? (\d+)c?m인 직육면체/,
+        );
+        if (cuboid) expect(new Set(cuboid.slice(1)).size).toBeGreaterThan(1);
+        if (p.subtopic === '마름모의 넓이') {
+          const [a, b] = (p.question.match(/\d+/g) ?? []).map(Number);
+          expect(a).not.toBe(b);
         }
-        if (/가로 \d+cm, 세로 \d+cm, 높이 \d+cm인 직육면체/.test(p.question)) {
-          expect(nums[0] === nums[1] && nums[1] === nums[2]).toBe(false);
-        }
-        if (p.subtopic === '마름모의 넓이') expect(nums[0]).not.toBe(nums[1]);
       }
     }
   }
@@ -504,14 +510,18 @@ test('decimal, product and mean answers follow from the numbers in the question'
 
 test('no shape subtopic takes over a run of back-to-back questions', () => {
   // Recent questions are skipped, so a subtopic with few distinct questions pushes the others up
-  for (const topicId of ['geometry', 'symmetry', 'solids'] as TopicId[]) {
+  const shapes = ['geometry', 'symmetry', 'solids', 'volume', 'circle', 'prisms'] as TopicId[];
+  for (const topicId of shapes) {
+    // Easy symmetry sits at 0.39, so a small sample goes over 0.4 by chance
+    const runs = topicId === 'symmetry' ? 20000 : 2000;
     for (const difficulty of DIFFICULTIES) {
       const counts: Record<string, number> = {};
-      for (let i = 0; i < 2000; i++) {
+      for (let i = 0; i < runs; i++) {
         const { subtopic } = generateProblem(topicId, difficulty);
         counts[subtopic] = (counts[subtopic] ?? 0) + 1;
       }
-      expect(Math.max(...Object.values(counts)) / 2000).toBeLessThan(0.4);
+      const [top, count] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+      if (count / runs >= 0.4) throw new Error(`${topicId} ${difficulty}: ${top} ${count / runs}`);
     }
   }
 });
@@ -556,6 +566,23 @@ test('only numbered choices are split over lines', () => {
     }
   }
   expect(Object.keys(choices).filter((subtopic) => !seen.has(subtopic))).toEqual([]);
+});
+
+test('no two units share a subtopic name', () => {
+  // Checks and limits are looked up by subtopic alone, so a shared name would mix two units up
+  const owner = new Map<string, string>();
+  const shared = new Set<string>();
+  for (const topic of TOPICS) {
+    for (const difficulty of DIFFICULTIES) {
+      for (let i = 0; i < 500; i++) {
+        const { subtopic } = generateProblem(topic.id, difficulty);
+        const first = owner.get(subtopic) ?? topic.id;
+        if (first !== topic.id) shared.add(`${subtopic}: ${first}, ${topic.id}`);
+        owner.set(subtopic, first);
+      }
+    }
+  }
+  expect([...shared]).toEqual([]);
 });
 
 test('fractions to decimals come in enough kinds to avoid repeats', () => {
