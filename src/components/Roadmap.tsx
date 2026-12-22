@@ -261,52 +261,6 @@ export const Roadmap: React.FC<RoadmapProps> = ({
 
       <DailyMission stats={stats} />
 
-      {/* Badges Earned */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-        <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-          <GameIcon name="iconTrophy" /> 획득한 업적 뱃지 ({stats.badges.length}/
-          {BADGE_DEFINITIONS.length})
-        </h3>
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3">
-          {BADGE_DEFINITIONS.map((badge) => {
-            const unlocked = stats.badges.includes(badge.id);
-            const progress = unlocked ? null : badgeProgress(badge.id, stats);
-            const current = progress ? Math.min(progress[0], progress[1]) : 0;
-            return (
-              <div
-                key={badge.id}
-                className={`p-3 rounded-xl border flex items-start gap-3 ${
-                  unlocked
-                    ? 'bg-amber-50 border-amber-200 text-amber-900'
-                    : 'bg-slate-50 border-slate-200 text-slate-700'
-                }`}
-              >
-                <GameIcon name={unlocked ? badge.image : 'badgeLocked'} className="h-9 w-9" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-bold">{badge.name}</div>
-                  <div className={`text-xs ${unlocked ? 'text-amber-800' : 'text-slate-500'}`}>
-                    {badge.desc}
-                  </div>
-                  {progress && (
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <div className="flex-1 bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                        <div
-                          className="bg-indigo-500 h-full rounded-full"
-                          style={{ width: `${(current / progress[1]) * 100}%` }}
-                        />
-                      </div>
-                      <span className="text-xs font-bold text-slate-700">
-                        {current}/{progress[1]}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Topics Roadmap List */}
       <div className="space-y-4">
         <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -381,6 +335,52 @@ export const Roadmap: React.FC<RoadmapProps> = ({
                   </span>
                 </div>
               </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Badges Earned */}
+      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+        <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+          <GameIcon name="iconTrophy" /> 획득한 업적 뱃지 ({stats.badges.length}/
+          {BADGE_DEFINITIONS.length})
+        </h3>
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3">
+          {BADGE_DEFINITIONS.map((badge) => {
+            const unlocked = stats.badges.includes(badge.id);
+            const progress = unlocked ? null : badgeProgress(badge.id, stats);
+            const current = progress ? Math.min(progress[0], progress[1]) : 0;
+            return (
+              <div
+                key={badge.id}
+                className={`p-3 rounded-xl border flex items-start gap-3 ${
+                  unlocked
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                <GameIcon name={unlocked ? badge.image : 'badgeLocked'} className="h-9 w-9" />
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-bold">{badge.name}</div>
+                  <div className={`text-xs ${unlocked ? 'text-amber-800' : 'text-slate-500'}`}>
+                    {badge.desc}
+                  </div>
+                  {progress && (
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <div className="flex-1 bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                        <div
+                          className="bg-indigo-500 h-full rounded-full"
+                          style={{ width: `${(current / progress[1]) * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold text-slate-700">
+                        {current}/{progress[1]}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
             );
           })}
         </div>
