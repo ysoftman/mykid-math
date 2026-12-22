@@ -181,11 +181,12 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
   }
 
   const percent = Math.min(100, (timeLeft / DURATION) * 100);
+  const timeColor = timeLeft <= 10 ? 'text-rose-700' : 'text-slate-700';
   return (
     <div className="bg-white rounded-2xl p-5 sm:p-8 shadow-sm border border-slate-200 space-y-5">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
-          <span className={timeLeft <= 10 ? 'text-rose-700' : 'text-slate-700'}>
+          <span className={timeColor}>
             <GameIcon name="iconTimer" /> {secondsLeft}초
           </span>
           <PowerUpButton
@@ -230,7 +231,18 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
       )}
 
       <div ref={problemBoxRef}>
-        <GameProblem key={problem.id} problem={problem} onAnswered={handleAnswered} compact />
+        <GameProblem
+          key={problem.id}
+          problem={problem}
+          onAnswered={handleAnswered}
+          compact
+          status={
+            // The time at the top scrolls away when a touch keyboard opens
+            <p aria-hidden className={`hidden text-sm font-bold pointer-coarse:block ${timeColor}`}>
+              <GameIcon name="iconTimer" /> {secondsLeft}초
+            </p>
+          }
+        />
       </div>
     </div>
   );

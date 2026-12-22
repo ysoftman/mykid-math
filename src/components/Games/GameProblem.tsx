@@ -20,6 +20,8 @@ interface GameProblemProps {
   onAnswered: (correct: boolean) => void;
   compact?: boolean;
   disabled?: boolean;
+  // Shown right above the answer box, the one place still in sight over a phone keyboard
+  status?: React.ReactNode;
 }
 
 // Render with key={problem.id} so the inputs reset for every new problem.
@@ -28,6 +30,7 @@ export const GameProblem: React.FC<GameProblemProps> = ({
   onAnswered,
   compact = false,
   disabled = false,
+  status,
 }) => {
   const [numAnswer, setNumAnswer] = useState('');
   const [fracNum, setFracNum] = useState('');
@@ -83,6 +86,7 @@ export const GameProblem: React.FC<GameProblemProps> = ({
       {problem.visual && <ProblemDiagram visual={problem.visual} />}
 
       <div className={`min-w-0 ${spacing}`}>
+        {status}
         <div
           ref={inputBoxRef}
           onKeyDown={(e) => {
