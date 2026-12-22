@@ -9,19 +9,25 @@ type Point = { x: number; y: number };
 const CX = 120;
 const VIEW = {
   prism: {
-    // The base seen at a slant is drawn this much flatter than it is
-    tilt: 0.38,
+    // The base seen at a slant is drawn this much flatter than it is. The first of these that fits is used.
+    tilts: [0.38, 0.3, 0.46],
     // Turning the base by sides, in degrees, keeps front and back edges from falling on one line
     spin: { 3: 15, 4: 20, 5: 8, 6: 10, 7: 6, 8: 11 } as Record<number, number>,
-    // The height is drawn between these shares of the width of the base, so extreme sizes still read as a solid
-    ratio: [0.45, 1.8],
   },
   pyramid: {
-    tilt: 0.32,
+    tilts: [0.32],
     spin: { 3: 15, 4: 22, 5: 9.5, 6: 11, 7: 30.5, 8: 13.5 } as Record<number, number>,
-    ratio: [0.65, 1.6],
   },
 } as const;
+// The height of a pyramid is drawn between these shares of the width of the base, so extreme sizes still read as a solid
+const PYRAMID_RATIO = [0.65, 1.6] as const;
+
+// A prism is drawn to scale unless its height is below this share of the way around the base. Only half of
+// what is missing is added then, so a taller prism still looks taller and the longer edge stays the longer one.
+const FLAT = 0.1;
+const flatLimit = (sides: number, base: number) => base * sides * FLAT;
+const prismHeight = (sides: number, [base, height]: readonly [number, number]) =>
+  Math.max(height, (height + flatLimit(sides, base)) / 2);
 
 const labelStyle = {
   fontWeight: 700,
@@ -33,6 +39,8 @@ const labelStyle = {
 } as const;
 const solidLine = { stroke: '#7c3aed', strokeWidth: 3, strokeLinecap: 'round' } as const;
 const dashed = { stroke: '#7c3aed', strokeWidth: 2, strokeDasharray: '5 4' } as const;
+// For edges too short to show two of the longer dashes
+const fineDashed = { ...dashed, strokeDasharray: '3 2' } as const;
 // Lengths that are not an edge of the drawing: the height of a pyramid, the row of side faces
 const measure = { stroke: '#d97706', strokeWidth: 2, strokeDasharray: '4 3' } as const;
 
@@ -78,10 +86,16 @@ function Sketch({
 }) {
   const isPrism = solid === 'prism';
   const radius = base / (2 * Math.sin(Math.PI / sides));
-  const { tilt, spin, ratio } = VIEW[solid];
+  const { tilts, spin } = VIEW[solid];
   // A low pyramid with many sides would squeeze its hidden edges against the visible ones
-  const low = !isPrism && sides > 5 ? 1 : ratio[0];
-  const h = clamp(height, [radius * 2 * low, radius * 2 * ratio[1]]);
+  const low = sides > 5 ? 1 : PYRAMID_RATIO[0];
+  const h = isPrism
+    ? prismHeight(sides, [base, height])
+    : clamp(height, [radius * 2 * low, radius * 2 * PYRAMID_RATIO[1]]);
+  // At one height the hidden edge at the back of the base would fall on the front edge of the top
+  const half = Math.cos(Math.PI / sides);
+  const depth = radius * (sides % 2 ? 1 + half : half * 2);
+  const tilt = tilts.find((t) => Math.abs(h - depth * t) > radius * 0.1) ?? tilts[0];
   // Corners of the base go from right to left along the front
   const ring = Array.from({ length: sides }, (_, i) => {
     const angle = Math.PI / 2 + (((i * 2 - 1) * 180) / sides + spin[sides]) * (Math.PI / 180);
@@ -136,6 +150,7 @@ function Sketch({
   const leftEdge = middle(b[left], up(left));
   const rightEdge = middle(b[right], up(right));
   const ruler = b[left].x - 12;
+  const hidden = b[right].x - b[left].x < 40 ? fineDashed : dashed;
 
   return (
     <>
@@ -150,7 +165,7 @@ function Sketch({
       {edges
         .toSorted((e, f) => Number(e.visible) - Number(f.visible))
         .map(({ visible, ...edge }, i) => (
-          <line key={i} {...edge} {...(visible ? solidLine : dashed)} />
+          <line key={i} {...edge} {...(visible ? solidLine : hidden)} />
         ))}
       {beside && (
         <>
@@ -182,7 +197,7 @@ function Sketch({
 // Side faces in a row with one base above and one below. Cut edges are solid, folded edges dashed.
 function Net({
   sides,
-  size: [base, height],
+  size,
   labels,
   marks,
 }: {
@@ -191,7 +206,8 @@ function Net({
   labels: NonNullable<Props['labels']>;
   marks: NonNullable<Props['marks']>;
 }) {
-  const h = clamp(height, [base * 0.9, base * sides * 0.7]);
+  const [base] = size;
+  const h = prismHeight(sides, size);
   // Corners of a base above the row, starting with the edge it shares with a side face and going right
   const corners: Point[] = [{ x: 0, y: 0 }];
   for (let i = 0; i < sides - 1; i++) {
@@ -200,7 +216,7 @@ function Net({
     corners.push({ x: last.x + base * Math.cos(angle), y: last.y - base * Math.sin(angle) });
   }
   const baseHeight = -Math.min(...corners.map((p) => p.y));
-  const room = { left: labels.height ? 46 : 12, bottom: labels.width ? 30 : 6 };
+  const room = { left: labels.height ? 52 : 12, bottom: labels.width ? 30 : 6 };
   const scale = Math.min(
     (232 - room.left) / (base * sides),
     (184 - room.bottom) / (h + baseHeight * 2),
@@ -240,7 +256,7 @@ function Net({
           y1={top}
           x2={left + (i + 1) * a}
           y2={bottom}
-          {...dashed}
+          {...(bottom - top < 24 ? fineDashed : dashed)}
         />
       ))}
       {[upper, lower].map((points, i) => (
@@ -307,7 +323,13 @@ function Net({
           </g>
         );
       })}
-      <Label text={labels.base} x={labeled.x - 7} y={labeled.y - 2} anchor="end" />
+      {/* Next to a small base, the length moves up to stay clear of the row */}
+      <Label
+        text={labels.base}
+        x={labeled.x - 7}
+        y={Math.min(labeled.y - 2, top - 12)}
+        anchor="end"
+      />
       <Label text={labels.height} x={left - 7} y={(top + bottom) / 2} anchor="end" />
       <Label text={labels.width} x={(left + right) / 2} y={end} anchor="middle" />
     </>
@@ -332,6 +354,11 @@ export function PrismDiagram({ solid, sides, size = [4, 7], labels = {}, marks =
       >
         {shapes}
       </svg>
+      {solid !== 'pyramid' && labels.height && size[1] < flatLimit(sides, size[0]) && (
+        <p className="text-center text-xs text-slate-600">
+          높이가 아주 낮아서 알아보기 쉽게 실제보다 높게 그렸어요.
+        </p>
+      )}
     </div>
   );
 }

@@ -475,6 +475,42 @@ test('pictures stay inside the frame and keep the name to themselves', () => {
   }
 });
 
+test('a prism is drawn to scale, or says that a low height is drawn taller', () => {
+  // Every size the sliders of the lab can reach
+  for (let sides = 3; sides <= 8; sides++) {
+    for (let side = 2; side <= 9; side++) {
+      const around = side * sides;
+      const before = { prism: '', 'prism-net': '' };
+      for (let height = 2; height <= 15; height++) {
+        const at = `${sides} sides, ${side} x ${height}`;
+        const labels = { base: `${side}cm`, height: `${height}cm` };
+        const [sketch, net] = (['prism', 'prism-net'] as const).map((solid) => {
+          const html = draw({ kind: 'prism', solid, sides, size: [side, height], labels });
+          // Another height always gives another picture, not only another label
+          const picture = html.replace(/<text.*?<\/text>|<p .*?<\/p>/g, '');
+          if (picture === before[solid]) throw new Error(`same ${solid}: ${at}`);
+          before[solid] = picture;
+          return html;
+        });
+        const row = net.match(/<rect[^>]*>/)?.[0] ?? '';
+        const [wide, tall] = ['width', 'height'].map((name) => Number(attribute(row, name)));
+        const toScale = Math.abs(tall / wide - height / around) < 1e-6;
+        for (const html of [sketch, net]) {
+          if (html.includes('실제보다') === toScale) throw new Error(`note: ${at}`);
+        }
+        // The longer of two lengths is also the longer one in the picture
+        for (const [drawn, real] of [
+          [wide, around],
+          [wide / sides, side],
+        ]) {
+          const order = Math.abs(tall - drawn) < 1e-6 ? 0 : Math.sign(tall - drawn);
+          if (order !== Math.sign(height - real)) throw new Error(`order: ${at}`);
+        }
+      }
+    }
+  }
+});
+
 test('no line of a sketch runs through a label', () => {
   // Whether a segment passes through a box, by cutting it down to the part inside each pair of sides
   const crosses = ({ from, to }: { from: Point; to: Point }, box: { min: Point; max: Point }) => {
