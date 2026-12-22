@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Problem, TopicId } from '../../types/math';
 import { formatAnswer } from '../../utils/answer';
 import { sound } from '../../utils/audio';
@@ -73,8 +73,15 @@ export const BossBattle: React.FC<BossBattleProps> = ({
   const [shieldOn, setShieldOn] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const problemBoxRef = useRef<HTMLDivElement>(null);
+  const bossPanelRef = useRef<HTMLDivElement>(null);
 
   const boss = BOSSES[topicId];
+
+  // GameProblem focuses its answer box, which scrolls a phone past the boss. This runs after that focus,
+  // and only when a battle starts, so the next problems still scroll to their answer box.
+  useEffect(() => {
+    if (phase === 'battle') bossPanelRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [phase]);
 
   const startBattle = (id: TopicId) => {
     sound.playPop();
@@ -280,7 +287,11 @@ export const BossBattle: React.FC<BossBattleProps> = ({
   const hpPercent = ((BOSS_HP - hits) / BOSS_HP) * 100;
   return (
     <div className="bg-white rounded-2xl p-5 sm:p-8 shadow-sm border border-slate-200 space-y-5">
-      <div className="bg-slate-800 rounded-2xl p-4 text-white space-y-3">
+      {/* The scroll margin keeps the panel clear of the sticky header */}
+      <div
+        ref={bossPanelRef}
+        className="scroll-mt-36 bg-slate-800 rounded-2xl p-4 text-white space-y-3 lg:scroll-mt-20"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-extrabold">{boss.name}</span>
           <span className="flex items-center gap-2">
