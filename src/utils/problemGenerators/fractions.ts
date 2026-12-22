@@ -101,6 +101,8 @@ export function generateFractionProblem(difficulty: Difficulty): Problem {
       : difficulty === 'medium'
         ? [2, 3, 4, 5, 6, 8]
         : [5, 6, 7, 8, 9, 10, 12];
+  // 7/9 + 2/7 would need 63, too large to work out in your head; easy and medium stay within 40 anyway
+  const maxSumCommon = 40;
 
   if (type === 'simplify') {
     const dens =
@@ -262,9 +264,12 @@ export function generateFractionProblem(difficulty: Difficulty): Problem {
 
   if (type === 'addition') {
     // Unlike denominator addition
-    const den1 = pickOne(unlikeDenominators);
+    let den1 = pickOne(unlikeDenominators);
     let den2 = pickOne(unlikeDenominators);
-    while (den1 === den2) den2 = pickOne(unlikeDenominators);
+    while (den1 === den2 || lcm(den1, den2) > maxSumCommon) {
+      den1 = pickOne(unlikeDenominators);
+      den2 = pickOne(unlikeDenominators);
+    }
 
     const num1 = randomNumerator(den1);
     const num2 = randomNumerator(den2);
@@ -314,7 +319,10 @@ export function generateFractionProblem(difficulty: Difficulty): Problem {
     const subtractionDenominators = unlikeDenominators.filter((den) => den > 2);
     let den1 = pickOne(unlikeDenominators);
     let den2 = pickOne(subtractionDenominators);
-    while (den1 === den2) den2 = pickOne(subtractionDenominators);
+    while (den1 === den2 || lcm(den1, den2) > maxSumCommon) {
+      den1 = pickOne(unlikeDenominators);
+      den2 = pickOne(subtractionDenominators);
+    }
 
     let num1 = randomNumerator(den1);
     let num2 = randomNumerator(den2);

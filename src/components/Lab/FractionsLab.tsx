@@ -7,6 +7,20 @@ import { GameIcon } from '../GameIcon';
 import { Fraction } from '../MathText';
 import { LabGuide } from './LabGuide';
 
+const TABS = [
+  { id: 'addition', name: '통분과 덧셈', sign: 'M 10 5.5 V 14.5 M 5.5 10 H 14.5', fill: '#ec4899' },
+  { id: 'subtraction', name: '통분과 뺄셈', sign: 'M 5.5 10 H 14.5', fill: '#10b981' },
+  { id: 'multiplication', name: '곱셈 (면적 모델)', asset: 'labFractionMul' },
+] as const;
+
+// The bar draws its top, bottom and left lines and every cell its right one, so all cells are the same size
+const BAR = 'flex h-9 w-full border-y border-l border-slate-600';
+const CELL =
+  'flex min-w-0 flex-1 items-center justify-center border-r border-slate-600 text-xs font-bold transition-colors duration-300';
+const FIRST = 'bg-blue-300 text-blue-950';
+const SECOND = 'bg-amber-300 text-amber-950';
+const EMPTY = 'bg-white text-slate-600';
+
 export const FractionsLab: React.FC = () => {
   const [mode, setMode] = useState<'addition' | 'subtraction' | 'multiplication'>('addition');
 
@@ -46,6 +60,8 @@ export const FractionsLab: React.FC = () => {
   const simplifiedResult = simplifyFraction(resultNum, commonDen);
   // Below the lg breakpoint a bar of more than 12 cells is too narrow for each 1/n label
   const cellLabel = (cells: number) => (cells > 12 ? 'hidden lg:inline' : undefined);
+  // The × would shrink and run together in cells that narrow, so a slash crosses each cell out
+  const slash = commonDen > 12;
 
   // Multiplication calculations
   const productNum = mNum1 * mNum2;
@@ -71,29 +87,39 @@ export const FractionsLab: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap bg-slate-100 p-1 rounded-2xl gap-1">
-          {(
-            [
-              ['addition', 'labFractionAdd', '통분과 덧셈'],
-              ['subtraction', 'labTiles', '통분과 뺄셈'],
-              ['multiplication', 'labFractionMul', '곱셈 (면적 모델)'],
-            ] as const
-          ).map(([id, icon, label]) => (
+          {TABS.map((tab) => (
             <button
-              key={id}
+              key={tab.id}
               type="button"
-              aria-pressed={mode === id}
+              aria-pressed={mode === tab.id}
               onClick={() => {
                 sound.playPop();
-                setMode(id);
+                setMode(tab.id);
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
-                mode === id
+                mode === tab.id
                   ? 'bg-white text-indigo-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <GameIcon name={icon} />
-              {label}
+              {'asset' in tab ? (
+                <GameIcon name={tab.asset} />
+              ) : (
+                <svg viewBox="0 0 20 20" aria-hidden="true" className="h-5 w-5 shrink-0">
+                  <rect
+                    x="1"
+                    y="1"
+                    width="18"
+                    height="18"
+                    rx="5"
+                    fill={tab.fill}
+                    stroke="#1e293b"
+                  />
+                  <path d={tab.sign} stroke="#1e293b" strokeWidth="5.5" strokeLinecap="round" />
+                  <path d={tab.sign} stroke="#fde047" strokeWidth="3.5" strokeLinecap="round" />
+                </svg>
+              )}
+              {tab.name}
             </button>
           ))}
         </div>
@@ -148,8 +174,8 @@ export const FractionsLab: React.FC = () => {
             </div>
 
             {/* Fraction 2 Controls */}
-            <div className="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100">
-              <span className="text-xs font-bold text-indigo-800">
+            <div className="bg-amber-50/50 p-4 rounded-xl border border-amber-200">
+              <span className="text-xs font-bold text-amber-800">
                 두 번째 분수: <Fraction num={num2} den={den2} />
               </span>
               <div className="mt-2 flex gap-4 items-center">
@@ -168,7 +194,7 @@ export const FractionsLab: React.FC = () => {
                       setIsUnified(false);
                       sound.playPop();
                     }}
-                    className="w-full accent-indigo-600 cursor-pointer"
+                    className="w-full accent-amber-700 cursor-pointer"
                   />
                 </div>
                 <div className="flex-1">
@@ -184,7 +210,7 @@ export const FractionsLab: React.FC = () => {
                       setIsUnified(false);
                       sound.playPop();
                     }}
-                    className="w-full accent-indigo-600 cursor-pointer"
+                    className="w-full accent-amber-700 cursor-pointer"
                   />
                 </div>
               </div>
@@ -203,16 +229,11 @@ export const FractionsLab: React.FC = () => {
                   />
                 </span>
               </div>
-              <div className="h-9 w-full bg-slate-200 rounded-lg overflow-hidden flex border border-slate-300">
+              <div className={BAR}>
                 {Array.from({ length: isUnified ? commonDen : den1 }).map((_, idx) => {
                   const isFilled = idx < (isUnified ? unifiedNum1 : num1);
                   return (
-                    <div
-                      key={idx}
-                      className={`flex-1 min-w-0 border-r border-slate-300 last:border-r-0 flex items-center justify-center text-xs font-bold transition-all duration-300 ${
-                        isFilled ? 'bg-blue-700 text-white shadow-inner' : 'bg-white text-slate-500'
-                      }`}
-                    >
+                    <div key={idx} className={`${CELL} ${isFilled ? FIRST : EMPTY}`}>
                       <span className={cellLabel(isUnified ? commonDen : den1)}>
                         <Fraction num={1} den={isUnified ? commonDen : den1} />
                       </span>
@@ -232,18 +253,11 @@ export const FractionsLab: React.FC = () => {
                   />
                 </span>
               </div>
-              <div className="h-9 w-full bg-slate-200 rounded-lg overflow-hidden flex border border-slate-300">
+              <div className={BAR}>
                 {Array.from({ length: isUnified ? commonDen : den2 }).map((_, idx) => {
                   const isFilled = idx < (isUnified ? unifiedNum2 : num2);
                   return (
-                    <div
-                      key={idx}
-                      className={`flex-1 min-w-0 border-r border-slate-300 last:border-r-0 flex items-center justify-center text-xs font-bold transition-all duration-300 ${
-                        isFilled
-                          ? 'bg-indigo-600 text-white shadow-inner'
-                          : 'bg-white text-slate-500'
-                      }`}
-                    >
+                    <div key={idx} className={`${CELL} ${isFilled ? SECOND : EMPTY}`}>
                       <span className={cellLabel(isUnified ? commonDen : den2)}>
                         <Fraction num={1} den={isUnified ? commonDen : den2} />
                       </span>
@@ -260,8 +274,9 @@ export const FractionsLab: React.FC = () => {
                     '두 막대의 색칠한 칸을 이어 붙이기'
                   ) : (
                     <>
-                      큰 분수에서 작은 분수만큼 <span className="text-rose-700">× 표시</span>로 덜어
-                      내기
+                      큰 분수에서 작은 분수만큼{' '}
+                      <span className="text-rose-700">{slash ? '빗금' : '× 표시'}</span>
+                      {slash ? '으로' : '로'} 덜어 내기
                     </>
                   )}
                 </div>
@@ -277,36 +292,36 @@ export const FractionsLab: React.FC = () => {
                   {/* A sum over 1 runs on into a second bar */}
                   {Array.from({ length: isAdd ? Math.ceil(resultNum / commonDen) : 1 }).map(
                     (_, row) => (
-                      <div
-                        key={row}
-                        className="h-9 w-full bg-slate-200 rounded-lg overflow-hidden flex border border-slate-300"
-                      >
+                      <div key={row} className={BAR}>
                         {Array.from({ length: commonDen }).map((_, idx) => {
                           const cell = row * commonDen + idx;
                           const removed = !isAdd && cell >= resultNum && cell < left.unified;
                           const color = removed
                             ? 'bg-rose-100 text-rose-700'
                             : cell >= resultNum
-                              ? 'bg-white'
-                              : isAdd && cell >= left.unified
-                                ? 'bg-indigo-600'
-                                : swap
-                                  ? 'bg-indigo-600'
-                                  : 'bg-blue-700';
+                              ? EMPTY
+                              : swap || (isAdd && cell >= left.unified)
+                                ? SECOND
+                                : FIRST;
                           return (
-                            <div
-                              key={idx}
-                              className={`flex-1 min-w-0 border-r border-slate-300 last:border-r-0 flex items-center justify-center text-xs font-bold transition-all duration-300 ${color}`}
-                            >
-                              {removed && (
-                                <span
-                                  className={
-                                    commonDen > 12 ? 'text-[0.6rem] lg:text-xs' : undefined
-                                  }
-                                >
-                                  ×
-                                </span>
-                              )}
+                            <div key={idx} className={`${CELL} ${color}`}>
+                              {removed &&
+                                (slash ? (
+                                  <svg
+                                    viewBox="0 0 10 10"
+                                    preserveAspectRatio="none"
+                                    className="h-full w-full"
+                                  >
+                                    <path
+                                      d="M 0 10 L 10 0"
+                                      stroke="currentColor"
+                                      strokeWidth="1.5"
+                                      vectorEffect="non-scaling-stroke"
+                                    />
+                                  </svg>
+                                ) : (
+                                  '×'
+                                ))}
                             </div>
                           );
                         })}
@@ -362,7 +377,7 @@ export const FractionsLab: React.FC = () => {
                   )}
                 </span>
                 {simplifiedResult.den > 1 && simplifiedResult.num > simplifiedResult.den && (
-                  <span className="text-xs text-slate-500 ml-1">
+                  <span className="ml-1 whitespace-nowrap text-xs text-slate-500">
                     (대분수: {Math.floor(simplifiedResult.num / simplifiedResult.den)}
                     <Fraction
                       num={simplifiedResult.num % simplifiedResult.den}
@@ -491,11 +506,14 @@ export const FractionsLab: React.FC = () => {
               칸으로 나눕니다.
             </div>
 
+            {/* Five columns of 56px do not fit a phone, and a whole pixel size keeps the cells equal */}
             <div
-              className="grid max-w-full gap-1 overflow-hidden bg-slate-800 p-2 rounded-xl border-2 border-slate-300"
+              className={`grid max-w-full border-t-2 border-l-2 border-slate-600 ${
+                mDen1 > 4 ? '[--cell:44px] sm:[--cell:56px]' : '[--cell:56px]'
+              }`}
               style={{
-                gridTemplateColumns: `repeat(${mDen1}, minmax(0, 56px))`,
-                gridTemplateRows: `repeat(${mDen2}, minmax(40px, 56px))`,
+                gridTemplateColumns: `repeat(${mDen1}, minmax(0, var(--cell)))`,
+                gridTemplateRows: `repeat(${mDen2}, var(--cell))`,
               }}
             >
               {Array.from({ length: mDen2 }).map((_, r) =>
@@ -507,14 +525,14 @@ export const FractionsLab: React.FC = () => {
                   return (
                     <div
                       key={`${r}-${c}`}
-                      className={`w-full h-full rounded border flex items-center justify-center text-xs font-bold transition-all ${
+                      className={`flex items-center justify-center border-r-2 border-b-2 border-slate-600 transition-colors ${
                         isOverlap
-                          ? 'bg-amber-400 border-amber-300 text-amber-950 shadow-md ring-2 ring-amber-300'
+                          ? 'bg-amber-300'
                           : isHoriz
-                            ? 'bg-sky-400/60 border-sky-200'
+                            ? 'bg-sky-300'
                             : isVert
-                              ? 'bg-violet-400/60 border-violet-200'
-                              : 'bg-white/10 border-white/40'
+                              ? 'bg-violet-300'
+                              : 'bg-white'
                       }`}
                     >
                       {isOverlap && <GameIcon name="uiStar" />}
