@@ -22,6 +22,7 @@ import { generateRoundingProblem } from './rounding';
 import { generateRoundSolidsProblem } from './roundSolids';
 import { generateSolidsProblem } from './solids';
 import { generateSymmetryProblem } from './symmetry';
+import { generateTrianglesProblem } from './triangles';
 import { generateVolumeProblem } from './volume';
 
 export const TOPICS: TopicInfo[] = [
@@ -57,6 +58,17 @@ export const TOPICS: TopicInfo[] = [
       '세 자리 수에 두 자리 수를 곱하고 두 자리 수로 나누어 몫과 나머지를 구하며 계산 결과를 어림하고 확인해요.',
     color: 'from-red-700 to-rose-800',
     accentColor: '#b91c1c',
+  },
+  {
+    id: 'triangles',
+    title: '삼각형',
+    grade: '4학년 1학기',
+    image: GAME_ASSETS.topicTriangles,
+    badge: '삼각형 감별사',
+    description:
+      '각의 크기와 변의 길이에 따라 삼각형을 분류하고 이등변삼각형과 정삼각형의 성질을 알아봐요.',
+    color: 'from-emerald-700 to-green-800',
+    accentColor: '#047857',
   },
   {
     id: 'mixedOps',
@@ -314,6 +326,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateAnglesProblem(difficulty);
     case 'mulDiv':
       return generateMulDivProblem(difficulty);
+    case 'triangles':
+      return generateTrianglesProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':

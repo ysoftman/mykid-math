@@ -556,6 +556,7 @@ test('no shape subtopic takes over a run of back-to-back questions', () => {
   // Recent questions are skipped, so a subtopic with few distinct questions pushes the others up
   const shapes: TopicId[] = [
     'angles',
+    'triangles',
     'geometry',
     'symmetry',
     'solids',
@@ -606,6 +607,10 @@ test('only numbered choices are split over lines', () => {
     '잘못 계산한 곳 찾기': 3,
     '어림하여 알맞은 곱 고르기': 3,
     '각도 어림하기': 3,
+    '나머지 한 각으로 삼각형 이름 알기': 3,
+    '이름이 여러 가지인 삼각형': 3,
+    '삼각형에 대한 설명': 3,
+    '두 각으로 이름 모두 찾기': 3,
   };
   const seen = new Set<string>();
   for (const topic of TOPICS) {

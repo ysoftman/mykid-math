@@ -223,6 +223,7 @@ export const GAME_ASSETS = {
   topicBigNumbers: coinChest,
   topicAngles: uiSetSquare,
   topicMulDiv: mxOrder,
+  topicTriangles: labTriangle,
   topicFactors,
   topicFractions,
   topicDecimals,

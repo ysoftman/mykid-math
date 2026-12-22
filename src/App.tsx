@@ -26,6 +26,7 @@ import { RoundingLab } from './components/Lab/RoundingLab';
 import { RoundSolidsLab } from './components/Lab/RoundSolidsLab';
 import { SolidsLab } from './components/Lab/SolidsLab';
 import { SymmetryLab } from './components/Lab/SymmetryLab';
+import { TrianglesLab } from './components/Lab/TrianglesLab';
 import { VolumeLab } from './components/Lab/VolumeLab';
 import { Navbar, type Tab } from './components/Navbar';
 import { QuizRunner } from './components/Quiz/QuizRunner';
@@ -183,6 +184,7 @@ export const App: React.FC = () => {
             {selectedTopicId === 'bigNumbers' && <BigNumbersLab />}
             {selectedTopicId === 'angles' && <AnglesLab />}
             {selectedTopicId === 'mulDiv' && <MulDivLab />}
+            {selectedTopicId === 'triangles' && <TrianglesLab />}
             {selectedTopicId === 'mixedOps' && <MixedOpsLab />}
             {selectedTopicId === 'factors' && <FactorsLab />}
             {selectedTopicId === 'patterns' && <PatternsLab />}
