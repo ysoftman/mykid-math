@@ -125,10 +125,7 @@ export const SolidsLab: React.FC = () => {
         min="1"
         max="10"
         value={edges[key]}
-        onChange={(e) => {
-          sound.playPop();
-          setEdges({ ...edges, [key]: Number(e.target.value) });
-        }}
+        onChange={(e) => setEdges({ ...edges, [key]: Number(e.target.value) })}
         className="mt-1 w-full cursor-pointer accent-violet-600"
       />
     </label>

@@ -204,10 +204,7 @@ function Slider({
         max={max}
         step={step}
         value={value}
-        onChange={(e) => {
-          sound.playPop();
-          onChange(Number(e.target.value));
-        }}
+        onChange={(e) => onChange(Number(e.target.value))}
         className="mt-1 w-full cursor-pointer accent-blue-700"
       />
     </label>

@@ -88,10 +88,7 @@ export function PrismsLab() {
         min={min}
         max={max}
         value={value}
-        onChange={(e) => {
-          sound.playPop();
-          set(Number(e.target.value));
-        }}
+        onChange={(e) => set(Number(e.target.value))}
         className="mt-1 w-full cursor-pointer accent-pink-600"
       />
     </label>

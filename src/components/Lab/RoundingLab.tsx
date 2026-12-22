@@ -115,10 +115,7 @@ export function RoundingLab() {
           max={limits[1]}
           value={value}
           disabled={off}
-          onChange={(e) => {
-            sound.playPop();
-            setValue(Number(e.target.value));
-          }}
+          onChange={(e) => setValue(Number(e.target.value))}
           className="mt-1 w-full cursor-pointer accent-lime-700"
         />
       </label>
@@ -265,10 +262,7 @@ export function RoundingLab() {
                 min={MIN_N}
                 max={MAX_N}
                 value={n}
-                onChange={(e) => {
-                  sound.playPop();
-                  setN(Number(e.target.value));
-                }}
+                onChange={(e) => setN(Number(e.target.value))}
                 className="mt-1 w-full cursor-pointer accent-lime-700"
               />
             </label>

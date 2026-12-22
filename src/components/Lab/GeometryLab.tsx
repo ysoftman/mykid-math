@@ -64,10 +64,7 @@ const Range: React.FC<{
       max={max}
       step={step}
       value={value}
-      onChange={(e) => {
-        sound.playPop();
-        onChange(Number(e.target.value));
-      }}
+      onChange={(e) => onChange(Number(e.target.value))}
       className="w-full accent-purple-600 cursor-pointer"
     />
   </label>
@@ -881,10 +878,7 @@ export const GeometryLab: React.FC = () => {
                 max="8"
                 value={topBase}
                 aria-label="윗변"
-                onChange={(e) => {
-                  sound.playPop();
-                  setTopBase(Number(e.target.value));
-                }}
+                onChange={(e) => setTopBase(Number(e.target.value))}
                 className="w-full accent-purple-600 cursor-pointer"
               />
             </div>
@@ -898,10 +892,7 @@ export const GeometryLab: React.FC = () => {
                 max="12"
                 value={bottomBase}
                 aria-label="아랫변"
-                onChange={(e) => {
-                  sound.playPop();
-                  setBottomBase(Number(e.target.value));
-                }}
+                onChange={(e) => setBottomBase(Number(e.target.value))}
                 className="w-full accent-purple-600 cursor-pointer"
               />
             </div>
@@ -915,10 +906,7 @@ export const GeometryLab: React.FC = () => {
                 max="8"
                 value={trapHeight}
                 aria-label="높이"
-                onChange={(e) => {
-                  sound.playPop();
-                  setTrapHeight(Number(e.target.value));
-                }}
+                onChange={(e) => setTrapHeight(Number(e.target.value))}
                 className="w-full accent-purple-600 cursor-pointer"
               />
             </div>
@@ -1046,10 +1034,7 @@ export const GeometryLab: React.FC = () => {
                 max="12"
                 value={diagonal1}
                 aria-label="한 대각선"
-                onChange={(e) => {
-                  sound.playPop();
-                  setDiagonal1(Number(e.target.value));
-                }}
+                onChange={(e) => setDiagonal1(Number(e.target.value))}
                 className="w-full accent-purple-600 cursor-pointer"
               />
             </div>
@@ -1063,10 +1048,7 @@ export const GeometryLab: React.FC = () => {
                 max="8"
                 value={diagonal2}
                 aria-label="다른 대각선"
-                onChange={(e) => {
-                  sound.playPop();
-                  setDiagonal2(Number(e.target.value));
-                }}
+                onChange={(e) => setDiagonal2(Number(e.target.value))}
                 className="w-full accent-purple-600 cursor-pointer"
               />
             </div>

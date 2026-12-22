@@ -205,10 +205,7 @@ export const AveragesLab: React.FC = () => {
                 min="0"
                 max={SECTIONS}
                 value={red}
-                onChange={(e) => {
-                  sound.playPop();
-                  setRed(Number(e.target.value));
-                }}
+                onChange={(e) => setRed(Number(e.target.value))}
                 className="mt-2 w-full cursor-pointer accent-rose-500"
               />
             </label>
@@ -248,7 +245,6 @@ export const AveragesLab: React.FC = () => {
                       value={count}
                       aria-label={`${name} 회전판의 빨간 칸 수`}
                       onChange={(e) => {
-                        sound.playPop();
                         const next = Number(e.target.value);
                         setPair((prev) => prev.map((n, i) => (i === index ? next : n)));
                       }}

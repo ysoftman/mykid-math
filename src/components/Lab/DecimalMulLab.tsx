@@ -53,10 +53,7 @@ export const DecimalMulLab: React.FC = () => {
         min="1"
         max="9"
         value={value}
-        onChange={(e) => {
-          sound.playPop();
-          set(Number(e.target.value));
-        }}
+        onChange={(e) => set(Number(e.target.value))}
         className={`mt-1 w-full cursor-pointer ${style.accent}`}
       />
     </label>

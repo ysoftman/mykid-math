@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { gcd, josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
@@ -121,10 +120,7 @@ export const RatiosLab: React.FC = () => {
             max={MAX_SYRUP}
             value={syrup}
             aria-label="딸기 시럽 컵 수"
-            onChange={(e) => {
-              sound.playPop();
-              setSyrup(Number(e.target.value));
-            }}
+            onChange={(e) => setSyrup(Number(e.target.value))}
             className="w-full accent-rose-600 cursor-pointer"
           />
         </div>
@@ -144,10 +140,7 @@ export const RatiosLab: React.FC = () => {
             max={MAX_WATER}
             value={water}
             aria-label="탄산수 컵 수"
-            onChange={(e) => {
-              sound.playPop();
-              setWater(Number(e.target.value));
-            }}
+            onChange={(e) => setWater(Number(e.target.value))}
             className="w-full accent-sky-600 cursor-pointer"
           />
         </div>

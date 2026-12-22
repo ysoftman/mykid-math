@@ -25,7 +25,6 @@ export const FactorsLab: React.FC = () => {
   const [selectedPair, setSelectedPair] = useState<[number, number]>(pairs[0] || [1, targetNum]);
 
   const handleNumChange = (val: number) => {
-    sound.playPop();
     setTargetNum(val);
     const newPairs: [number, number][] = [];
     for (let i = 1; i * i <= val; i++) {
@@ -210,10 +209,7 @@ export const FactorsLab: React.FC = () => {
                 max="36"
                 value={numA}
                 aria-label="첫 번째 수 (A)"
-                onChange={(e) => {
-                  sound.playPop();
-                  setNumA(Number(e.target.value));
-                }}
+                onChange={(e) => setNumA(Number(e.target.value))}
                 className="w-full accent-amber-500 cursor-pointer"
               />
             </div>
@@ -231,10 +227,7 @@ export const FactorsLab: React.FC = () => {
                 max="36"
                 value={numB}
                 aria-label="두 번째 수 (B)"
-                onChange={(e) => {
-                  sound.playPop();
-                  setNumB(Number(e.target.value));
-                }}
+                onChange={(e) => setNumB(Number(e.target.value))}
                 className="w-full accent-blue-500 cursor-pointer"
               />
             </div>

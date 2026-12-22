@@ -149,7 +149,6 @@ export const FractionsLab: React.FC = () => {
                       setDen1(d);
                       if (num1 >= d) setNum1(d - 1);
                       setIsUnified(false);
-                      sound.playPop();
                     }}
                     className="w-full accent-blue-600 cursor-pointer"
                   />
@@ -165,7 +164,6 @@ export const FractionsLab: React.FC = () => {
                     onChange={(e) => {
                       setNum1(Number(e.target.value));
                       setIsUnified(false);
-                      sound.playPop();
                     }}
                     className="w-full accent-blue-600 cursor-pointer"
                   />
@@ -192,7 +190,6 @@ export const FractionsLab: React.FC = () => {
                       setDen2(d);
                       if (num2 >= d) setNum2(d - 1);
                       setIsUnified(false);
-                      sound.playPop();
                     }}
                     className="w-full accent-amber-700 cursor-pointer"
                   />
@@ -208,7 +205,6 @@ export const FractionsLab: React.FC = () => {
                     onChange={(e) => {
                       setNum2(Number(e.target.value));
                       setIsUnified(false);
-                      sound.playPop();
                     }}
                     className="w-full accent-amber-700 cursor-pointer"
                   />
@@ -436,7 +432,6 @@ export const FractionsLab: React.FC = () => {
                       const d = Number(e.target.value);
                       setMDen1(d);
                       if (mNum1 >= d) setMNum1(d - 1);
-                      sound.playPop();
                     }}
                     className="w-full accent-blue-600 cursor-pointer"
                   />
@@ -449,10 +444,7 @@ export const FractionsLab: React.FC = () => {
                     max={mDen1 - 1}
                     value={mNum1}
                     aria-label="가로 분수의 분자"
-                    onChange={(e) => {
-                      setMNum1(Number(e.target.value));
-                      sound.playPop();
-                    }}
+                    onChange={(e) => setMNum1(Number(e.target.value))}
                     className="w-full accent-blue-600 cursor-pointer"
                   />
                 </div>
@@ -476,7 +468,6 @@ export const FractionsLab: React.FC = () => {
                       const d = Number(e.target.value);
                       setMDen2(d);
                       if (mNum2 >= d) setMNum2(d - 1);
-                      sound.playPop();
                     }}
                     className="w-full accent-indigo-600 cursor-pointer"
                   />
@@ -489,10 +480,7 @@ export const FractionsLab: React.FC = () => {
                     max={mDen2 - 1}
                     value={mNum2}
                     aria-label="세로 분수의 분자"
-                    onChange={(e) => {
-                      setMNum2(Number(e.target.value));
-                      sound.playPop();
-                    }}
+                    onChange={(e) => setMNum2(Number(e.target.value))}
                     className="w-full accent-indigo-600 cursor-pointer"
                   />
                 </div>

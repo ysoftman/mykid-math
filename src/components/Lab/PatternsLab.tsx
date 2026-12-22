@@ -205,10 +205,7 @@ export function PatternsLab() {
             min="1"
             max={MAX_X}
             value={x}
-            onChange={(e) => {
-              sound.playPop();
-              setX(Number(e.target.value));
-            }}
+            onChange={(e) => setX(Number(e.target.value))}
             className="mt-2 w-full cursor-pointer accent-teal-400"
           />
         </label>

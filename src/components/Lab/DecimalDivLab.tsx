@@ -117,10 +117,7 @@ export const DecimalDivLab: React.FC = () => {
         min={min}
         max={max}
         value={value}
-        onChange={(e) => {
-          sound.playPop();
-          set(Number(e.target.value));
-        }}
+        onChange={(e) => set(Number(e.target.value))}
         className="mt-1 w-full cursor-pointer accent-teal-600"
       />
     </label>

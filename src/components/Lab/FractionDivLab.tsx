@@ -59,10 +59,7 @@ const Slider: React.FC<{
       min={min}
       max={max}
       value={value}
-      onChange={(e) => {
-        sound.playPop();
-        onChange(Number(e.target.value));
-      }}
+      onChange={(e) => onChange(Number(e.target.value))}
       className="mt-1 w-full cursor-pointer accent-indigo-600"
     />
   </label>

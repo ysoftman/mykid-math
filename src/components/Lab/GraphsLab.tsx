@@ -336,10 +336,9 @@ export function GraphsLab() {
               min="1"
               max={TOTAL - 1 - (chosen - counts[i])}
               value={counts[i]}
-              onChange={(e) => {
-                sound.playPop();
-                setCounts(counts.map((c, j) => (j === i ? Number(e.target.value) : c)));
-              }}
+              onChange={(e) =>
+                setCounts(counts.map((c, j) => (j === i ? Number(e.target.value) : c)))
+              }
               className="mt-1 w-full cursor-pointer accent-indigo-600"
             />
           </label>

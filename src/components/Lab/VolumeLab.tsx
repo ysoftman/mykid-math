@@ -284,7 +284,6 @@ export function VolumeLab() {
   const perEdge = 100 / tile;
 
   const changeEdge = (index: number, value: number) => {
-    sound.playPop();
     const next = edges.map((edge, i) => (i === index ? value : edge)) as Size;
     setEdges(next);
     setFloors(isCube ? next[0] : next[2]);
@@ -593,10 +592,7 @@ export function VolumeLab() {
             min="1"
             max="9"
             value={cubicMeters}
-            onChange={(e) => {
-              sound.playPop();
-              setCubicMeters(Number(e.target.value));
-            }}
+            onChange={(e) => setCubicMeters(Number(e.target.value))}
             className="mt-1 w-full cursor-pointer accent-orange-700"
           />
         </label>

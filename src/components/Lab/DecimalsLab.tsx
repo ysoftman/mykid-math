@@ -55,10 +55,7 @@ export const DecimalsLab: React.FC = () => {
   const other = otherCells / 100;
   const sign = cells > otherCells ? '>' : cells < otherCells ? '<' : '=';
 
-  const change = (next: number) => {
-    sound.playPop();
-    setCells(Math.min(100, Math.max(1, next)));
-  };
+  const change = (next: number) => setCells(Math.min(100, Math.max(1, next)));
 
   return (
     <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-emerald-100 space-y-5">
@@ -103,7 +100,10 @@ export const DecimalsLab: React.FC = () => {
                 type="button"
                 aria-label={`${Math.abs(step)}칸 ${step < 0 ? '줄이기' : '늘리기'}`}
                 disabled={cells + step < 1 || cells + step > 100}
-                onClick={() => change(cells + step)}
+                onClick={() => {
+                  sound.playPop();
+                  change(cells + step);
+                }}
                 className="rounded-xl border border-emerald-200 bg-white py-2 text-sm font-bold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {step < 0 ? '−' : '+'}
