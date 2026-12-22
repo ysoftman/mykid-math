@@ -79,7 +79,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      sound.playPop();
+      sound.playSwish();
       onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -135,7 +135,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
   };
 
   const clearCanvas = () => {
-    sound.playPop();
+    sound.playSwish();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -162,7 +162,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
           </button>
           <button
             onClick={() => {
-              sound.playPop();
+              sound.playSwish();
               onClose();
             }}
             aria-label="연습장 닫기"

@@ -128,7 +128,7 @@ export const Shop: React.FC<ShopProps> = ({ stats, onStatsChanged }) => {
   const spendable = stats.stars - stats.spentStars;
 
   const celebrate = () => {
-    sound.playCorrect();
+    sound.playBuy();
     confetti({ particleCount: 50, spread: 45, origin: { y: 0.7 } });
     onStatsChanged();
   };

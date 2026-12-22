@@ -139,8 +139,10 @@ export function PatternsLab() {
 
   const boxRule = BOX_RULES[secret];
   const guessed = guess === null ? null : BOX_RULES[guess];
-  // An input already tried that the guessed rule gets wrong
-  const counter = guessed && tried.find((n) => applyRule(guessed, n) !== applyRule(boxRule, n));
+  // An input already tried that the rule gets wrong
+  const counterTo = (rule: typeof boxRule) =>
+    tried.find((n) => applyRule(rule, n) !== applyRule(boxRule, n));
+  const counter = guessed && counterTo(guessed);
 
   const newBox = () => {
     sound.playPop();
@@ -306,7 +308,8 @@ export function PatternsLab() {
               aria-pressed={i === guess}
               onClick={() => {
                 if (i === secret) sound.playCorrect();
-                else sound.playWrong();
+                else if (counterTo(r)) sound.playWrong();
+                else sound.playNotice();
                 setGuess(i);
               }}
               className={`whitespace-nowrap rounded-xl border px-3 py-2 text-sm font-bold transition-colors ${

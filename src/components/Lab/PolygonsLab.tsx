@@ -442,7 +442,7 @@ function FillShape() {
               type="button"
               disabled={placed.length === 0}
               onClick={() => {
-                sound.playPop();
+                sound.playSwish();
                 setPlaced([]);
                 setStuck(false);
               }}

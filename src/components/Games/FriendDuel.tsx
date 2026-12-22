@@ -58,14 +58,15 @@ export const FriendDuel: React.FC = () => {
   };
 
   const nextTurn = () => {
-    sound.playPop();
     setTurnResult(null);
     if (turn + 1 >= TOTAL_TURNS) {
       setPhase('done');
-      sound.playFanfare();
+      if (scores[0] === scores[1]) sound.playFinish();
+      else sound.playFanfare();
       confetti({ particleCount: 200, spread: 100, origin: { y: 0.6 } });
       return;
     }
+    sound.playPop();
     setTurn(turn + 1);
     setProblem(generateProblem(topicId, difficulty));
   };

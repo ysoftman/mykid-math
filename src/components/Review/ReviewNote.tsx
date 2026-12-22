@@ -48,11 +48,13 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
     const p = item.problem;
     const result = checkAnswer(p, retryInput);
     if (result === 'empty') {
+      sound.playNotice();
       setFeedbackTone('notice');
       setRetryFeedback('답을 먼저 입력해 주세요!');
       return;
     }
     if (result === 'unreduced') {
+      sound.playNotice();
       setFeedbackTone('notice');
       setRetryFeedback(
         isBeforeReducing(p) ? PLAIN_FRACTION_NOTICE : '값은 맞았어요! 기약분수로 약분해 보세요.',

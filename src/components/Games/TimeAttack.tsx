@@ -16,6 +16,7 @@ import { PowerUpButton } from './PowerUpButton';
 
 const DURATION = 60;
 const TIME_CHARGE_SECONDS = 10;
+const COUNTDOWN_SECONDS = 5;
 
 function randomProblem({ topics }: TopicGroup): Problem {
   const topic = topics[Math.floor(Math.random() * topics.length)];
@@ -49,6 +50,7 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
   const [result, setResult] = useState<(RewardResult & { isNewBest: boolean }) | null>(null);
   const endAtRef = useRef(0);
   const problemBoxRef = useRef<HTMLDivElement>(null);
+  const secondsLeft = Math.ceil(timeLeft);
 
   useEffect(() => {
     if (phase !== 'playing') return;
@@ -67,8 +69,17 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
     if (r.isNewBest && correctCount > 0) {
       sound.playFanfare();
       confetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } });
+    } else {
+      sound.playFinish();
     }
   }, [phase, timeLeft, correctCount, onReward]);
+
+  // Keyed on the shown second, not on timeLeft, so the 100ms ticks play it once per second.
+  useEffect(() => {
+    if (phase === 'playing' && secondsLeft >= 1 && secondsLeft <= COUNTDOWN_SECONDS) {
+      sound.playCountdown();
+    }
+  }, [phase, secondsLeft]);
 
   const start = () => {
     sound.playPop();
@@ -84,7 +95,7 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
 
   const handleTimeCharge = () => {
     if (timeLeft <= 0 || !consumePowerUp('time_charge')) return;
-    sound.playCorrect();
+    sound.playItem();
     endAtRef.current += TIME_CHARGE_SECONDS * 1000;
     setTimeLeft(Math.max(0, (endAtRef.current - Date.now()) / 1000));
     onStatsChanged();
@@ -175,7 +186,7 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
           <span className={timeLeft <= 10 ? 'text-rose-700' : 'text-slate-700'}>
-            <GameIcon name="iconTimer" /> {Math.ceil(timeLeft)}초
+            <GameIcon name="iconTimer" /> {secondsLeft}초
           </span>
           <PowerUpButton
             id="time_charge"

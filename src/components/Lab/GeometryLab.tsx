@@ -318,7 +318,7 @@ export const PerimeterPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              sound.playPop();
+              sound.playSwish();
               setOpen(flat ? 0 : 100);
             }}
             className={ACTION}

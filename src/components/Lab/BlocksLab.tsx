@@ -114,7 +114,7 @@ export function BlocksLab() {
           <button
             type="button"
             onClick={() => {
-              sound.playPop();
+              sound.playSwish();
               setHeights(START.map((line) => line.map(() => 0)));
             }}
             className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/20"

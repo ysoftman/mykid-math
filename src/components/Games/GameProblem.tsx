@@ -8,6 +8,7 @@ import {
   PLAIN_FRACTION_GUIDE,
   PLAIN_FRACTION_NOTICE,
 } from '../../utils/answer';
+import { sound } from '../../utils/audio';
 import { GameIcon } from '../GameIcon';
 import { MathText } from '../MathText';
 import { FractionInput } from '../Quiz/FractionInput';
@@ -48,10 +49,12 @@ export const GameProblem: React.FC<GameProblemProps> = ({
           : fracNum;
     const result = checkAnswer(problem, input);
     if (result === 'empty') {
+      sound.playNotice();
       setNotice('답을 먼저 입력해 주세요!');
       return;
     }
     if (result === 'unreduced') {
+      sound.playNotice();
       setNotice(
         isBeforeReducing(problem)
           ? PLAIN_FRACTION_NOTICE

@@ -115,14 +115,14 @@ export const BossBattle: React.FC<BossBattleProps> = ({
 
   const handleHeartRecover = () => {
     if (hearts >= MAX_HEARTS || !consumePowerUp('heart_recover')) return;
-    sound.playCorrect();
+    sound.playItem();
     setHearts((h) => Math.min(MAX_HEARTS, h + 1));
     afterPowerUp();
   };
 
   const handleShield = () => {
     if (shieldOn || !consumePowerUp('shield')) return;
-    sound.playPop();
+    sound.playItem();
     setShieldOn(true);
     afterPowerUp();
   };
@@ -130,7 +130,6 @@ export const BossBattle: React.FC<BossBattleProps> = ({
   const handleAnswered = (correct: boolean) => {
     if (!problem) return;
     if (correct) {
-      sound.playCorrect();
       const nextHits = hits + 1;
       setHits(nextHits);
       setLastHit(true);
@@ -142,19 +141,25 @@ export const BossBattle: React.FC<BossBattleProps> = ({
         setPhase('win');
         return;
       }
+      sound.playHit();
       setProblem(generateProblem(topicId, 'hard'));
       return;
     }
-    sound.playWrong();
     setLastHit(false);
     setMissed(problem);
     setBlocked(shieldOn);
     if (shieldOn) {
+      sound.playWrong();
       setShieldOn(false);
       return;
     }
     setHearts(hearts - 1);
-    if (hearts - 1 <= 0) setPhase('lose');
+    if (hearts - 1 <= 0) {
+      sound.playFinish();
+      setPhase('lose');
+      return;
+    }
+    sound.playWrong();
   };
 
   const nextAfterMiss = () => {

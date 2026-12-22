@@ -136,6 +136,8 @@ export const ShoppingGame: React.FC<{ onReward: (r: RewardResult) => void }> = (
     if (correctCount === rounds.length) {
       sound.playFanfare();
       confetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } });
+    } else {
+      sound.playFinish();
     }
   };
 

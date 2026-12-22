@@ -260,7 +260,7 @@ export const SymmetryLab: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                sound.playPop();
+                sound.playSwish();
                 setLineFolded((folded) => !folded);
               }}
               className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-cyan-700 active:scale-95"
@@ -329,7 +329,7 @@ export const SymmetryLab: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                sound.playPop();
+                sound.playSwish();
                 setPointFolded((folded) => !folded);
               }}
               className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-cyan-700 active:scale-95"

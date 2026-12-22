@@ -6,6 +6,10 @@ interface ImportMeta {
 declare const __APP_BUILD_TIME__: string;
 
 declare module '*.css';
+declare module '*.mp3' {
+  const src: string;
+  export default src;
+}
 declare module '*.webp' {
   const src: string;
   export default src;

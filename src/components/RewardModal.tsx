@@ -32,7 +32,12 @@ export const RewardModal: React.FC<RewardModalProps> = ({ reward, onClose }) => 
       () => confetti({ particleCount: 120, spread: 140, origin: { y: 0.4 }, zIndex: 60 }),
       300,
     );
-    return () => clearTimeout(t);
+    // After the sound that came with the reward, of which the end of a game (0.68s) is the longest
+    const soundTimer = setTimeout(() => sound.playReward(), 700);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(soundTimer);
+    };
   }, [show]);
 
   useEffect(() => {

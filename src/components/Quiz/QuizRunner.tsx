@@ -93,8 +93,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   }, [isAnswered]);
 
   const handleUseBooster = () => {
-    sound.playPop();
     if (consumePowerUp('xp_booster')) {
+      sound.playItem();
       setBoost(readBoost());
       onStatsUpdated();
     }
@@ -139,10 +139,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           : fracNum;
     const result = checkAnswer(problem, userAnsStr);
     if (result === 'empty') {
+      sound.playNotice();
       setNotice('답을 먼저 입력해 주세요!');
       return;
     }
     if (result === 'unreduced') {
+      sound.playNotice();
       setNotice(
         isBeforeReducing(problem)
           ? PLAIN_FRACTION_NOTICE
@@ -162,12 +164,14 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     const reward = recordProblemResult(topicId, correct, nextCombo);
     const otherBonus =
       (reward.missionCompleted ? DAILY_MISSION_BONUS : 0) + (boosted ? XP_BOOST_STARS : 0);
-    setComboBonus(reward.bonusStars > otherBonus);
+    const gotComboBonus = reward.bonusStars > otherBonus;
+    setComboBonus(gotComboBonus);
     setBoostBonus(boosted);
     setBoost(readBoost());
 
     if (correct) {
-      sound.playCorrect();
+      if (gotComboBonus) sound.playCombo();
+      else sound.playCorrect();
       confetti({
         particleCount: 80,
         spread: 60,
