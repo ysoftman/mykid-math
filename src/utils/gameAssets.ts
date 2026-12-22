@@ -226,6 +226,7 @@ export const GAME_ASSETS = {
   topicTriangles: labTriangle,
   topicBarGraphs: grSurvey,
   topicRelations: symEqual,
+  topicFractionAdd: grBand,
   topicFactors,
   topicFractions,
   topicDecimals,

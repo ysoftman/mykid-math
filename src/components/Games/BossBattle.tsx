@@ -30,6 +30,7 @@ const BOSSES: Record<TopicId, { image: GameAssetKey; name: string }> = {
   triangles: { image: 'bossRobot', name: '뾰족뾰족 삼각형 로봇' },
   barGraphs: { image: 'bossBlocks', name: '막대 쌓기 골렘' },
   relations: { image: 'bossKnight', name: '등호 방패 기사' },
+  fractionAdd: { image: 'bossZombie', name: '분수 조각 좀비' },
   mixedOps: { image: 'bossOni', name: '뒤죽박죽 계산 도깨비' },
   factors: { image: 'bossDragon', name: '약수 드래곤' },
   patterns: { image: 'bossRobot', name: '규칙 로봇' },

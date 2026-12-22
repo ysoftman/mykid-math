@@ -1,7 +1,13 @@
 import type React from 'react';
 import { useState } from 'react';
 import type { WrongNoteItem } from '../../types/math';
-import { checkAnswer, cleanAnswerInput, formatAnswer } from '../../utils/answer';
+import {
+  checkAnswer,
+  cleanAnswerInput,
+  formatAnswer,
+  isBeforeReducing,
+  PLAIN_FRACTION_NOTICE,
+} from '../../utils/answer';
 import { sound } from '../../utils/audio';
 import confetti from '../../utils/confetti';
 import {
@@ -48,7 +54,9 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
     }
     if (result === 'unreduced') {
       setFeedbackTone('notice');
-      setRetryFeedback('값은 맞았어요! 기약분수로 약분해 보세요.');
+      setRetryFeedback(
+        isBeforeReducing(p) ? PLAIN_FRACTION_NOTICE : '값은 맞았어요! 기약분수로 약분해 보세요.',
+      );
       return;
     }
 

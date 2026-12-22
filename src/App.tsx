@@ -14,6 +14,7 @@ import { DecimalMulLab } from './components/Lab/DecimalMulLab';
 import { DecimalsLab } from './components/Lab/DecimalsLab';
 // Labs
 import { FactorsLab } from './components/Lab/FactorsLab';
+import { FractionAddLab } from './components/Lab/FractionAddLab';
 import { FractionDivLab } from './components/Lab/FractionDivLab';
 import { FractionsLab } from './components/Lab/FractionsLab';
 import { GeometryLab } from './components/Lab/GeometryLab';
@@ -189,6 +190,7 @@ export const App: React.FC = () => {
             {selectedTopicId === 'triangles' && <TrianglesLab />}
             {selectedTopicId === 'barGraphs' && <BarGraphsLab />}
             {selectedTopicId === 'relations' && <RelationsLab />}
+            {selectedTopicId === 'fractionAdd' && <FractionAddLab />}
             {selectedTopicId === 'mixedOps' && <MixedOpsLab />}
             {selectedTopicId === 'factors' && <FactorsLab />}
             {selectedTopicId === 'patterns' && <PatternsLab />}

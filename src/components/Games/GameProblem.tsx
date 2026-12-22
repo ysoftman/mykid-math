@@ -1,7 +1,13 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { Problem } from '../../types/math';
-import { checkAnswer, cleanAnswerInput } from '../../utils/answer';
+import {
+  checkAnswer,
+  cleanAnswerInput,
+  isBeforeReducing,
+  PLAIN_FRACTION_GUIDE,
+  PLAIN_FRACTION_NOTICE,
+} from '../../utils/answer';
 import { GameIcon } from '../GameIcon';
 import { MathText } from '../MathText';
 import { FractionInput } from '../Quiz/FractionInput';
@@ -45,7 +51,11 @@ export const GameProblem: React.FC<GameProblemProps> = ({
       return;
     }
     if (result === 'unreduced') {
-      setNotice('값은 맞았어요! 기약분수로 고쳐 보세요.');
+      setNotice(
+        isBeforeReducing(problem)
+          ? PLAIN_FRACTION_NOTICE
+          : '값은 맞았어요! 기약분수로 고쳐 보세요.',
+      );
       return;
     }
     setNotice(null);
@@ -103,7 +113,9 @@ export const GameProblem: React.FC<GameProblemProps> = ({
       </div>
       {problem.answerType === 'fraction' && (
         <p className="text-xs text-slate-500">
-          기약분수로 적어요. 답이 0이나 자연수면 분자 칸에만!
+          {isBeforeReducing(problem)
+            ? PLAIN_FRACTION_GUIDE
+            : '기약분수로 적어요. 답이 0이나 자연수면 분자 칸에만!'}
         </p>
       )}
       {notice && <p className="text-xs font-bold text-amber-700">{notice}</p>}

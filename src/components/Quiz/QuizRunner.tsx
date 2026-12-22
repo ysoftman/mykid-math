@@ -2,7 +2,14 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Difficulty, Problem, TopicId } from '../../types/math';
-import { checkAnswer, cleanAnswerInput, formatAnswer } from '../../utils/answer';
+import {
+  checkAnswer,
+  cleanAnswerInput,
+  formatAnswer,
+  isBeforeReducing,
+  PLAIN_FRACTION_GUIDE,
+  PLAIN_FRACTION_NOTICE,
+} from '../../utils/answer';
 import { sound } from '../../utils/audio';
 import confetti from '../../utils/confetti';
 import { GAME_ASSETS } from '../../utils/gameAssets';
@@ -132,7 +139,11 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
       return;
     }
     if (result === 'unreduced') {
-      setNotice('값은 맞았어요! 더 이상 약분되지 않도록 기약분수로 고쳐 보세요.');
+      setNotice(
+        isBeforeReducing(problem)
+          ? PLAIN_FRACTION_NOTICE
+          : '값은 맞았어요! 더 이상 약분되지 않도록 기약분수로 고쳐 보세요.',
+      );
       return;
     }
     setNotice(null);
@@ -303,7 +314,11 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                 disabled={isAnswered}
               />
               <span className="text-xs text-slate-500">
-                (기약분수로 적어요. 답이 0이나 자연수면 분자 칸에만!)
+                (
+                {isBeforeReducing(problem)
+                  ? PLAIN_FRACTION_GUIDE
+                  : '기약분수로 적어요. 답이 0이나 자연수면 분자 칸에만!'}
+                )
               </span>
             </div>
           ) : (

@@ -10,6 +10,7 @@ import { generateDecimalDivProblem } from './decimalDiv';
 import { generateDecimalMulProblem } from './decimalMul';
 import { generateDecimalProblem } from './decimals';
 import { generateFactorProblem } from './factors';
+import { generateFractionAddProblem } from './fractionAdd';
 import { generateFractionDivProblem } from './fractionDiv';
 import { generateFractionProblem } from './fractions';
 import { generateGeometryProblem } from './geometry';
@@ -93,6 +94,17 @@ export const TOPICS: TopicInfo[] = [
       '크기가 같은 두 양을 등호(=)를 사용한 식으로 나타내고 수와 모양의 배열, 계산식에서 규칙을 찾아요.',
     color: 'from-purple-700 to-violet-800',
     accentColor: '#7e22ce',
+  },
+  {
+    id: 'fractionAdd',
+    title: '분수의 덧셈과 뺄셈',
+    grade: '4학년 2학기',
+    image: GAME_ASSETS.topicFractionAdd,
+    badge: '분수 조각 수집가',
+    description:
+      '1을 가르고 모으며 분모가 같은 진분수와 대분수의 덧셈과 뺄셈을 그림과 함께 익혀요.',
+    color: 'from-pink-700 to-rose-800',
+    accentColor: '#be185d',
   },
   {
     id: 'mixedOps',
@@ -356,6 +368,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateBarGraphsProblem(difficulty);
     case 'relations':
       return generateRelationsProblem(difficulty);
+    case 'fractionAdd':
+      return generateFractionAddProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':
