@@ -26,6 +26,10 @@ const shifted = (digits: number, places: number, shift: number) =>
 
 const GROUP_COLORS = ['#14b8a6', '#f59e0b'];
 
+// Height of the inside of a bottle, and of one row of bottles with their labels
+const BOTTLE = 60;
+const BOTTLE_ROW = 88;
+
 const Heading: React.FC<{ step: number; children: React.ReactNode }> = ({ step, children }) => (
   <h4 className="flex items-center gap-2 font-extrabold text-slate-800">
     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm text-white">
@@ -300,7 +304,7 @@ export const DecimalDivLab: React.FC = () => {
         </div>
         <div className="rounded-2xl bg-slate-900 p-4 text-center text-white sm:p-5">
           <svg
-            viewBox={`0 0 280 ${rows * 70}`}
+            viewBox={`0 0 280 ${rows * BOTTLE_ROW}`}
             role="img"
             aria-label={`물 ${total}L를 ${each}L씩 담으면 ${bottles}통이 차고 ${rest > 0 ? `${rest}L가 남음` : '남는 물이 없음'}`}
             className="mx-auto w-full max-w-md"
@@ -308,33 +312,35 @@ export const DecimalDivLab: React.FC = () => {
             {Array.from({ length: bottleCount }, (_, i) => {
               const full = i < bottles;
               const x = bottlesLeft + (i % 5) * 56 + 8;
-              const y = Math.floor(i / 5) * 70 + 4;
-              const level = full ? 44 : (44 * restTenths) / (each * 10);
+              const y = Math.floor(i / 5) * BOTTLE_ROW + 4;
+              const level = full ? BOTTLE : (BOTTLE * restTenths) / (each * 10);
+              const surface = y + BOTTLE - level;
               return (
                 <g key={i}>
-                  <rect x={x} y={y} width="40" height="44" rx="5" fill="#1e293b" />
+                  <rect x={x} y={y} width="40" height={BOTTLE} fill="#1e293b" />
                   <rect
                     x={x}
-                    y={y + 44 - level}
+                    y={surface}
                     width="40"
                     height={level}
-                    rx={Math.min(5, level / 2)}
                     fill={full ? '#14b8a6' : '#f59e0b'}
                   />
+                  {/* The wall is drawn around the inside, so it never hides a little water or a little space */}
                   <rect
-                    x={x}
-                    y={y}
-                    width="40"
-                    height="44"
-                    rx="5"
+                    x={x - 1}
+                    y={y - 1}
+                    width="42"
+                    height={BOTTLE + 2}
+                    rx="3"
                     fill="none"
-                    stroke={full ? '#5eead4' : '#fcd34d'}
+                    stroke="#e2e8f0"
                     strokeWidth="2"
-                    strokeDasharray={full ? undefined : '4 3'}
                   />
+                  {/* Points at the water level of the bottle that is not full */}
+                  {!full && <path d={`M ${x + 42.5} ${surface} l 5.5 -4 v 8 Z`} fill="#fcd34d" />}
                   <text
                     x={x + 20}
-                    y={y + 59}
+                    y={y + BOTTLE + 17}
                     fontSize="12"
                     fontWeight="700"
                     textAnchor="middle"
