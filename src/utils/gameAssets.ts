@@ -221,6 +221,7 @@ export const GAME_ASSETS = {
   gameBoss,
   // Stand-ins until the grade 4 unit images are drawn
   topicBigNumbers: coinChest,
+  topicAngles: uiSetSquare,
   topicFactors,
   topicFractions,
   topicDecimals,

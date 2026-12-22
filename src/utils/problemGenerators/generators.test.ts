@@ -539,7 +539,15 @@ test('decimal, product and mean answers follow from the numbers in the question'
 
 test('no shape subtopic takes over a run of back-to-back questions', () => {
   // Recent questions are skipped, so a subtopic with few distinct questions pushes the others up
-  const shapes: TopicId[] = ['geometry', 'symmetry', 'solids', 'volume', 'circle', 'prisms'];
+  const shapes: TopicId[] = [
+    'angles',
+    'geometry',
+    'symmetry',
+    'solids',
+    'volume',
+    'circle',
+    'prisms',
+  ];
   for (const topicId of shapes) {
     // Easy symmetry sits at 0.39, so a small sample goes over 0.4 by chance
     const runs = topicId === 'symmetry' ? 20000 : 2000;
@@ -579,6 +587,7 @@ test('only numbered choices are split over lines', () => {
     '억과 조까지의 수 읽고 쓰기': 3,
     '억과 조까지의 수의 크기 비교': 3,
     '숫자가 나타내는 값 고르기': 3,
+    '각도 어림하기': 3,
   };
   const seen = new Set<string>();
   for (const topic of TOPICS) {

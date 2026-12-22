@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { GameIcon } from './components/GameIcon';
 import { GameHub } from './components/Games/GameHub';
 import { GradeButtons } from './components/GradeButtons';
+import { AnglesLab } from './components/Lab/AnglesLab';
 import { AveragesLab } from './components/Lab/AveragesLab';
 import { BigNumbersLab } from './components/Lab/BigNumbersLab';
 import { BlocksLab } from './components/Lab/BlocksLab';
@@ -179,6 +180,7 @@ export const App: React.FC = () => {
 
             {/* Interactive Labs per Topic */}
             {selectedTopicId === 'bigNumbers' && <BigNumbersLab />}
+            {selectedTopicId === 'angles' && <AnglesLab />}
             {selectedTopicId === 'mixedOps' && <MixedOpsLab />}
             {selectedTopicId === 'factors' && <FactorsLab />}
             {selectedTopicId === 'patterns' && <PatternsLab />}

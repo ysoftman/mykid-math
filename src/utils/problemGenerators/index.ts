@@ -1,5 +1,6 @@
 import type { Difficulty, Problem, TopicId, TopicInfo } from '../../types/math';
 import { GAME_ASSETS } from '../gameAssets';
+import { generateAnglesProblem } from './angles';
 import { generateAveragesProblem } from './averages';
 import { generateBigNumbersProblem } from './bigNumbers';
 import { generateBlocksProblem } from './blocks';
@@ -33,6 +34,17 @@ export const TOPICS: TopicInfo[] = [
       '만, 억, 조 단위의 큰 수를 읽고 쓰며 자릿값을 알아보고 뛰어 세기와 크기 비교를 해요.',
     color: 'from-yellow-700 to-amber-800',
     accentColor: '#a16207',
+  },
+  {
+    id: 'angles',
+    title: '각도',
+    grade: '4학년 1학기',
+    image: GAME_ASSETS.topicAngles,
+    badge: '각도 측량사',
+    description:
+      '각의 크기를 도(°)로 재고 예각과 둔각을 구별하며 각도의 합과 차, 삼각형의 세 각과 사각형의 네 각의 크기의 합을 알아봐요.',
+    color: 'from-cyan-700 to-sky-800',
+    accentColor: '#0e7490',
   },
   {
     id: 'mixedOps',
@@ -286,6 +298,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
   switch (topicId) {
     case 'bigNumbers':
       return generateBigNumbersProblem(difficulty);
+    case 'angles':
+      return generateAnglesProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':

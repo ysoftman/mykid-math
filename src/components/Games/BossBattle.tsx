@@ -25,6 +25,7 @@ const MAX_HEARTS = 5;
 
 const BOSSES: Record<TopicId, { image: GameAssetKey; name: string }> = {
   bigNumbers: { image: 'bossDragon', name: '억만 보물 드래곤' },
+  angles: { image: 'bossDino', name: '입 벌린 각도 공룡' },
   mixedOps: { image: 'bossOni', name: '뒤죽박죽 계산 도깨비' },
   factors: { image: 'bossDragon', name: '약수 드래곤' },
   patterns: { image: 'bossRobot', name: '규칙 로봇' },

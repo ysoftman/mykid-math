@@ -220,7 +220,10 @@ test('old saves without new fields still work', () => {
   expect(buyItem('hat_cap')).toBe(true);
 });
 
-const GRADE4_BADGES: [TopicId, string][] = [['bigNumbers', 'big_numbers_master']];
+const GRADE4_BADGES: [TopicId, string][] = [
+  ['bigNumbers', 'big_numbers_master'],
+  ['angles', 'angles_master'],
+];
 const NEW_UNIT_BADGES: [TopicId, string][] = [
   ...GRADE4_BADGES,
   ['rounding', 'rounding_master'],
@@ -268,7 +271,7 @@ test.each(NEW_UNIT_BADGES)(
 test('every unit has progress, one grade group, its own image and its own badge', () => {
   expect(Object.keys(getStats().topicProgress)).toEqual(TOPICS.map((t) => t.id));
   expect(TOPIC_GROUPS.map((g) => [g.title, g.topics.length])).toEqual([
-    ['4학년', 1],
+    ['4학년', 2],
     ['5학년', 11],
     ['6학년', 9],
   ]);
