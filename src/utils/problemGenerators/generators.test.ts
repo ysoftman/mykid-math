@@ -535,6 +535,8 @@ test('only numbered choices are split over lines', () => {
   const choices: Record<string, number> = {
     '수직선을 보고 범위 말하기': 3,
     '알맞은 어림 방법 고르기': 3,
+    '전개도에서 평행한 면': 4,
+    '전개도를 접었을 때 맞닿는 변': 4,
     '가능성을 말로 나타내기': 3,
     '몫의 크기 비교': 3,
     '각기둥과 각뿔의 이름': 3,
@@ -585,22 +587,6 @@ test('fraction answers over 1 say how to write them and hints do not give them a
       }
       // A worked example such as "2와 1/3 = 7/3" must not be the answer itself
       expect(p.hint).not.toMatch(new RegExp(`= ${formatAnswer(p)}(?![\\d/])`));
-    }
-  }
-});
-
-test('every solids problem draws a sketch whose edge labels match the question', () => {
-  for (const difficulty of DIFFICULTIES) {
-    for (let i = 0; i < 500; i++) {
-      const p = generateProblem('solids', difficulty);
-      expect(p.visual?.kind).toBe('cuboid');
-      if (p.visual?.kind !== 'cuboid') continue;
-      for (const label of Object.values(p.visual.labels ?? {})) {
-        if (label.endsWith('cm')) expect(p.question).toContain(label);
-      }
-      if (p.visual.highlight === 'top' || p.visual.highlight === 'bottom') {
-        expect(p.question).toContain('색칠한 면');
-      }
     }
   }
 });

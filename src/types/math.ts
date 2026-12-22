@@ -124,6 +124,25 @@ export type ProblemVisual =
       // Names such as "㉠" on edges of the net: 'side' is the top edge of a side face (0 = leftmost),
       // 'base' an edge of the upper base counted to the right from the one joined to the side faces
       marks?: { on: 'side' | 'base'; index: number; text: string }[];
+    }
+  | {
+      kind: 'cuboid-net';
+      // 가로, 세로, 높이 drawn to scale as an unfolded cross
+      size: [number, number, number];
+      labels?: { width?: string; depth?: string; height?: string };
+      // Six letters written on the top, left, front, right, back and bottom faces in that order; none when omitted
+      letters?: string;
+      // One side of one face drawn thick, with an optional text next to it
+      mark?: {
+        face: 'top' | 'left' | 'front' | 'right' | 'back' | 'bottom';
+        side: 'top' | 'right' | 'bottom' | 'left';
+        text?: string;
+      };
+    }
+  | {
+      kind: 'cube-nets';
+      // each net is six [row, col] cells, drawn side by side as ①②③…
+      nets: [number, number][][];
     };
 
 export interface StepExplanation {
