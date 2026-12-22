@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { ProblemVisual } from '../../types/math';
 import {
   blockTotal,
@@ -22,6 +23,13 @@ const DASHED = {
 };
 // Room for the 앞 mark under a top view
 const MARK = 20;
+
+// Every picture keeps one size of cube, half as large again on a tablet
+const sized = (width: number) => ({
+  width,
+  style: { '--w': `${width}px` } as CSSProperties,
+  className: 'h-auto max-w-full tablet:w-[calc(var(--w)*1.5)]',
+});
 
 // Columns of squares standing on the ground, as a grid with the top row first
 const silhouette = (view: number[]) =>
@@ -51,7 +59,7 @@ function Squares({
     })),
   );
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} width={width} className="h-auto max-w-full" aria-hidden>
+    <svg viewBox={`0 0 ${width} ${height}`} {...sized(width)} aria-hidden>
       {/* Empty squares first, so they never cover the border of a filled one */}
       {squares.map(({ dashed, box }, i) => dashed && <rect key={i} {...box} {...DASHED} />)}
       {squares.map(
@@ -153,7 +161,7 @@ function Sketch({ heights }: { heights: Heights }) {
     ),
   ].join('');
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} width={width} className="h-auto max-w-full" aria-hidden>
+    <svg viewBox={`0 0 ${width} ${height}`} {...sized(width)} aria-hidden>
       {cubes.length > 0 ? cubes : <path d={floor} {...DASHED} />}
     </svg>
   );

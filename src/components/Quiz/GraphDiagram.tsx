@@ -47,9 +47,16 @@ export function GraphDiagram({
     );
 
   return (
-    <figure className="mx-auto w-full max-w-sm rounded-xl border border-slate-200 bg-white p-2">
+    <figure
+      className={`mx-auto w-full max-w-sm rounded-xl border border-slate-200 bg-white p-2 ${
+        // On a tablet the legend of a pie goes beside it, which leaves the height to the pie
+        type === 'pie'
+          ? 'tablet:flex tablet:max-w-md tablet:flex-wrap tablet:items-center tablet:justify-center tablet:gap-x-4'
+          : ''
+      }`}
+    >
       {title && (
-        <figcaption className="mb-1 text-center text-xs font-bold text-slate-600">
+        <figcaption className="mb-1 w-full text-center text-xs font-bold text-slate-600">
           {title}
         </figcaption>
       )}
@@ -112,7 +119,7 @@ export function GraphDiagram({
           viewBox="0 0 240 240"
           role="img"
           aria-label={label}
-          className="mx-auto w-full max-w-60"
+          className="mx-auto w-full max-w-60 tablet:mx-0 tablet:max-w-64"
         >
           {parts.map((part) => {
             const from = onCircle(part.from, PIE.r);
@@ -170,7 +177,11 @@ export function GraphDiagram({
         </svg>
       )}
       {parts.some((part) => part.percent < MIN_LABELED) && (
-        <ul className="mt-1 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs font-bold text-slate-700">
+        <ul
+          className={`mt-1 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs font-bold text-slate-700 ${
+            type === 'pie' ? 'tablet:mt-0 tablet:flex-col' : ''
+          }`}
+        >
           {parts
             .filter((part) => part.percent < MIN_LABELED)
             .map((part) => (

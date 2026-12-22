@@ -146,7 +146,11 @@ function Choices<T extends number>({
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
       {label}
-      <div role="group" aria-label={label} className="flex gap-1 rounded-2xl bg-slate-100 p-1">
+      <div
+        role="group"
+        aria-label={label}
+        className="flex gap-1 rounded-2xl bg-slate-100 p-1 tablet:gap-2"
+      >
         {values.map((v) => (
           <button
             key={v}
@@ -156,7 +160,7 @@ function Choices<T extends number>({
               onChange(v);
             }}
             aria-pressed={value === v}
-            className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors ${
+            className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors tablet:min-w-11 ${
               value === v
                 ? 'bg-blue-700 text-white shadow-sm'
                 : 'text-slate-600 hover:bg-white hover:text-slate-900'
@@ -330,13 +334,14 @@ export const CircleLab: React.FC = () => {
           onChange={setSlices}
         />
 
-        <div className="grid grid-cols-1 items-center gap-4 rounded-2xl bg-slate-900 p-4 text-center text-white sm:grid-cols-[2fr_3fr]">
+        {/* On a tablet the columns are as wide as the two viewBoxes, so 1cm is equally long in both pictures */}
+        <div className="grid grid-cols-1 items-center gap-4 rounded-2xl bg-slate-900 p-4 text-center text-white sm:grid-cols-[2fr_3fr] tablet:grid-cols-[132fr_250fr]">
           <figure className="min-w-0">
             <svg
               viewBox="-66 -66 132 132"
               role="img"
               aria-label={`반지름이 ${radius}cm인 원을 ${slices}등분한 그림`}
-              className="mx-auto w-full max-w-44"
+              className="mx-auto w-full max-w-44 tablet:max-w-none"
             >
               {/* The white behind the slices shows through as lines that narrow toward the center,
                   so many thin slices keep their color there */}
@@ -357,7 +362,8 @@ export const CircleLab: React.FC = () => {
               <line x1="0" y1="0" x2={r} y2="0" stroke="#fde047" strokeWidth="2.5" />
             </svg>
             <figcaption className="mt-1 text-xs text-slate-300">
-              {slices}등분한 원 (노란 선은 반지름 {radius}cm)
+              {slices}등분한 원{' '}
+              <span className="whitespace-nowrap">(노란 선은 반지름 {radius}cm)</span>
             </figcaption>
           </figure>
           <figure className="min-w-0">
@@ -409,7 +415,7 @@ export const CircleLab: React.FC = () => {
                 </text>
               </g>
             </svg>
-            <figcaption className="mt-1 text-xs text-slate-300">
+            <figcaption className="mt-1 text-xs text-slate-300 tablet:text-balance">
               {slices === 32
                 ? '거의 직사각형이 되었어요. 더 잘게 자르면 직사각형에 더 가까워져요.'
                 : '더 잘게 자르면 직사각형에 가까워져요. 조각 수를 늘려 보세요.'}

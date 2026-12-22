@@ -117,7 +117,7 @@ export function PrismsLab() {
         <div
           role="group"
           aria-label="입체도형 선택"
-          className="flex gap-1 rounded-2xl bg-slate-100 p-1"
+          className="flex gap-1 rounded-2xl bg-slate-100 p-1 tablet:gap-2"
         >
           {(Object.keys(SOLIDS) as SolidId[]).map((id) => (
             <button

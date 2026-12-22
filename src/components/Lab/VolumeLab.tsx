@@ -310,6 +310,13 @@ export function VolumeLab() {
       />
     </label>
   );
+  const sliders = (display: string) => (
+    <div className={`${display} gap-3 ${isCube ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'}`}>
+      {isCube
+        ? slider('한 모서리', 0)
+        : ['가로', '세로', '높이'].map((label, i) => slider(label, i))}
+    </div>
+  );
   const choice = (selected: boolean) =>
     `rounded-xl py-2 text-sm font-bold transition-colors ${
       selected
@@ -339,7 +346,7 @@ export function VolumeLab() {
         <div
           role="group"
           aria-label="도형 선택"
-          className="flex gap-1 rounded-2xl bg-slate-100 p-1"
+          className="flex gap-1 rounded-2xl bg-slate-100 p-1 tablet:gap-2"
         >
           {(
             [
@@ -371,11 +378,7 @@ export function VolumeLab() {
           <GameIcon name="soWire" className="h-7 w-7" />
           모서리 길이를 바꿔 보세요. 아래 부피와 겉넓이가 함께 바뀌어요
         </p>
-        <div className={`grid gap-3 ${isCube ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'}`}>
-          {isCube
-            ? slider('한 모서리', 0)
-            : ['가로', '세로', '높이'].map((label, i) => slider(label, i))}
-        </div>
+        {sliders('grid')}
       </div>
 
       <div className="space-y-3 rounded-xl border border-orange-100 bg-orange-50 p-4">
@@ -445,7 +448,10 @@ export function VolumeLab() {
           겉넓이는 여섯 면의 넓이의 합이에요. 마주 보는 면끼리 합동이라 같은 색 면이 2개씩 3쌍
           있어요. 아래 카드를 누르면 그 쌍만 또렷해져요.
         </p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* On a tablet the sliders above are more than a screen away from these two pictures */}
+        {sliders('hidden tablet:grid')}
+        {/* Side by side on the smallest tablet, the names on the faces would be too small to read */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 tablet:max-[800px]:grid-cols-1">
           <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-2">
             <BoxSketch
               size={size}
@@ -503,7 +509,7 @@ export function VolumeLab() {
               ? `${a} × ${a} × 6 = ${surface}cm²`
               : `(${areas.join(' + ')}) × 2 = ${surface}cm²`}
           </div>
-          <div className="mt-3 grid gap-2 border-t border-slate-700 pt-3 text-sm sm:grid-cols-2">
+          <div className="mt-3 grid gap-2 border-t border-slate-700 pt-3 text-sm sm:grid-cols-2 tablet:grid-cols-[auto_auto]">
             <div>
               <div className="text-xs text-slate-300">옆면의 넓이 = 밑면의 둘레 × 높이</div>
               <div className="font-bold text-orange-200">
@@ -531,7 +537,7 @@ export function VolumeLab() {
         <div
           role="group"
           aria-label="작은 정육면체의 한 모서리 선택"
-          className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1"
+          className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1 tablet:gap-2"
         >
           {TILE_EDGES.map((value) => (
             <button

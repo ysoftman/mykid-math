@@ -100,6 +100,9 @@ const Equation: React.FC<{ note: React.ReactNode; children: React.ReactNode }> =
   </div>
 );
 
+// The strips grow on a tablet, but the words in the picture stay no larger than the heading above it
+const WIDE_ON_TABLET = 'mx-auto w-full max-w-md tablet:max-w-xl tablet:[&_text]:text-[10px]';
+
 // Takes the divisor away from a strip again and again; over a common denominator the cells just divide
 function TakeAway() {
   const [den1, setDen1] = useState(2);
@@ -171,7 +174,7 @@ function TakeAway() {
         viewBox="0 0 320 122"
         role="img"
         aria-label={`전체 1을 ${cells}칸으로 나눈 띠에서 ${have}칸이 색칠되어 있고, ${step}칸씩 ${taken}번 덜어 냈어요.`}
-        className="mx-auto w-full max-w-md"
+        className={WIDE_ON_TABLET}
       >
         <text x="10" y="14" fontSize="13" fontWeight="700" fill="#3730a3">
           나누는 수만큼 {step}칸
@@ -350,7 +353,7 @@ function ShareEqually() {
       <div
         role="group"
         aria-label="나누는 방법 선택"
-        className="flex w-fit gap-1 rounded-2xl bg-white p-1"
+        className="flex w-fit gap-1 rounded-2xl bg-white p-1 tablet:gap-2"
       >
         {(
           [
@@ -414,7 +417,7 @@ function ShareEqually() {
             viewBox="0 0 260 140"
             role="img"
             aria-label={`전체를 세로로 ${den}칸, 가로로 ${n}줄로 나누면 ${den * n}칸이고 한 몫은 ${num}칸이에요.`}
-            className="mx-auto w-full max-w-sm"
+            className="mx-auto w-full max-w-sm tablet:max-w-md"
           >
             {Array.from({ length: n }, (_, r) =>
               Array.from({ length: den }, (_, c) => (
@@ -473,7 +476,7 @@ function ShareEqually() {
             viewBox="0 0 320 156"
             role="img"
             aria-label={`정사각형 ${wholes}개를 각각 ${n}칸으로 나누어 한 칸씩 모으면 ${n}분의 1이 ${wholes}개예요.`}
-            className="mx-auto w-full max-w-md"
+            className={WIDE_ON_TABLET}
           >
             <text x="11" y="12" fontSize="13" fontWeight="700" fill="#3730a3">
               1을 {wholes}개 놓고 똑같이 {josa(n, '으로')} 나누기

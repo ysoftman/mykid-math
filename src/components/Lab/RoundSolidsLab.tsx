@@ -64,7 +64,12 @@ function ViewShape({ view }: { view: View }) {
     strokeLinejoin: 'round',
   } as const;
   return (
-    <svg viewBox="0 0 60 60" role="img" aria-label={view} className="mx-auto h-14 w-14">
+    <svg
+      viewBox="0 0 60 60"
+      role="img"
+      aria-label={view}
+      className="mx-auto h-14 w-14 tablet:h-20 tablet:w-20"
+    >
       {view === '원' && <circle cx="30" cy="30" r="22" {...style} />}
       {view === '직사각형' && <rect x="12" y="6" width="36" height="48" {...style} />}
       {view === '삼각형' && <polygon points="30,6 52,54 8,54" {...style} />}
@@ -137,7 +142,7 @@ export function RoundSolidsLab() {
           <div
             role="group"
             aria-label="원주율 선택"
-            className="flex gap-1 rounded-2xl bg-slate-100 p-1"
+            className="flex gap-1 rounded-2xl bg-slate-100 p-1 tablet:gap-2"
           >
             {PIS.map((value) => (
               <button
@@ -148,7 +153,7 @@ export function RoundSolidsLab() {
                   setPi(value);
                 }}
                 aria-pressed={pi === value}
-                className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors ${
+                className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors tablet:min-w-11 ${
                   pi === value
                     ? 'bg-fuchsia-600 text-white shadow-sm'
                     : 'text-slate-600 hover:bg-white hover:text-slate-900'
@@ -199,7 +204,7 @@ export function RoundSolidsLab() {
           </div>
           <div className="mt-3 text-xs text-slate-300">옆면의 세로 = 원기둥의 높이</div>
           <div className="mt-1 text-xl font-black text-fuchsia-300 sm:text-2xl">{height}cm</div>
-          <div className="mt-3 grid gap-2 border-t border-slate-700 pt-3 text-sm sm:grid-cols-3">
+          <div className="mt-3 grid gap-2 border-t border-slate-700 pt-3 text-sm sm:grid-cols-3 tablet:grid-cols-[auto_auto_auto] tablet:items-end">
             <div>
               <div className="text-xs text-slate-300">옆면의 넓이 = 가로 × 세로</div>
               <div className="font-bold text-fuchsia-200">
@@ -227,7 +232,11 @@ export function RoundSolidsLab() {
       <div className="space-y-3 rounded-xl border border-fuchsia-100 bg-fuchsia-50 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h4 className="font-extrabold text-fuchsia-950">세 입체도형을 비교해 봐요</h4>
-          <div role="group" aria-label="도형 선택" className="flex gap-1 rounded-2xl bg-white p-1">
+          <div
+            role="group"
+            aria-label="도형 선택"
+            className="flex gap-1 rounded-2xl bg-white p-1 tablet:gap-2"
+          >
             {SOLIDS.map((s) => (
               <button
                 key={s.id}

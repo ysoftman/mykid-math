@@ -64,7 +64,7 @@ export function BlocksLab() {
           <div
             role="group"
             aria-label="누를 때 할 일"
-            className="flex justify-center gap-1 rounded-xl bg-white/10 p-1"
+            className="flex justify-center gap-1 rounded-xl bg-white/10 p-1 tablet:gap-2"
           >
             {(
               [
@@ -91,7 +91,7 @@ export function BlocksLab() {
             ))}
           </div>
           <p className="text-xs font-bold text-slate-300">뒤</p>
-          <div className="mx-auto grid w-fit grid-cols-3 gap-1.5">
+          <div className="mx-auto grid w-fit grid-cols-3 gap-1.5 tablet:gap-2">
             {heights.flatMap((line, r) =>
               line.map((v, c) => (
                 <button
@@ -123,14 +123,19 @@ export function BlocksLab() {
           </button>
         </div>
 
-        <div className="min-w-0 space-y-3">
+        {/* The drawings are larger on a tablet. Held sideways it fits four in a row once the card may fill the
+            column, or two by two when that is too narrow; held upright the floors go below the board, as wide as
+            both columns */}
+        <div className="min-w-0 space-y-3 tablet:max-lg:contents tablet:[&_[role=img]]:max-w-none tablet:lg:max-[1100px]:[&>:first-child]:px-20">
           <BlockDiagram
             kind="block-stack"
             heights={heights}
             views={['iso', 'top', 'front', 'side']}
             numbers
           />
-          <BlockDiagram kind="block-stack" heights={heights} views={['layers']} />
+          <div className="tablet:max-lg:col-span-2">
+            <BlockDiagram kind="block-stack" heights={heights} views={['layers']} />
+          </div>
         </div>
       </div>
 

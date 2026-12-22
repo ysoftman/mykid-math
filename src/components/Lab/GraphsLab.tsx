@@ -51,6 +51,10 @@ const AIMS = {
 };
 type Aim = keyof typeof AIMS;
 
+// Side by side, except on a tablet held upright, where half the width would leave the graph as small as on a phone
+const TABLE_AND_GRAPH =
+  'grid items-center gap-4 sm:grid-cols-2 tablet:grid-cols-1 tablet:lg:grid-cols-2';
+
 const AXIS = { left: 32, right: 292, top: 28, bottom: 132 };
 
 // A bar or broken-line graph of a few book counts, with four steps on the axis
@@ -175,7 +179,7 @@ function GraphChooser() {
         ))}
       </div>
 
-      <div className="grid items-center gap-4 sm:grid-cols-2">
+      <div className={TABLE_AND_GRAPH}>
         <div>
           <table className="w-full text-center text-xs sm:text-sm">
             <caption className="mb-1 text-xs font-bold text-slate-600">
@@ -278,7 +282,7 @@ export function GraphsLab() {
         <div
           role="group"
           aria-label="그래프 선택"
-          className="flex gap-1 rounded-2xl bg-slate-100 p-1"
+          className="flex gap-1 rounded-2xl bg-slate-100 p-1 tablet:gap-2"
         >
           {(
             [
@@ -345,7 +349,7 @@ export function GraphsLab() {
         전체 학생은 {TOTAL}명이에요. 세 과일을 고르지 않은 나머지 {TOTAL - chosen}명은 기타가 돼요.
       </p>
 
-      <div className="grid items-center gap-4 sm:grid-cols-2">
+      <div className={TABLE_AND_GRAPH}>
         <table className="w-full text-center text-sm">
           <thead>
             <tr className="bg-indigo-600 text-white">

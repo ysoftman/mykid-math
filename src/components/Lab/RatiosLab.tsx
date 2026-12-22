@@ -23,7 +23,7 @@ function JuiceGlass({ syrup, water }: { syrup: number; water: number }) {
       viewBox={`0 0 184 ${GLASS_FLOOR + 8}`}
       role="img"
       aria-label={`유리컵에 시럽 ${syrup}컵과 탄산수 ${water}컵을 담은 그림`}
-      className="w-46"
+      className="w-46 max-w-full tablet:w-56 tablet:lg:w-64"
     >
       {parts.map(({ name, cups, below, fill }) => {
         const top = GLASS_FLOOR - (below + cups) * CELL;
@@ -63,6 +63,11 @@ function JuiceGlass({ syrup, water }: { syrup: number; water: number }) {
     </svg>
   );
 }
+
+// The cards are narrower on a tablet, where an expression would otherwise break before its last number
+const Whole: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className="tablet:whitespace-nowrap">{children}</span>
+);
 
 export const RatiosLab: React.FC = () => {
   const [syrup, setSyrup] = useState<number>(2);
@@ -148,9 +153,10 @@ export const RatiosLab: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-slate-900 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-around gap-6 text-white">
+      {/* On a tablet the glass and the cards share one grid, so the glass stays right under the sliders */}
+      <div className="bg-slate-900 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-around gap-6 text-white tablet:grid tablet:grid-cols-2 tablet:items-stretch tablet:gap-4 tablet:lg:grid-cols-3">
         {/* Juice Glass Visualizer */}
-        <div className="flex flex-col items-center">
+        <div className="flex flex-col items-center tablet:row-span-2 tablet:justify-center">
           <JuiceGlass syrup={syrup} water={water} />
           <div className="text-xs text-slate-200 mt-2 font-medium">총 {total}컵의 주스 완성!</div>
           <span className="mt-1 whitespace-nowrap text-sm font-bold text-white">
@@ -160,7 +166,7 @@ export const RatiosLab: React.FC = () => {
         </div>
 
         {/* Ratio Stats */}
-        <div className="space-y-4 max-w-sm w-full">
+        <div className="space-y-4 max-w-sm w-full tablet:contents tablet:space-y-0">
           <div className="bg-slate-800/90 p-4 rounded-xl border border-slate-700 space-y-2">
             <div className="text-xs text-slate-200">딸기 시럽과 탄산수의 비</div>
             <div className="text-2xl font-black text-rose-400">
@@ -173,13 +179,14 @@ export const RatiosLab: React.FC = () => {
 
           <div className="bg-slate-800/90 p-4 rounded-xl border border-slate-700 space-y-2">
             <div className="text-xs text-slate-200">
-              같은 맛 주스를 2배로 만들기 (비의 성질 · 비례식)
+              같은 맛 주스를 2배로 만들기 <Whole>(비의 성질 · 비례식)</Whole>
             </div>
             <div className="text-xl font-bold text-white">
               {syrup} : {water} = {syrup * 2} : {water * 2}
             </div>
             <div className="text-xs text-slate-200">
-              {`전항과 후항에 2를 곱해도 비율은 같아요. 비례식에서 외항의 곱과 내항의 곱은 같아요: ${syrup} × ${water * 2} = ${water} × ${syrup * 2} = ${syrup * water * 2}`}
+              전항과 후항에 2를 곱해도 비율은 같아요. 비례식에서 외항의 곱과 내항의 곱은 같아요:{' '}
+              <Whole>{`${syrup} × ${water * 2} = ${water} × ${syrup * 2} = ${syrup * water * 2}`}</Whole>
             </div>
             <div className="text-xs text-slate-200">
               {g > 1
@@ -188,7 +195,7 @@ export const RatiosLab: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-slate-800/90 p-4 rounded-xl border border-slate-700 space-y-2">
+          <div className="bg-slate-800/90 p-4 rounded-xl border border-slate-700 space-y-2 tablet:col-span-2 tablet:lg:col-span-1">
             <div className="text-xs text-slate-200">
               {`주스 ${batch}컵을 시럽과 탄산수 ${josa(ratio(syrup, water), '으로')} 비례배분하기`}
             </div>
@@ -209,7 +216,10 @@ export const RatiosLab: React.FC = () => {
 
           <div className="bg-slate-800/90 p-4 rounded-xl border border-slate-700 space-y-2">
             <div className="text-xs text-slate-200">
-              전체 주스에 대한 시럽의 비율 ({ratio('시럽', '전체')} = {ratio(syrup, total)})
+              전체 주스에 대한 시럽의 비율{' '}
+              <Whole>
+                ({ratio('시럽', '전체')} = {ratio(syrup, total)})
+              </Whole>
             </div>
             <div className="text-xl font-bold text-white flex items-center gap-2">
               <Fraction num={syrup} den={total} />
@@ -219,14 +229,17 @@ export const RatiosLab: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-rose-600 p-4 rounded-xl text-white shadow-md">
+          <div className="bg-rose-600 p-4 rounded-xl text-white shadow-md tablet:lg:col-span-3">
             <div className="text-xs font-semibold text-rose-100">백분율 (퍼센트 %)</div>
             <div className="text-3xl font-black mt-1">
               {approx === '≈' && '약 '}
               {ratioVal}%
             </div>
             <div className="text-xs text-rose-100 mt-1">
-              (비교하는 양 {syrup} ÷ 기준량 {total}) × 100 {approx} {ratioVal}%
+              (비교하는 양 {syrup} ÷ 기준량 {total}){' '}
+              <Whole>
+                × 100 {approx} {ratioVal}%
+              </Whole>
             </div>
           </div>
         </div>
