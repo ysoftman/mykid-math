@@ -7,6 +7,7 @@ export type TopicId =
   | 'relations'
   | 'fractionAdd'
   | 'quads'
+  | 'decimalAdd'
   | 'mixedOps'
   | 'factors'
   | 'patterns'

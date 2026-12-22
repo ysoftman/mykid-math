@@ -228,6 +228,7 @@ export const GAME_ASSETS = {
   topicRelations: symEqual,
   topicFractionAdd: grBand,
   topicQuads: labTrapezoid,
+  topicDecimalAdd: dmCubes,
   topicFactors,
   topicFractions,
   topicDecimals,

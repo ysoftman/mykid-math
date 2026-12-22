@@ -9,6 +9,7 @@ import { BarGraphsLab } from './components/Lab/BarGraphsLab';
 import { BigNumbersLab } from './components/Lab/BigNumbersLab';
 import { BlocksLab } from './components/Lab/BlocksLab';
 import { CircleLab } from './components/Lab/CircleLab';
+import { DecimalAddLab } from './components/Lab/DecimalAddLab';
 import { DecimalDivLab } from './components/Lab/DecimalDivLab';
 import { DecimalMulLab } from './components/Lab/DecimalMulLab';
 import { DecimalsLab } from './components/Lab/DecimalsLab';
@@ -193,6 +194,7 @@ export const App: React.FC = () => {
             {selectedTopicId === 'relations' && <RelationsLab />}
             {selectedTopicId === 'fractionAdd' && <FractionAddLab />}
             {selectedTopicId === 'quads' && <QuadsLab />}
+            {selectedTopicId === 'decimalAdd' && <DecimalAddLab />}
             {selectedTopicId === 'mixedOps' && <MixedOpsLab />}
             {selectedTopicId === 'factors' && <FactorsLab />}
             {selectedTopicId === 'patterns' && <PatternsLab />}

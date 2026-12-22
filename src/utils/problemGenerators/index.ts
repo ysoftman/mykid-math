@@ -6,6 +6,7 @@ import { generateBarGraphsProblem } from './barGraphs';
 import { generateBigNumbersProblem } from './bigNumbers';
 import { generateBlocksProblem } from './blocks';
 import { generateCircleProblem } from './circle';
+import { generateDecimalAddProblem } from './decimalAdd';
 import { generateDecimalDivProblem } from './decimalDiv';
 import { generateDecimalMulProblem } from './decimalMul';
 import { generateDecimalProblem } from './decimals';
@@ -117,6 +118,17 @@ export const TOPICS: TopicInfo[] = [
       '수직과 평행, 평행선 사이의 거리를 알아보고 사다리꼴·평행사변형·마름모·직사각형·정사각형의 성질을 비교해요.',
     color: 'from-indigo-600 to-violet-700',
     accentColor: '#4f46e5',
+  },
+  {
+    id: 'decimalAdd',
+    title: '소수의 덧셈과 뺄셈',
+    grade: '4학년 2학기',
+    image: GAME_ASSETS.topicDecimalAdd,
+    badge: '소수점 지킴이',
+    description:
+      '소수 두 자리 수와 세 자리 수를 읽고 크기를 비교하며 소수점의 자리를 맞추어 소수의 덧셈과 뺄셈을 해요.',
+    color: 'from-sky-700 to-blue-800',
+    accentColor: '#0369a1',
   },
   {
     id: 'mixedOps',
@@ -384,6 +396,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateFractionAddProblem(difficulty);
     case 'quads':
       return generateQuadsProblem(difficulty);
+    case 'decimalAdd':
+      return generateDecimalAddProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':

@@ -137,6 +137,7 @@ const defaultStats: UserStats = {
     relations: { solvedCount: 0, correctCount: 0, stars: 0 },
     fractionAdd: { solvedCount: 0, correctCount: 0, stars: 0 },
     quads: { solvedCount: 0, correctCount: 0, stars: 0 },
+    decimalAdd: { solvedCount: 0, correctCount: 0, stars: 0 },
     mixedOps: { solvedCount: 0, correctCount: 0, stars: 0 },
     factors: { solvedCount: 0, correctCount: 0, stars: 0 },
     patterns: { solvedCount: 0, correctCount: 0, stars: 0 },
@@ -347,6 +348,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicQuads',
   },
   {
+    id: 'decimal_add_master',
+    name: '소수점 지킴이',
+    desc: '소수의 덧셈과 뺄셈 문제를 5개 이상 맞혔어요!',
+    image: 'topicDecimalAdd',
+  },
+  {
     id: 'star_collector',
     name: '별자리 수집가',
     desc: '별을 20개 이상 모았어요!',
@@ -410,6 +417,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   relations_master: (s) => s.topicProgress.relations.correctCount >= 5,
   fraction_add_master: (s) => s.topicProgress.fractionAdd.correctCount >= 5,
   quads_master: (s) => s.topicProgress.quads.correctCount >= 5,
+  decimal_add_master: (s) => s.topicProgress.decimalAdd.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,
   combo_5: (s) => s.bestCombo >= 5,
