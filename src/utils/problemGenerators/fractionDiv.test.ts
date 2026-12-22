@@ -161,6 +161,8 @@ test.each(DIFFICULTIES)('%s quotients match an independent calculation', (diffic
     for (const [n, m] of fractionsIn(p.question)) expect(m === 1 || gcd(n % m, m) === 1).toBe(true);
     // The quotient is not simply 1
     expect(num).not.toBe(den);
+    // A fraction such as 119/36 is hard to reach in your head; a whole quotient may be bigger
+    if (p.answerType === 'fraction') expect(Math.max(num, den)).toBeLessThanOrEqual(30);
 
     if (p.subtopic === '자연수 ÷ 자연수') expect(a % c).not.toBe(0);
     if (p.subtopic === SAME_DEN) {

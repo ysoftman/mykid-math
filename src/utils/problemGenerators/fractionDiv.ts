@@ -32,6 +32,14 @@ const reduced = (num: number, den: number): Frac => {
 // Two lengths of a shape are at most 1 : 6, so it does not get too thin to picture
 const isBalanced = ([a, b]: Frac, [c, d]: Frac) => a * d <= 6 * b * c && b * c <= 6 * a * d;
 const divide = ([a, b]: Frac, [c, d]: Frac) => reduced(a * d, b * c);
+// A fraction answer keeps both numbers within 30, so 119/36 never comes up; a whole one may be bigger
+const isSmall = ([num, den]: Frac) => den === 1 || Math.max(num, den) <= 30;
+// A proper fraction to share out n ways
+function shareable(dens: number[], n: number): Frac {
+  let amount = randomProperFraction(dens);
+  while (!isSmall(divide(amount, [n, 1]))) amount = randomProperFraction(dens);
+  return amount;
+}
 
 // A whole quotient is typed as a number, any other as a fraction in lowest terms
 const answerOf = ([num, den]: Frac) =>
@@ -204,7 +212,11 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
       den = pickOne(difficulty === 'easy' ? [3, 4, 5, 7, 9] : [3, 4, 5, 6, 7, 8, 9]);
       num = randomNumerator(den) + (improper ? den : 0);
       n = randomInt(2, difficulty === 'easy' ? 4 : 6);
-    } while (num >= den * n || (difficulty === 'easy' && (num % n === 0) !== even));
+    } while (
+      num >= den * n ||
+      (difficulty === 'easy' && (num % n === 0) !== even) ||
+      !isSmall(divide([num, den], [n, 1]))
+    );
 
     return {
       ...base,
@@ -220,12 +232,13 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
     // Easy always divides the numerator evenly, as in 2와 2/5 ÷ 4 = 12/5 ÷ 4; medium never does
     let dividend: Frac = [0, 1];
     let n = 0;
+    let quotient: Frac = [0, 1];
     do {
       const den = pickOne(difficulty === 'easy' ? [2, 3, 4, 5] : [2, 3, 4, 5, 6]);
       dividend = [randomInt(1, 3) * den + randomNumerator(den), den];
       n = randomInt(2, difficulty === 'easy' ? 5 : 6);
-    } while ((dividend[0] % n === 0) !== (difficulty === 'easy'));
-    const quotient = divide(dividend, [n, 1]);
+      quotient = divide(dividend, [n, 1]);
+    } while ((dividend[0] % n === 0) !== (difficulty === 'easy') || !isSmall(quotient));
 
     return {
       ...base,
@@ -239,7 +252,7 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
 
   if (type === 'share_word') {
     const n = randomInt(3, 8);
-    let amount: Frac = randomProperFraction([3, 4, 5, 7]);
+    let amount = shareable([3, 4, 5, 7], n);
     const natural = Math.random() < 0.6;
     if (natural) {
       let a = randomInt(2, 9);
@@ -292,7 +305,7 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
     const naturals = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
       .filter((a) => gcd(a, n) === 1)
       .map((a): Frac => [a, 1]);
-    const fractions = [3, 4, 5, 7, 8].map(() => randomProperFraction([3, 4, 5, 7, 8]));
+    const fractions = [3, 4, 5, 7, 8].map(() => shareable([3, 4, 5, 7, 8], n));
     const whole = pickOne(
       [...naturals, ...fractions].filter(
         (amount) => polygon || isBalanced(divide(amount, [n, 1]), [n, 1]),
@@ -340,7 +353,8 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
     } while (
       quotient[0] === quotient[1] ||
       quotient.join() === side.join() ||
-      !isBalanced(quotient, side)
+      !isBalanced(quotient, side) ||
+      !isSmall(quotient)
     );
     const [areaText, sideText] = [`${showMixed(area)}m²`, `${show(side)}m`];
     const words = {
@@ -442,12 +456,17 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
 
   if (type === 'fraction_division') {
     const dens = difficulty === 'medium' ? [3, 4, 5, 6, 8] : [5, 6, 8, 9, 10];
-    const den1 = pickOne(dens);
-    // Equal denominators belong to '분모가 같은 분수의 나눗셈', where the numerators are simply divided
-    const den2 = pickOne(dens.filter((d) => d !== den1));
-    const dividend: Frac = [randomNumerator(den1, 2), den1];
-    const divisor: Frac = [randomNumerator(den2), den2];
-    const quotient = divide(dividend, divisor);
+    let dividend: Frac = [0, 1];
+    let divisor: Frac = [0, 1];
+    let quotient: Frac = [0, 1];
+    do {
+      const den = pickOne(dens);
+      dividend = [randomNumerator(den, 2), den];
+      // Equal denominators belong to '분모가 같은 분수의 나눗셈', where the numerators are simply divided
+      divisor = randomProperFraction(dens.filter((d) => d !== den));
+      quotient = divide(dividend, divisor);
+    } while (!isSmall(quotient));
+    const [den1, den2] = [dividend[1], divisor[1]];
     const commonDen = lcm(den1, den2);
     const [up1, up2] = [dividend[0] * (commonDen / den1), divisor[0] * (commonDen / den2)];
     const byNumerators = reduced(up1, up2);
@@ -482,7 +501,7 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
     if (difficulty === 'hard') {
       while (divisor[0] === 1) divisor = randomProperFraction([3, 4, 5, 6, 7, 8]);
       n = randomInt(2, 9);
-      while ((n * divisor[1]) % divisor[0] === 0) {
+      while ((n * divisor[1]) % divisor[0] === 0 || !isSmall(divide([n, 1], divisor))) {
         n = randomInt(2, 9);
       }
     }
@@ -532,12 +551,13 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
     const maxNum = difficulty === 'medium' ? 40 : 100;
     let dividend: Frac = [0, 1];
     let divisor: Frac = [0, 1];
+    let quotient: Frac = [0, 1];
     do {
       const [num, den] = randomProperFraction(dens);
       dividend = [randomInt(1, difficulty === 'medium' ? 2 : 3) * den + num, den];
       divisor = randomProperFraction(dens);
-    } while (dividend[0] * divisor[1] > maxNum);
-    const quotient = divide(dividend, divisor);
+      quotient = divide(dividend, divisor);
+    } while (dividend[0] * divisor[1] > maxNum || !isSmall(quotient));
 
     return {
       ...base,
@@ -639,7 +659,12 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
       const den = pickOne([2, 3, 4, 5]);
       amount = [randomInt(0, 2) * den + randomNumerator(den), den];
       quotient = divide(amount, part);
-    } while (part[0] === 1 || quotient[1] === 1 || quotient[0] > quotient[1] * 5);
+    } while (
+      part[0] === 1 ||
+      quotient[1] === 1 ||
+      quotient[0] > quotient[1] * 5 ||
+      !isSmall(quotient)
+    );
     const story = unitStory(show(part), showMixed(amount), '걸어서');
 
     return {

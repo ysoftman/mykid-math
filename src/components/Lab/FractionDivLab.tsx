@@ -168,7 +168,7 @@ function TakeAway() {
       </div>
 
       <svg
-        viewBox="0 0 320 112"
+        viewBox="0 0 320 122"
         role="img"
         aria-label={`전체 1을 ${cells}칸으로 나눈 띠에서 ${have}칸이 색칠되어 있고, ${step}칸씩 ${taken}번 덜어 냈어요.`}
         className="mx-auto w-full max-w-md"
@@ -182,54 +182,59 @@ function TakeAway() {
             x={10 + i * cell}
             y={19}
             width={cell}
-            height={18}
+            height={28}
             fill="#fbbf24"
-            stroke="#92400e"
-            strokeWidth="0.8"
+            stroke="#475569"
+            strokeWidth="1"
           />
         ))}
-        <text x="10" y="56" fontSize="13" fontWeight="700" fill="#3730a3">
+        <text x="10" y="66" fontSize="13" fontWeight="700" fill="#3730a3">
           나누어지는 수만큼 {have}칸 (전체 {cells}칸)
         </text>
         {Array.from({ length: cells }, (_, i) => (
+          // Every cell has the same line, so filled and empty cells look the same size
           <rect
             key={i}
             x={10 + i * cell}
-            y={62}
+            y={72}
             width={cell}
             height={28}
-            fill={i >= have ? '#ffffff' : i < taken * step ? '#fef3c7' : '#6366f1'}
-            stroke="#64748b"
-            strokeWidth="0.8"
+            fill={i >= have ? '#ffffff' : i < taken * step ? '#fef3c7' : '#a5b4fc'}
+            stroke="#475569"
+            strokeWidth="1"
           />
         ))}
         {Array.from({ length: taken }, (_, i) => (
           <g key={i}>
             <rect
               x={10 + i * step * cell}
-              y={62}
+              y={72}
               width={step * cell}
               height={28}
               fill="none"
-              stroke="#b45309"
+              stroke="#92400e"
               strokeWidth="2"
             />
             <text
               x={10 + (i + 0.5) * step * cell}
-              y={80}
+              y={90}
               fontSize="13"
               fontWeight="800"
               textAnchor="middle"
               fill="#92400e"
+              // The cell color around the number keeps the line between two cells off it
+              stroke="#fef3c7"
+              strokeWidth="4"
+              paintOrder="stroke"
             >
               {i + 1}
             </text>
           </g>
         ))}
-        <text x="10" y="106" fontSize="13" fill="#475569">
+        <text x="10" y="116" fontSize="13" fill="#475569">
           0
         </text>
-        <text x="310" y="106" fontSize="13" textAnchor="end" fill="#475569">
+        <text x="310" y="116" fontSize="13" textAnchor="end" fill="#475569">
           1
         </text>
       </svg>
@@ -420,7 +425,7 @@ function ShareEqually() {
                   width={cw}
                   height={ch}
                   fill={c >= num ? '#ffffff' : r === 0 ? '#fbbf24' : '#c7d2fe'}
-                  stroke="#64748b"
+                  stroke="#475569"
                   strokeWidth="1"
                 />
               )),
@@ -482,7 +487,7 @@ function ShareEqually() {
                   width={strip}
                   height={48}
                   fill={k === 0 ? '#fbbf24' : '#c7d2fe'}
-                  stroke="#64748b"
+                  stroke="#475569"
                   strokeWidth="1"
                 />
               )),
@@ -499,7 +504,7 @@ function ShareEqually() {
                   width={strip}
                   height={48}
                   fill={i * n + k < wholes ? '#fbbf24' : '#ffffff'}
-                  stroke="#64748b"
+                  stroke="#475569"
                   strokeWidth="1"
                 />
               )),
@@ -584,15 +589,15 @@ function WhyMultiply() {
           {Array.from({ length: den }, (_, i) => (
             <div
               key={i}
-              className={`flex min-w-0 flex-1 items-center justify-center border-r border-slate-400 last:border-r-0 ${
-                i < num ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'
+              className={`flex min-w-0 flex-1 items-center justify-center border-r-2 border-slate-500 last:border-r-0 ${
+                i < num ? 'bg-indigo-300 text-indigo-950' : 'bg-white text-slate-600'
               }`}
             >
               <Num num={amount} den={num} />
             </div>
           ))}
         </div>
-        <div className="mb-1 h-2 rounded-b border-2 border-t-0 border-amber-500" />
+        <div className="mb-1 h-2 rounded-b border-2 border-t-0 border-amber-700" />
         <div className="text-amber-800">
           1L로 칠할 수 있는 넓이:{' '}
           <Keep>
