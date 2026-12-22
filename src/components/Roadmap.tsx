@@ -21,8 +21,6 @@ interface RoadmapProps {
   onSelectTopic: (topicId: TopicId) => void;
   onOpenWrongNotes: () => void;
   onDataImported: () => void;
-  onOpenShop: () => void;
-  onOpenGames: () => void;
   onStartQuiz: () => void;
 }
 
@@ -95,8 +93,6 @@ export const Roadmap: React.FC<RoadmapProps> = ({
   onSelectTopic,
   onOpenWrongNotes,
   onDataImported,
-  onOpenShop,
-  onOpenGames,
   onStartQuiz,
 }) => {
   const currentLevel = stats.level;
@@ -234,51 +230,6 @@ export const Roadmap: React.FC<RoadmapProps> = ({
       </div>
 
       <DailyMission stats={stats} />
-
-      {/* Shop & Games */}
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            sound.playPop();
-            onOpenShop();
-          }}
-          className="bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-2xl p-4 text-left transition-colors flex flex-col min-[480px]:flex-row items-start min-[480px]:items-center gap-2 min-[480px]:gap-3"
-        >
-          <img
-            src={GAME_ASSETS.gift}
-            alt=""
-            className="w-12 h-12 shrink-0 object-contain"
-            draggable={false}
-          />
-          <span>
-            <span className="block text-sm font-black text-amber-900">별 상점</span>
-            <span className="block text-xs text-amber-800">
-              쓸 수 있는 별 <GameIcon name="uiStar" className="h-4 w-4" />{' '}
-              {stats.stars - stats.spentStars}
-            </span>
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            sound.playPop();
-            onOpenGames();
-          }}
-          className="bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-2xl p-4 text-left transition-colors flex flex-col min-[480px]:flex-row items-start min-[480px]:items-center gap-2 min-[480px]:gap-3"
-        >
-          <img
-            src={GAME_ASSETS.rocket}
-            alt=""
-            className="w-12 h-12 shrink-0 object-contain"
-            draggable={false}
-          />
-          <span>
-            <span className="block text-sm font-black text-indigo-900">수학 게임</span>
-            <span className="block text-xs text-indigo-700">타임어택 · 보스전 · 친구 대결</span>
-          </span>
-        </button>
-      </div>
 
       {/* Badges Earned */}
       <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">

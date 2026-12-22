@@ -139,8 +139,6 @@ export const App: React.FC = () => {
             stats={stats}
             onSelectTopic={handleSelectTopicFromRoadmap}
             onOpenWrongNotes={() => setCurrentTab('review')}
-            onOpenShop={() => setCurrentTab('shop')}
-            onOpenGames={() => setCurrentTab('games')}
             onStartQuiz={() => setCurrentTab('quiz')}
             onDataImported={refreshStats}
           />
