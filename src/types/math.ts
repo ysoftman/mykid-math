@@ -1,6 +1,7 @@
 export type TopicId =
   | 'bigNumbers'
   | 'angles'
+  | 'mulDiv'
   | 'mixedOps'
   | 'factors'
   | 'patterns'

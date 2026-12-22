@@ -18,6 +18,7 @@ import { FractionsLab } from './components/Lab/FractionsLab';
 import { GeometryLab } from './components/Lab/GeometryLab';
 import { GraphsLab } from './components/Lab/GraphsLab';
 import { MixedOpsLab } from './components/Lab/MixedOpsLab';
+import { MulDivLab } from './components/Lab/MulDivLab';
 import { PatternsLab } from './components/Lab/PatternsLab';
 import { PrismsLab } from './components/Lab/PrismsLab';
 import { RatiosLab } from './components/Lab/RatiosLab';
@@ -181,6 +182,7 @@ export const App: React.FC = () => {
             {/* Interactive Labs per Topic */}
             {selectedTopicId === 'bigNumbers' && <BigNumbersLab />}
             {selectedTopicId === 'angles' && <AnglesLab />}
+            {selectedTopicId === 'mulDiv' && <MulDivLab />}
             {selectedTopicId === 'mixedOps' && <MixedOpsLab />}
             {selectedTopicId === 'factors' && <FactorsLab />}
             {selectedTopicId === 'patterns' && <PatternsLab />}

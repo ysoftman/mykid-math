@@ -14,6 +14,7 @@ import { generateFractionProblem } from './fractions';
 import { generateGeometryProblem } from './geometry';
 import { generateGraphsProblem } from './graphs';
 import { generateMixedOpsProblem } from './mixedOps';
+import { generateMulDivProblem } from './mulDiv';
 import { generatePatternsProblem } from './patterns';
 import { generatePrismsProblem } from './prisms';
 import { generateRatioProblem } from './ratios';
@@ -45,6 +46,17 @@ export const TOPICS: TopicInfo[] = [
       '각의 크기를 도(°)로 재고 예각과 둔각을 구별하며 각도의 합과 차, 삼각형의 세 각과 사각형의 네 각의 크기의 합을 알아봐요.',
     color: 'from-cyan-700 to-sky-800',
     accentColor: '#0e7490',
+  },
+  {
+    id: 'mulDiv',
+    title: '곱셈과 나눗셈',
+    grade: '4학년 1학기',
+    image: GAME_ASSETS.topicMulDiv,
+    badge: '곱셈 나눗셈 명수',
+    description:
+      '세 자리 수에 두 자리 수를 곱하고 두 자리 수로 나누어 몫과 나머지를 구하며 계산 결과를 어림하고 확인해요.',
+    color: 'from-red-700 to-rose-800',
+    accentColor: '#b91c1c',
   },
   {
     id: 'mixedOps',
@@ -300,6 +312,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateBigNumbersProblem(difficulty);
     case 'angles':
       return generateAnglesProblem(difficulty);
+    case 'mulDiv':
+      return generateMulDivProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':

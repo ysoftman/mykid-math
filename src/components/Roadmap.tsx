@@ -76,6 +76,8 @@ function badgeProgress(id: string, s: UserStats): [number, number] | null {
       return [s.topicProgress.bigNumbers.correctCount, 5];
     case 'angles_master':
       return [s.topicProgress.angles.correctCount, 5];
+    case 'mul_div_master':
+      return [s.topicProgress.mulDiv.correctCount, 5];
     case 'star_collector':
       return [s.stars, 20];
     case 'math_hero':
