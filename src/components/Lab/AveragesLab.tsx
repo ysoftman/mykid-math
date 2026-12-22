@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
+import { MathText } from '../MathText';
 
 const SUBJECTS = ['국어', '수학', '영어', '과학'];
 const SECTIONS = 8;
-// Bars use 85% of the chart height so the score label above a 100-point bar stays inside
-const BAR_SCALE = 0.85;
+// The arrow points at the middle of the fourth section, never at a line between two sections
+const ARROW_ANGLE = (3.5 / SECTIONS) * 360;
 
 const chanceWord = (red: number) =>
   red === 0
@@ -21,16 +22,18 @@ const chanceWord = (red: number) =>
           : '~일 것 같다';
 
 // The textbook puts only 0, 1/2 and 1 into numbers; the chances between are placed on that line
-const chanceNumber = (red: number) =>
-  red === 0
-    ? '0'
-    : red === SECTIONS
-      ? '1'
-      : red === SECTIONS / 2
-        ? '1/2'
-        : red < SECTIONS / 2
-          ? '0과 1/2 사이'
-          : '1/2과 1 사이';
+const chanceNumber = (red: number): React.ReactNode => {
+  if (red === 0) return '0';
+  if (red === SECTIONS) return '1';
+  if (red === SECTIONS / 2) return <MathText text="1/2" />;
+  if (red > SECTIONS / 2) return <MathText text="1/2과 1 사이" />;
+  // MathText reads "0과 1/2" as a mixed number, so only the fraction goes through it
+  return (
+    <>
+      0과 <MathText text="1/2" /> 사이
+    </>
+  );
+};
 
 // Point on a circle of radius 46 around (50, 50), clockwise from the top
 const rim = (section: number) => {
@@ -38,24 +41,32 @@ const rim = (section: number) => {
   return `${(50 + 46 * Math.sin(angle)).toFixed(2)} ${(50 - 46 * Math.cos(angle)).toFixed(2)}`;
 };
 
-const Spinner: React.FC<{ name: string; red: number }> = ({ name, red }) => (
+const Spinner: React.FC<{ label: string; red: number }> = ({ label, red }) => (
   <svg
     viewBox="0 0 100 100"
     role="img"
-    aria-label={`${name} 회전판: ${SECTIONS}칸 중 ${red}칸이 빨간색`}
-    className="mx-auto w-full max-w-36"
+    aria-label={`${label}: ${SECTIONS}칸 중 ${red}칸이 빨간색`}
+    className="mx-auto w-full max-w-40"
   >
     {Array.from({ length: SECTIONS }, (_, i) => (
       <path
         key={i}
         d={`M50 50 L${rim(i)} A46 46 0 0 1 ${rim(i + 1)} Z`}
-        fill={i < red ? '#f43f5e' : '#38bdf8'}
+        fill={i < red ? '#f43f5e' : '#0284c7'}
         stroke="#ffffff"
         strokeWidth="2"
         strokeLinejoin="round"
       />
     ))}
-    <circle cx="50" cy="50" r="5" fill="#ffffff" />
+    <polygon
+      points="48,50 48,26 43,26 50,13 57,26 52,26 52,50"
+      transform={`rotate(${ARROW_ANGLE} 50 50)`}
+      fill="#0f172a"
+      stroke="#ffffff"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    />
+    <circle cx="50" cy="50" r="5" fill="#0f172a" stroke="#ffffff" strokeWidth="1.5" />
   </svg>
 );
 
@@ -113,39 +124,43 @@ export const AveragesLab: React.FC = () => {
             <span className="w-6 border-t-2 border-dashed border-amber-300" />
             평균 {meanText}
           </p>
-          <div className="relative flex h-48 items-end justify-around gap-2">
+          {/* The bars and the buttons share the same four columns, so each pair sits under its bar.
+              The bars are dark enough for the mean line to show where it crosses them. */}
+          <div className="relative grid h-40 grid-cols-4 items-end gap-1">
+            {scores.map((score, index) => (
+              <div
+                key={SUBJECTS[index]}
+                className="mx-auto w-full max-w-14 rounded-t-lg bg-lime-700 ring-2 ring-lime-400 ring-inset transition-all sm:max-w-16"
+                style={{ height: `${score}%` }}
+              />
+            ))}
             <div
               className="absolute inset-x-0 border-t-2 border-dashed border-amber-300"
-              style={{ bottom: `${mean * BAR_SCALE}%` }}
+              style={{ bottom: `${mean}%` }}
             />
-            {scores.map((score, index) => (
-              <div key={SUBJECTS[index]} className="flex h-full w-16 flex-col justify-end">
-                <span className="mb-1 text-center text-xs font-bold text-white">{score}</span>
-                <div
-                  className="w-full rounded-t-lg bg-lime-400 transition-all"
-                  style={{ height: `${score * BAR_SCALE}%` }}
-                />
-              </div>
-            ))}
           </div>
-          <div className="mt-2 flex justify-around gap-2">
-            {scores.map((_, index) => (
-              <div key={SUBJECTS[index]} className="flex w-16 flex-col items-center gap-1">
+          <div className="mt-2 grid grid-cols-4 gap-1">
+            {scores.map((score, index) => (
+              <div key={SUBJECTS[index]} className="flex min-w-0 flex-col items-center gap-1">
+                {/* Below the bars, where the mean line never reaches the digits */}
+                <span className="text-sm font-black text-white">{score}</span>
                 <span className="text-xs font-bold text-slate-200">{SUBJECTS[index]}</span>
-                <div className="flex gap-1">
+                <div className="flex w-full max-w-15 gap-1">
                   <button
                     type="button"
                     aria-label={`${SUBJECTS[index]} 10점 내리기`}
+                    disabled={score === 0}
                     onClick={() => changeScore(index, -10)}
-                    className="h-7 w-7 rounded-lg bg-slate-700 text-sm font-bold text-white hover:bg-slate-600"
+                    className="h-7 min-w-0 flex-1 rounded-lg bg-slate-700 text-sm font-bold text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     −
                   </button>
                   <button
                     type="button"
                     aria-label={`${SUBJECTS[index]} 10점 올리기`}
+                    disabled={score === 100}
                     onClick={() => changeScore(index, 10)}
-                    className="h-7 w-7 rounded-lg bg-lime-600 text-sm font-bold text-white hover:bg-lime-500"
+                    className="h-7 min-w-0 flex-1 rounded-lg bg-lime-600 text-sm font-bold text-white hover:bg-lime-500 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     +
                   </button>
@@ -153,7 +168,7 @@ export const AveragesLab: React.FC = () => {
               </div>
             ))}
           </div>
-          <p className="mt-4 text-center text-lg font-black text-lime-300">
+          <p className="mt-4 text-center text-base font-black text-lime-300 sm:text-lg">
             <span className="whitespace-nowrap">
               ({scores.join(' + ')}) ÷ {scores.length}
             </span>{' '}
@@ -173,22 +188,14 @@ export const AveragesLab: React.FC = () => {
           <div>
             <h4 className="font-extrabold text-rose-950">가능성은 말과 수로 나타내요</h4>
             <p className="mt-1 text-sm leading-relaxed text-rose-900">
-              불가능하다(0) → ~아닐 것 같다 → 반반이다(1/2) → ~일 것 같다 → 확실하다(1)
+              <MathText text="불가능하다(0) → ~아닐 것 같다 → 반반이다(1/2) → ~일 것 같다 → 확실하다(1)" />
             </p>
           </div>
         </div>
 
         <div className="flex flex-col items-center gap-4 rounded-2xl bg-slate-900 p-4 sm:flex-row sm:justify-around sm:p-6">
-          <div className="relative">
-            <div
-              role="img"
-              aria-label={`${SECTIONS}칸 중 ${red}칸이 빨간색인 회전판`}
-              className="h-40 w-40 rounded-full border-4 border-white shadow-lg"
-              style={{
-                background: `conic-gradient(#f43f5e 0 ${(red / SECTIONS) * 100}%, #38bdf8 0)`,
-              }}
-            />
-            <div className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
+          <div className="w-40 shrink-0">
+            <Spinner label="회전판" red={red} />
           </div>
           <div className="w-full max-w-xs space-y-3 text-center">
             <label className="block text-sm font-bold text-slate-200">
@@ -231,7 +238,7 @@ export const AveragesLab: React.FC = () => {
               return (
                 <div key={name} className="min-w-0 space-y-2 text-center">
                   <p className="text-sm font-black text-white">{name} 회전판</p>
-                  <Spinner name={name} red={count} />
+                  <Spinner label={`${name} 회전판`} red={count} />
                   <label className="block text-sm font-bold text-slate-200">
                     빨간 칸: {count}칸
                     <input
@@ -274,8 +281,9 @@ export const AveragesLab: React.FC = () => {
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <GameIcon name="avDice" className="h-8 w-8 shrink-0" />
         <p>
-          <strong>기억해요:</strong> 주사위에서 짝수가 나올 가능성처럼 전체의 절반이면
-          '반반이다'(1/2), 반드시 일어나면 '확실하다'(1), 절대 일어나지 않으면 '불가능하다'(0)예요.
+          <strong>기억해요:</strong> 주사위에서 짝수가 나올 가능성처럼 전체의 절반이면 '반반이다'(
+          <MathText text="1/2" />
+          ), 반드시 일어나면 '확실하다'(1), 절대 일어나지 않으면 '불가능하다'(0)예요.
         </p>
       </div>
     </section>

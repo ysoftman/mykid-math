@@ -299,15 +299,26 @@ test('the lab compares two spinners and keeps its earlier sections', async () =>
   expect(html).not.toMatch(/NaN|undefined|Infinity/);
   expect(html).toContain('평균 = 자료 값의 합 ÷ 자료의 수');
   expect(html).toContain('가능성은 말과 수로 나타내요');
-  // Each drawing has as many red sections as its label says
-  for (const [name, red] of [
-    ['가', 5],
-    ['나', 3],
-  ] as const) {
-    const svg = html.match(new RegExp(`<svg[^>]*aria-label="${name} 회전판.*?</svg>`))?.[0] ?? '';
-    expect(svg).toContain(`aria-label="${name} 회전판: 8칸 중 ${red}칸이 빨간색"`);
-    expect(svg.match(/fill="#f43f5e"/g)).toHaveLength(red);
-    expect(svg.match(/<path/g)).toHaveLength(8);
+  // Each drawing, up to its slider, has as many sections and red sections as the words beside it say
+  const spinners = [
+    ...html.matchAll(/<svg[^>]*aria-label="([^"]*회전판): (\d+)칸 중 (\d+)칸이 빨간색".*?<input/g),
+  ];
+  expect(spinners.map(([, label]) => label)).toEqual(['회전판', '가 회전판', '나 회전판']);
+  expect(html).toContain('빨간 칸: 4칸 / 8칸');
+  expect(html).toContain('똑같은 크기의 8칸으로 나눈 회전판');
+  for (const [drawing, , total, red] of spinners) {
+    expect(total).toBe('8');
+    expect(drawing).toContain(`빨간 칸: ${red}칸`);
+    // Only a slice from the center along the rim is a section, so the arrow does not count
+    const sections = [
+      ...drawing.matchAll(/<path d="(M50 50 L[^"]* A[^"]* Z)" fill="([^"]+)" stroke="([^"]+)"/g),
+    ];
+    expect(new Set(sections.map(([, d]) => d)).size).toBe(Number(total));
+    expect(sections.filter(([, , fill]) => fill === '#f43f5e')).toHaveLength(Number(red));
+    for (const [, , fill, line] of sections) expect(line).not.toBe(fill);
+    // The arrow points at the middle of a section, never at a line
+    const angle = Number(drawing.match(/transform="rotate\(([\d.]+) 50 50\)"/)?.[1]);
+    expect(angle % (360 / Number(total))).toBe(180 / Number(total));
   }
   expect(html).toContain('가 5칸 &gt; 나 3칸');
   expect(html).toContain('빨간색에 멈출 가능성은 가 회전판이 더 높아요.');
