@@ -1,4 +1,4 @@
-// Common math helpers for elementary school grade 5-6
+// Common math helpers for elementary school grades 4-6
 
 export function gcd(a: number, b: number): number {
   a = Math.abs(a);

@@ -5,7 +5,7 @@ import { formatAnswer } from '../../utils/answer';
 import { sound } from '../../utils/audio';
 import confetti from '../../utils/confetti';
 import { GAME_ASSETS } from '../../utils/gameAssets';
-import { generateProblem, TOPIC_GROUPS } from '../../utils/problemGenerators';
+import { DEFAULT_TOPIC_ID, generateProblem, topicGroupOf } from '../../utils/problemGenerators';
 // Aliased: biome treats a `use`-prefixed call as a React hook (useHookAtTopLevel).
 import { consumePowerUp, type RewardResult, recordTimeAttack } from '../../utils/storage';
 import { GameIcon } from '../GameIcon';
@@ -41,7 +41,7 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
 }) => {
   const [phase, setPhase] = useState<Phase>('ready');
   const [timeLeft, setTimeLeft] = useState(DURATION);
-  const [group, setGroup] = useState<TopicGroup>(TOPIC_GROUPS[0]);
+  const [group, setGroup] = useState<TopicGroup>(() => topicGroupOf(DEFAULT_TOPIC_ID));
   const [problem, setProblem] = useState<Problem>(() => randomProblem(group));
   const [correctCount, setCorrectCount] = useState(0);
   const [solvedCount, setSolvedCount] = useState(0);

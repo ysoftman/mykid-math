@@ -49,6 +49,40 @@ export type SymmetryFigureId =
 export type TriangleSideId = 'AB' | 'BC' | 'CA' | 'DE' | 'EF' | 'FD';
 export type TriangleVertexId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 
+export interface FigureShape {
+  // Corners in order, y pointing up. Angles and proportions are drawn exactly as given.
+  // Empty when only lines are drawn
+  points: [number, number][];
+  // Sides that do not close, such as the two sides of an angle
+  open?: boolean;
+  // Written under the shape, such as "가" or "①"
+  title?: string;
+  // One letter per corner, such as "ㄱㄴㄷ"
+  names?: string;
+  // Text such as "5cm" or "?" by side i, which runs from corner i to the next one
+  sides?: (string | null)[];
+  // Text such as "50°" or "?" inside corner i, with an arc
+  angles?: (string | null)[];
+  // Corners with the square mark of a right angle
+  rightAngles?: number[];
+  // Groups of sides of the same length, marked with one, two, … short strokes
+  equalSides?: number[][];
+  // 대각선 as pairs of corners
+  diagonals?: [number, number][];
+  // Other straight lines with an optional name or length at one end or the middle
+  lines?: {
+    from: [number, number];
+    to: [number, number];
+    text?: string;
+    textAt?: 'end' | 'middle';
+    dashed?: boolean;
+  }[];
+  // Square marks where two of the lines cross at a right angle
+  rightMarks?: { at: [number, number]; toward: [[number, number], [number, number]] }[];
+  // 각도기 centered on this corner, with 0° along the side to the next corner
+  protractor?: number;
+}
+
 export type ProblemVisual =
   | {
       kind: 'shape-set';
@@ -169,6 +203,58 @@ export type ProblemVisual =
       kind: 'cube-nets';
       // each net is six [row, col] cells, drawn side by side as ①②③…
       nets: [number, number][][];
+    }
+  | {
+      kind: 'figure';
+      // Drawn side by side at one scale
+      shapes: FigureShape[];
+      // Squares of one unit behind the shapes
+      grid?: boolean;
+    }
+  | {
+      kind: 'axis-graph';
+      type: 'bar' | 'line';
+      title?: string;
+      // Written at the end of the value axis, such as "명" or "°C"
+      unit: string;
+      // Written at the end of the item axis, such as "과일" or "월"
+      itemUnit?: string;
+      // The value axis runs from `from` (0 when omitted; a higher start shows 물결선) to `to`, one line per `step`
+      from?: number;
+      to: number;
+      step: number;
+      // A number is written on every nth line; 5 when omitted
+      labelEvery?: number;
+      // null leaves the bar or the point out and writes "?" there
+      items: { label: string; value: number | null }[];
+      // Bars that lie down
+      horizontal?: boolean;
+    }
+  | {
+      kind: 'grid-move';
+      // Grids side by side, such as 처음 도형 and ①②③
+      panels: {
+        title?: string;
+        // squares across and down
+        size: [number, number];
+        // Corners of a filled figure as [x, y] in squares from the top left
+        figure?: [number, number][];
+        // Where the figure was before it was slid, on the same grid. The two are then named 가 and 나
+        before?: [number, number][];
+        // Points on the grid lines, such as ㄱ
+        dots?: { at: [number, number]; name: string }[];
+      }[];
+    }
+  | {
+      kind: 'fraction-bars';
+      // Every bar is 1 cut into den cells
+      den: number;
+      bars: { filled: number; more?: number; crossed?: number }[];
+    }
+  | {
+      kind: 'decimal-grid';
+      // 10 × 10 squares worth 1 in all; filled and more count squares of 0.01
+      grids: { filled: number; more?: number; crossed?: number }[];
     };
 
 export interface StepExplanation {

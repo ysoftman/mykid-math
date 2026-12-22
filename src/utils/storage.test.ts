@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
 import type { TopicId } from '../types/math';
 import { unlockEverything } from './devUnlock';
 import { GAME_ASSETS } from './gameAssets';
-import { TOPIC_GROUPS, TOPICS } from './problemGenerators';
+import { DEFAULT_TOPIC_ID, TOPIC_GROUPS, TOPICS, topicGroupOf } from './problemGenerators';
 import {
   BADGE_DEFINITIONS,
   BOSS_CLEAR_STARS,
@@ -269,6 +269,8 @@ test('every unit has progress, one grade group, its own image and its own badge'
     ['5학년', 11],
     ['6학년', 9],
   ]);
+  // The app opens on grade 5 although grade 4 is listed first
+  expect(topicGroupOf(DEFAULT_TOPIC_ID).title).toBe('5학년');
   expect(TOPIC_GROUPS.flatMap((g) => g.topics)).toEqual(TOPICS);
   expect(new Set(TOPICS.map((t) => t.image)).size).toBe(TOPICS.length);
   expect(new Set(TOPICS.map((t) => t.color)).size).toBe(TOPICS.length);
@@ -444,10 +446,16 @@ const FIRST_UNITS: TopicId[] = ['factors', 'fractions', 'decimals', 'geometry', 
 const FOURTEEN_UNITS = TOPICS.map((t) => t.id).filter(
   (id) => !NEW_UNIT_BADGES.some(([unit]) => unit === id),
 );
+const TWENTY_UNITS = TOPICS.filter((t) => !t.grade.startsWith('4학년')).map((t) => t.id);
 
 test.each([
   ['the first 5 units', FIRST_UNITS, {}],
   ['14 units', FOURTEEN_UNITS, { spentStars: 5, equipped: { hat: 'hat_cap' }, inventory: {} }],
+  [
+    'the 20 units from before grade 4',
+    TWENTY_UNITS,
+    { badges: ['first_step', 'circle_master'], bossCleared: ['circle'], ownedItems: ['char_hero'] },
+  ],
 ])('importData accepts an old backup with %s', (_, units, extra) => {
   const progress = { solvedCount: 6, correctCount: 5, stars: 10 };
   const stats = {
@@ -462,6 +470,10 @@ test.each([
   importData(JSON.stringify({ app: 'mykid-math', version: 1, stats, wrongNotes: [NOTE] }));
   const s = getStats();
   expect(s).toMatchObject(stats);
-  expect(s.topicProgress.circle).toEqual({ solvedCount: 0, correctCount: 0, stars: 0 });
+  for (const { id } of TOPICS) {
+    const none = { solvedCount: 0, correctCount: 0, stars: 0 };
+    expect(s.topicProgress[id], id).toEqual(units.includes(id) ? progress : none);
+  }
+  expect(Object.keys(s.topicProgress)).toEqual(TOPICS.map((t) => t.id));
   expect(getWrongNotes()).toEqual([NOTE] as ReturnType<typeof getWrongNotes>);
 });

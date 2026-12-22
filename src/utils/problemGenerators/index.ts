@@ -249,6 +249,12 @@ export const TOPIC_GROUPS = ['5학년', '6학년'].map((title) => ({
   topics: TOPICS.filter((t) => t.grade.startsWith(title)),
 }));
 
+// Where the app opens. Grade 4 comes first in the lists, but the learner is in grade 5.
+export const DEFAULT_TOPIC_ID: TopicId = 'fractions';
+
+export const topicGroupOf = (topicId: TopicId) =>
+  TOPIC_GROUPS.find((g) => g.topics.some((t) => t.id === topicId)) ?? TOPIC_GROUPS[0];
+
 const recentQuestions: string[] = [];
 
 // Picture problems can share one sentence, so the drawing is part of what makes a repeat

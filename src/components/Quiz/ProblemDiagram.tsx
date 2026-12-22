@@ -5,10 +5,15 @@ import type {
   TriangleSideId,
   TriangleVertexId,
 } from '../../types/math';
+import { AxisGraphDiagram } from './AxisGraphDiagram';
 import { BlockDiagram } from './BlockDiagram';
 import { CircleDiagram } from './CircleDiagram';
 import { CubeNetsDiagram, CuboidNetDiagram } from './CuboidNetDiagram';
+import { DecimalGridDiagram } from './DecimalGridDiagram';
+import { FigureDiagram } from './FigureDiagram';
+import { FractionBarsDiagram } from './FractionBarsDiagram';
 import { GraphDiagram } from './GraphDiagram';
+import { GridMoveDiagram } from './GridMoveDiagram';
 import { NumberLineDiagram } from './NumberLineDiagram';
 import { PrismDiagram } from './PrismDiagram';
 import { RoundSolidDiagram } from './RoundSolidDiagram';
@@ -412,5 +417,10 @@ export const ProblemDiagram: React.FC<{ visual: ProblemVisual }> = ({ visual }) 
   if (visual.kind === 'circle') return <CircleDiagram {...visual} />;
   if (visual.kind === 'cuboid-net') return <CuboidNetDiagram {...visual} />;
   if (visual.kind === 'cube-nets') return <CubeNetsDiagram {...visual} />;
+  if (visual.kind === 'figure') return <FigureDiagram {...visual} />;
+  if (visual.kind === 'axis-graph') return <AxisGraphDiagram {...visual} />;
+  if (visual.kind === 'grid-move') return <GridMoveDiagram {...visual} />;
+  if (visual.kind === 'fraction-bars') return <FractionBarsDiagram {...visual} />;
+  if (visual.kind === 'decimal-grid') return <DecimalGridDiagram {...visual} />;
   return <CongruentTrianglesDiagram {...visual} />;
 };

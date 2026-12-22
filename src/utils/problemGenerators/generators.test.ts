@@ -516,7 +516,7 @@ test('decimal, product and mean answers follow from the numbers in the question'
 
 test('no shape subtopic takes over a run of back-to-back questions', () => {
   // Recent questions are skipped, so a subtopic with few distinct questions pushes the others up
-  const shapes = ['geometry', 'symmetry', 'solids', 'volume', 'circle', 'prisms'] as TopicId[];
+  const shapes: TopicId[] = ['geometry', 'symmetry', 'solids', 'volume', 'circle', 'prisms'];
   for (const topicId of shapes) {
     // Easy symmetry sits at 0.39, so a small sample goes over 0.4 by chance
     const runs = topicId === 'symmetry' ? 20000 : 2000;

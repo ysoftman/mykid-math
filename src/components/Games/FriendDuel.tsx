@@ -5,7 +5,7 @@ import { formatAnswer } from '../../utils/answer';
 import { sound } from '../../utils/audio';
 import confetti from '../../utils/confetti';
 import { GAME_ASSETS } from '../../utils/gameAssets';
-import { generateProblem, TOPIC_GROUPS } from '../../utils/problemGenerators';
+import { DEFAULT_TOPIC_ID, generateProblem, topicGroupOf } from '../../utils/problemGenerators';
 import { KID_NAME } from '../../utils/profile';
 import { GameIcon } from '../GameIcon';
 import { GradeButtons } from '../GradeButtons';
@@ -26,7 +26,7 @@ type TurnResult = { correct: boolean; answer: string };
 export const FriendDuel: React.FC = () => {
   const [phase, setPhase] = useState<Phase>('setup');
   const [names, setNames] = useState<[string, string]>([KID_NAME, '친구']);
-  const [topicId, setTopicId] = useState<TopicId>('fractions');
+  const [topicId, setTopicId] = useState<TopicId>(DEFAULT_TOPIC_ID);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [turn, setTurn] = useState(0);
   const [scores, setScores] = useState<[number, number]>([0, 0]);
@@ -34,7 +34,7 @@ export const FriendDuel: React.FC = () => {
   const [turnResult, setTurnResult] = useState<TurnResult | null>(null);
 
   const player = turn % 2;
-  const group = TOPIC_GROUPS.find((g) => g.topics.some((t) => t.id === topicId)) ?? TOPIC_GROUPS[0];
+  const group = topicGroupOf(topicId);
   const displayName = (i: number) => names[i].trim() || `플레이어 ${i + 1}`;
 
   const start = () => {

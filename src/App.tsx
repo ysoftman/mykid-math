@@ -33,17 +33,16 @@ import { ScratchPad } from './components/ScratchPad';
 import { Shop } from './components/Shop';
 import type { TopicId, UserStats } from './types/math';
 import { sound } from './utils/audio';
-import { TOPIC_GROUPS, TOPICS } from './utils/problemGenerators';
+import { DEFAULT_TOPIC_ID, TOPICS, topicGroupOf } from './utils/problemGenerators';
 import { getStats, getWrongNotes, type RewardResult } from './utils/storage';
 
-// Shows one grade at a time so 20 units stay short on a phone. The grade always follows the selected unit,
-// so changing it moves to that grade's first unit and never leaves the other grade's lab or quiz below.
+// Shows one grade at a time so 32 units stay short on a phone. The grade always follows the selected unit,
+// so changing it moves to that grade's first unit and never leaves another grade's lab or quiz below.
 const TopicPicker: React.FC<{ selectedTopicId: TopicId; onSelect: (id: TopicId) => void }> = ({
   selectedTopicId,
   onSelect,
 }) => {
-  const group =
-    TOPIC_GROUPS.find((g) => g.topics.some((t) => t.id === selectedTopicId)) ?? TOPIC_GROUPS[0];
+  const group = topicGroupOf(selectedTopicId);
 
   return (
     <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
@@ -91,7 +90,7 @@ export const App: React.FC = () => {
     switchTab(tab);
     window.scrollTo({ top: 0 });
   };
-  const [selectedTopicId, setSelectedTopicId] = useState<TopicId>('fractions');
+  const [selectedTopicId, setSelectedTopicId] = useState<TopicId>(DEFAULT_TOPIC_ID);
   const [stats, setStats] = useState<UserStats>(getStats());
   const [wrongNotesCount, setWrongNotesCount] = useState<number>(getWrongNotes().length);
   const [isScratchPadOpen, setIsScratchPadOpen] = useState<boolean>(false);
@@ -137,6 +136,7 @@ export const App: React.FC = () => {
         {currentTab === 'roadmap' && (
           <Roadmap
             stats={stats}
+            selectedTopicId={selectedTopicId}
             onSelectTopic={handleSelectTopicFromRoadmap}
             onOpenWrongNotes={() => setCurrentTab('review')}
             onStartQuiz={() => setCurrentTab('quiz')}

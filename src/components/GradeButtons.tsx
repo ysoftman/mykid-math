@@ -6,7 +6,7 @@ export type TopicGroup = (typeof TOPIC_GROUPS)[number];
 
 interface GradeButtonsProps {
   group: TopicGroup;
-  // Only called for the other grade, so pressing the current one never changes the unit
+  // Only called for another grade, so pressing the current one never changes the unit
   onChange: (group: TopicGroup) => void;
 }
 

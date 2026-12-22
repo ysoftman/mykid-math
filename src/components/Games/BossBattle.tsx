@@ -5,7 +5,7 @@ import { formatAnswer } from '../../utils/answer';
 import { sound } from '../../utils/audio';
 import confetti from '../../utils/confetti';
 import { GAME_ASSETS, type GameAssetKey } from '../../utils/gameAssets';
-import { generateProblem, TOPIC_GROUPS } from '../../utils/problemGenerators';
+import { DEFAULT_TOPIC_ID, generateProblem, topicGroupOf } from '../../utils/problemGenerators';
 // Aliased: biome treats a `use`-prefixed call as a React hook (useHookAtTopLevel).
 import {
   BOSS_CLEAR_STARS,
@@ -14,6 +14,7 @@ import {
   recordBossClear,
 } from '../../utils/storage';
 import { GameIcon } from '../GameIcon';
+import { GradeButtons } from '../GradeButtons';
 import { MathText } from '../MathText';
 import { GameProblem } from './GameProblem';
 import { PowerUpButton } from './PowerUpButton';
@@ -63,6 +64,7 @@ export const BossBattle: React.FC<BossBattleProps> = ({
   onStatsChanged,
 }) => {
   const [phase, setPhase] = useState<Phase>('select');
+  const [group, setGroup] = useState(() => topicGroupOf(DEFAULT_TOPIC_ID));
   const [topicId, setTopicId] = useState<TopicId>('factors');
   const [problem, setProblem] = useState<Problem | null>(null);
   const [hits, setHits] = useState(0);
@@ -186,43 +188,37 @@ export const BossBattle: React.FC<BossBattleProps> = ({
             승리하면 <GameIcon name="uiStar" className="h-4 w-4" /> {BOSS_CLEAR_STARS}개!
           </p>
         </div>
-        {TOPIC_GROUPS.map((group) => (
-          <section key={group.title} className="space-y-3">
-            <h4 className="text-base font-bold text-slate-700">{group.title}</h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {group.topics.map((t) => {
-                const cleared = bossCleared.includes(t.id);
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => startBattle(t.id)}
-                    className={`flex items-center gap-3 p-4 rounded-2xl border text-left transition-all hover:shadow-md active:scale-95 ${
-                      cleared ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'
-                    }`}
-                  >
-                    <GameIcon name={BOSSES[t.id].image} className="h-14 w-14" />
-                    <span className="flex-1 min-w-0">
-                      <span className="block font-extrabold text-slate-800">
-                        {BOSSES[t.id].name}
-                      </span>
-                      <span className="flex items-center gap-1 text-xs text-slate-500">
-                        <img
-                          src={t.image}
-                          alt=""
-                          className="h-5 w-5 shrink-0 object-contain"
-                          draggable={false}
-                        />
-                        <span className="truncate">{t.title}</span>
-                      </span>
-                    </span>
-                    {cleared && <GameIcon name="iconCrown" className="h-8 w-8" />}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        ))}
+        <GradeButtons group={group} onChange={setGroup} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {group.topics.map((t) => {
+            const cleared = bossCleared.includes(t.id);
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => startBattle(t.id)}
+                className={`flex items-center gap-3 p-4 rounded-2xl border text-left transition-all hover:shadow-md active:scale-95 ${
+                  cleared ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'
+                }`}
+              >
+                <GameIcon name={BOSSES[t.id].image} className="h-14 w-14" />
+                <span className="flex-1 min-w-0">
+                  <span className="block font-extrabold text-slate-800">{BOSSES[t.id].name}</span>
+                  <span className="flex items-center gap-1 text-xs text-slate-500">
+                    <img
+                      src={t.image}
+                      alt=""
+                      className="h-5 w-5 shrink-0 object-contain"
+                      draggable={false}
+                    />
+                    <span className="truncate">{t.title}</span>
+                  </span>
+                </span>
+                {cleared && <GameIcon name="iconCrown" className="h-8 w-8" />}
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
   }
