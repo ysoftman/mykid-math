@@ -19,6 +19,7 @@ import { generateMulDivProblem } from './mulDiv';
 import { generatePatternsProblem } from './patterns';
 import { generatePrismsProblem } from './prisms';
 import { generateRatioProblem } from './ratios';
+import { generateRelationsProblem } from './relations';
 import { generateRoundingProblem } from './rounding';
 import { generateRoundSolidsProblem } from './roundSolids';
 import { generateSolidsProblem } from './solids';
@@ -81,6 +82,17 @@ export const TOPICS: TopicInfo[] = [
       '조사한 자료를 막대그래프로 나타내고 눈금 한 칸의 크기를 살펴 항목의 수와 차이를 읽어요.',
     color: 'from-blue-600 to-blue-800',
     accentColor: '#2563eb',
+  },
+  {
+    id: 'relations',
+    title: '관계와 규칙',
+    grade: '4학년 1학기',
+    image: GAME_ASSETS.topicRelations,
+    badge: '등호 지킴이',
+    description:
+      '크기가 같은 두 양을 등호(=)를 사용한 식으로 나타내고 수와 모양의 배열, 계산식에서 규칙을 찾아요.',
+    color: 'from-purple-700 to-violet-800',
+    accentColor: '#7e22ce',
   },
   {
     id: 'mixedOps',
@@ -342,6 +354,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateTrianglesProblem(difficulty);
     case 'barGraphs':
       return generateBarGraphsProblem(difficulty);
+    case 'relations':
+      return generateRelationsProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':

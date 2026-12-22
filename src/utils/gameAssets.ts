@@ -225,6 +225,7 @@ export const GAME_ASSETS = {
   topicMulDiv: mxOrder,
   topicTriangles: labTriangle,
   topicBarGraphs: grSurvey,
+  topicRelations: symEqual,
   topicFactors,
   topicFractions,
   topicDecimals,

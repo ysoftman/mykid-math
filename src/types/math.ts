@@ -4,6 +4,7 @@ export type TopicId =
   | 'mulDiv'
   | 'triangles'
   | 'barGraphs'
+  | 'relations'
   | 'mixedOps'
   | 'factors'
   | 'patterns'
@@ -249,6 +250,11 @@ export type ProblemVisual =
         // Points on the grid lines, such as ㄱ
         dots?: { at: [number, number]; name: string }[];
       }[];
+    }
+  | {
+      kind: 'shape-pattern';
+      // Squares of each stage as [row, col]; an empty stage is drawn as "?"
+      stages: [number, number][][];
     }
   | {
       kind: 'place-value';

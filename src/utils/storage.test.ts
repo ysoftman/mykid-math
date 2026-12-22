@@ -226,6 +226,7 @@ const GRADE4_BADGES: [TopicId, string][] = [
   ['mulDiv', 'mul_div_master'],
   ['triangles', 'triangles_master'],
   ['barGraphs', 'bar_graphs_master'],
+  ['relations', 'relations_master'],
 ];
 const NEW_UNIT_BADGES: [TopicId, string][] = [
   ...GRADE4_BADGES,
@@ -274,7 +275,7 @@ test.each(NEW_UNIT_BADGES)(
 test('every unit has progress, one grade group, its own image and its own badge', () => {
   expect(Object.keys(getStats().topicProgress)).toEqual(TOPICS.map((t) => t.id));
   expect(TOPIC_GROUPS.map((g) => [g.title, g.topics.length])).toEqual([
-    ['4학년', 5],
+    ['4학년', 6],
     ['5학년', 11],
     ['6학년', 9],
   ]);

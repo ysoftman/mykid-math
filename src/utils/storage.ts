@@ -134,6 +134,7 @@ const defaultStats: UserStats = {
     mulDiv: { solvedCount: 0, correctCount: 0, stars: 0 },
     triangles: { solvedCount: 0, correctCount: 0, stars: 0 },
     barGraphs: { solvedCount: 0, correctCount: 0, stars: 0 },
+    relations: { solvedCount: 0, correctCount: 0, stars: 0 },
     mixedOps: { solvedCount: 0, correctCount: 0, stars: 0 },
     factors: { solvedCount: 0, correctCount: 0, stars: 0 },
     patterns: { solvedCount: 0, correctCount: 0, stars: 0 },
@@ -326,6 +327,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicBarGraphs',
   },
   {
+    id: 'relations_master',
+    name: '등호 지킴이',
+    desc: '관계와 규칙 문제를 5개 이상 맞혔어요!',
+    image: 'topicRelations',
+  },
+  {
     id: 'star_collector',
     name: '별자리 수집가',
     desc: '별을 20개 이상 모았어요!',
@@ -386,6 +393,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   mul_div_master: (s) => s.topicProgress.mulDiv.correctCount >= 5,
   triangles_master: (s) => s.topicProgress.triangles.correctCount >= 5,
   bar_graphs_master: (s) => s.topicProgress.barGraphs.correctCount >= 5,
+  relations_master: (s) => s.topicProgress.relations.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,
   combo_5: (s) => s.bestCombo >= 5,

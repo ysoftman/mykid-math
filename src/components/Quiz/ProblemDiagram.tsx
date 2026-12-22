@@ -18,6 +18,7 @@ import { NumberLineDiagram } from './NumberLineDiagram';
 import { PlaceValueDiagram } from './PlaceValueDiagram';
 import { PrismDiagram } from './PrismDiagram';
 import { RoundSolidDiagram } from './RoundSolidDiagram';
+import { ShapePatternDiagram } from './ShapePatternDiagram';
 
 const SHAPE_POINTS: Record<SymmetryFigureId, string> = {
   square: '42,30 158,30 158,146 42,146',
@@ -421,6 +422,7 @@ export const ProblemDiagram: React.FC<{ visual: ProblemVisual }> = ({ visual }) 
   if (visual.kind === 'figure') return <FigureDiagram {...visual} />;
   if (visual.kind === 'axis-graph') return <AxisGraphDiagram {...visual} />;
   if (visual.kind === 'grid-move') return <GridMoveDiagram {...visual} />;
+  if (visual.kind === 'shape-pattern') return <ShapePatternDiagram {...visual} />;
   if (visual.kind === 'place-value') return <PlaceValueDiagram {...visual} />;
   if (visual.kind === 'fraction-bars') return <FractionBarsDiagram {...visual} />;
   if (visual.kind === 'decimal-grid') return <DecimalGridDiagram {...visual} />;
