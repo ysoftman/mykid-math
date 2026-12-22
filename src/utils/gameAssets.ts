@@ -8,6 +8,8 @@
 // topic-graphs, topic-round-solids, gr-*, bl-* and rs-* come from the grade 6 unit icon sheet
 // topic-mixed-ops, topic-patterns, mx-* and pt-* come from "Colorful Math Learning Icon Sheet.png"
 // topic-decimal-mul, topic-solids, topic-averages, dm-*, so-* and av-* come from "Cute Math Learning Sticker Sheet.png"
+// The topic-* images of grade 4 come from the grade 4 unit icon sheet, except topic-fraction-add, which is drawn
+// with code because its six slices have to be equal
 
 import appLogo from '../assets/game/app-logo.webp';
 import arrowLeft from '../assets/game/arrow-left.webp';
@@ -161,24 +163,36 @@ import themeForest from '../assets/game/theme-forest.webp';
 import themeSea from '../assets/game/theme-sea.webp';
 import themeSunset from '../assets/game/theme-sunset.webp';
 import time from '../assets/game/time.webp';
+import topicAngles from '../assets/game/topic-angles.webp';
 import topicAverages from '../assets/game/topic-averages.webp';
+import topicBarGraphs from '../assets/game/topic-bar-graphs.webp';
+import topicBigNumbers from '../assets/game/topic-big-numbers.webp';
 import topicCircle from '../assets/game/topic-circle.webp';
+import topicDecimalAdd from '../assets/game/topic-decimal-add.webp';
 import topicDecimalDiv from '../assets/game/topic-decimal-div.webp';
 import topicDecimalMul from '../assets/game/topic-decimal-mul.webp';
 import topicDecimals from '../assets/game/topic-decimals.webp';
 import topicFactors from '../assets/game/topic-factors.webp';
+import topicFractionAdd from '../assets/game/topic-fraction-add.webp';
 import topicFractionDiv from '../assets/game/topic-fraction-div.webp';
 import topicFractions from '../assets/game/topic-fractions.webp';
 import topicGeometry from '../assets/game/topic-geometry.webp';
 import topicGraphs from '../assets/game/topic-graphs.webp';
+import topicLineGraphs from '../assets/game/topic-line-graphs.webp';
 import topicMixedOps from '../assets/game/topic-mixed-ops.webp';
+import topicMoves from '../assets/game/topic-moves.webp';
+import topicMulDiv from '../assets/game/topic-mul-div.webp';
 import topicPatterns from '../assets/game/topic-patterns.webp';
+import topicPolygons from '../assets/game/topic-polygons.webp';
 import topicPrisms from '../assets/game/topic-prisms.webp';
+import topicQuads from '../assets/game/topic-quads.webp';
 import topicRatios from '../assets/game/topic-ratios.webp';
+import topicRelations from '../assets/game/topic-relations.webp';
 import topicRoundSolids from '../assets/game/topic-round-solids.webp';
 import topicRounding from '../assets/game/topic-rounding.webp';
 import topicSolids from '../assets/game/topic-solids.webp';
 import topicSymmetry from '../assets/game/topic-symmetry.webp';
+import topicTriangles from '../assets/game/topic-triangles.webp';
 import topicVolume from '../assets/game/topic-volume.webp';
 import uiBolt from '../assets/game/ui-bolt.webp';
 import uiBulb from '../assets/game/ui-bulb.webp';
@@ -219,19 +233,18 @@ export const GAME_ASSETS = {
   xpBooster,
   gameTime,
   gameBoss,
-  // Stand-ins until the grade 4 unit images are drawn
-  topicBigNumbers: coinChest,
-  topicAngles: uiSetSquare,
-  topicMulDiv: mxOrder,
-  topicTriangles: labTriangle,
-  topicBarGraphs: grSurvey,
-  topicRelations: symEqual,
-  topicFractionAdd: grBand,
-  topicQuads: labTrapezoid,
-  topicDecimalAdd: dmCubes,
-  topicPolygons: labTiles,
-  topicLineGraphs: ptTable,
-  topicMoves: symTurn,
+  topicBigNumbers,
+  topicAngles,
+  topicMulDiv,
+  topicTriangles,
+  topicBarGraphs,
+  topicRelations,
+  topicFractionAdd,
+  topicQuads,
+  topicDecimalAdd,
+  topicPolygons,
+  topicLineGraphs,
+  topicMoves,
   topicFactors,
   topicFractions,
   topicDecimals,
