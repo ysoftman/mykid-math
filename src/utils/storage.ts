@@ -136,6 +136,7 @@ const defaultStats: UserStats = {
     barGraphs: { solvedCount: 0, correctCount: 0, stars: 0 },
     relations: { solvedCount: 0, correctCount: 0, stars: 0 },
     fractionAdd: { solvedCount: 0, correctCount: 0, stars: 0 },
+    quads: { solvedCount: 0, correctCount: 0, stars: 0 },
     mixedOps: { solvedCount: 0, correctCount: 0, stars: 0 },
     factors: { solvedCount: 0, correctCount: 0, stars: 0 },
     patterns: { solvedCount: 0, correctCount: 0, stars: 0 },
@@ -340,6 +341,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicFractionAdd',
   },
   {
+    id: 'quads_master',
+    name: '사각형 분류왕',
+    desc: '사각형 문제를 5개 이상 맞혔어요!',
+    image: 'topicQuads',
+  },
+  {
     id: 'star_collector',
     name: '별자리 수집가',
     desc: '별을 20개 이상 모았어요!',
@@ -402,6 +409,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   bar_graphs_master: (s) => s.topicProgress.barGraphs.correctCount >= 5,
   relations_master: (s) => s.topicProgress.relations.correctCount >= 5,
   fraction_add_master: (s) => s.topicProgress.fractionAdd.correctCount >= 5,
+  quads_master: (s) => s.topicProgress.quads.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,
   combo_5: (s) => s.bestCombo >= 5,

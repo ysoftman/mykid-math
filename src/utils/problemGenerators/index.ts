@@ -19,6 +19,7 @@ import { generateMixedOpsProblem } from './mixedOps';
 import { generateMulDivProblem } from './mulDiv';
 import { generatePatternsProblem } from './patterns';
 import { generatePrismsProblem } from './prisms';
+import { generateQuadsProblem } from './quads';
 import { generateRatioProblem } from './ratios';
 import { generateRelationsProblem } from './relations';
 import { generateRoundingProblem } from './rounding';
@@ -105,6 +106,17 @@ export const TOPICS: TopicInfo[] = [
       '1을 가르고 모으며 분모가 같은 진분수와 대분수의 덧셈과 뺄셈을 그림과 함께 익혀요.',
     color: 'from-pink-700 to-rose-800',
     accentColor: '#be185d',
+  },
+  {
+    id: 'quads',
+    title: '사각형',
+    grade: '4학년 2학기',
+    image: GAME_ASSETS.topicQuads,
+    badge: '사각형 분류왕',
+    description:
+      '수직과 평행, 평행선 사이의 거리를 알아보고 사다리꼴·평행사변형·마름모·직사각형·정사각형의 성질을 비교해요.',
+    color: 'from-indigo-600 to-violet-700',
+    accentColor: '#4f46e5',
   },
   {
     id: 'mixedOps',
@@ -370,6 +382,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateRelationsProblem(difficulty);
     case 'fractionAdd':
       return generateFractionAddProblem(difficulty);
+    case 'quads':
+      return generateQuadsProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':

@@ -6,6 +6,7 @@ export type TopicId =
   | 'barGraphs'
   | 'relations'
   | 'fractionAdd'
+  | 'quads'
   | 'mixedOps'
   | 'factors'
   | 'patterns'

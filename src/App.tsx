@@ -23,6 +23,7 @@ import { MixedOpsLab } from './components/Lab/MixedOpsLab';
 import { MulDivLab } from './components/Lab/MulDivLab';
 import { PatternsLab } from './components/Lab/PatternsLab';
 import { PrismsLab } from './components/Lab/PrismsLab';
+import { QuadsLab } from './components/Lab/QuadsLab';
 import { RatiosLab } from './components/Lab/RatiosLab';
 import { RelationsLab } from './components/Lab/RelationsLab';
 import { RoundingLab } from './components/Lab/RoundingLab';
@@ -191,6 +192,7 @@ export const App: React.FC = () => {
             {selectedTopicId === 'barGraphs' && <BarGraphsLab />}
             {selectedTopicId === 'relations' && <RelationsLab />}
             {selectedTopicId === 'fractionAdd' && <FractionAddLab />}
+            {selectedTopicId === 'quads' && <QuadsLab />}
             {selectedTopicId === 'mixedOps' && <MixedOpsLab />}
             {selectedTopicId === 'factors' && <FactorsLab />}
             {selectedTopicId === 'patterns' && <PatternsLab />}
