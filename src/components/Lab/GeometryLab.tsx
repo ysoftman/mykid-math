@@ -104,6 +104,40 @@ function Choices<T extends string>({
   );
 }
 
+// Squares of 1cm by 1cm with a corner at (x, y). `cmGrid` fills the background and `cmGridDark` goes over a
+// coloured shape, where the lighter lines would not stand out.
+const CmGrid: React.FC<{ x: number; y: number; cell: number }> = ({ x, y, cell }) => (
+  <>
+    <defs>
+      {[
+        ['cmGrid', '#64748b'],
+        ['cmGridDark', '#0f0d1a'],
+      ].map(([id, stroke]) => (
+        <pattern
+          key={id}
+          id={id}
+          x={x - 0.5}
+          y={y - 0.5}
+          width={cell}
+          height={cell}
+          patternUnits="userSpaceOnUse"
+        >
+          <path d={`M 0.5 0 V ${cell} M 0 0.5 H ${cell}`} stroke={stroke} strokeWidth="1" />
+        </pattern>
+      ))}
+    </defs>
+    <rect width="320" height="180" fill="url(#cmGrid)" />
+  </>
+);
+
+// Keeps the grid lines from running through a label
+const ON_GRID = {
+  paintOrder: 'stroke',
+  stroke: 'var(--color-slate-900)',
+  strokeWidth: 4,
+  strokeLinejoin: 'round',
+} as const;
+
 // Sides of a polygon walked counterclockwise from its base, y pointing up. turns[i] is the angle in degrees
 // from side i to the next one. Every turn shrinks as `open` goes from 0 (closed) to 1 (one straight line),
 // with one half of the sides swinging out to the right and the other half to the left.
@@ -158,8 +192,10 @@ export const PerimeterPanel: React.FC = () => {
   const formula = twoLengths ? `(${first} + ${second}) × 2` : `${first} × ${count}`;
   const flat = open === 100;
 
-  // One scale for every step of the unrolling, so the sides keep their length on screen
-  const scale = 290 / perimeter;
+  // One scale per shape, set by its longest perimeter (9cm sides), so 1cm looks the same for every length and
+  // for every step of the unrolling
+  const scale = 304 / (9 * count);
+  const thick = Math.min(6, scale);
   const sides = unrollSides(lengths, turns, open / 100).map((side) => {
     const [cos, sin] = [Math.cos(side.heading), Math.sin(side.heading)];
     const at = (d: number) => [(side.x + cos * d) * scale, (side.y + sin * d) * scale];
@@ -219,8 +255,6 @@ export const PerimeterPanel: React.FC = () => {
             const [x1, y1] = at(0);
             const [x2, y2] = at(length);
             const [mx, my] = at(length / 2);
-            // Labels sit on the outer side; a vertical side needs more room for the width of the text
-            const gap = 15 + 8 * Math.abs(sin);
             return (
               <g key={index}>
                 <line
@@ -229,38 +263,42 @@ export const PerimeterPanel: React.FC = () => {
                   x2={px(x2)}
                   y2={py(y2)}
                   stroke={twoLengths && index % 2 ? '#ec4899' : '#a855f7'}
-                  strokeWidth="6"
+                  strokeWidth={thick}
                 />
                 {Array.from({ length: length - 1 }, (_, i) => {
                   const [tx, ty] = at(i + 1);
                   return (
                     <line
                       key={i}
-                      x1={px(tx - sin * 3)}
-                      y1={py(ty + cos * 3)}
-                      x2={px(tx + sin * 3)}
-                      y2={py(ty - cos * 3)}
+                      x1={px(tx - (sin * thick) / 2)}
+                      y1={py(ty + (cos * thick) / 2)}
+                      x2={px(tx + (sin * thick) / 2)}
+                      y2={py(ty - (cos * thick) / 2)}
                       stroke="#f8fafc"
                       strokeWidth="1"
                     />
                   );
                 })}
-                <circle cx={px(x1)} cy={py(y1)} r="3.5" fill="#fbbf24" />
-                <circle cx={px(x2)} cy={py(y2)} r="3.5" fill="#fbbf24" />
+                <circle cx={px(x1)} cy={py(y1)} r={thick * 0.6} fill="#fbbf24" />
+                <circle cx={px(x2)} cy={py(y2)} r={thick * 0.6} fill="#fbbf24" />
                 <text
-                  x={px(mx + sin * gap)}
-                  y={py(my - cos * gap)}
+                  x={px(mx + sin * 14)}
+                  y={py(my - cos * 14)}
                   fill="#f8fafc"
-                  fontSize="15"
+                  fontSize="14"
                   fontWeight="bold"
                   textAnchor="middle"
                   dominantBaseline="central"
                 >
-                  {length}cm
+                  {length}
                 </text>
               </g>
             );
           })}
+          {/* The shortest sides have no room for the unit next to each number */}
+          <text x="312" y="20" fill="#cbd5e1" fontSize="14" textAnchor="end">
+            (단위: cm)
+          </text>
         </svg>
 
         <div className="mt-4 flex w-full max-w-md flex-col items-center gap-3">
@@ -611,13 +649,7 @@ export const TrianglePanel: React.FC = () => {
           aria-label={`밑변 ${base}cm, 높이 ${height}cm인 삼각형${showTwin ? ' 두 개를 이어 붙인 평행사변형' : ''}, 꼭짓점은 ${place}`}
           className="w-full max-w-md"
         >
-          {/* One grid square is 1cm wide and 1cm high */}
-          <defs>
-            <pattern id="grid" y="6" width="12" height="12" patternUnits="userSpaceOnUse">
-              <path d="M 12 0 L 0 0 0 12" fill="none" stroke="#334155" strokeWidth="0.5" />
-            </pattern>
-          </defs>
-          <rect width="320" height="180" fill="url(#grid)" />
+          <CmGrid x={px(0)} y={py(0)} cell={12} />
 
           <polygon
             points={points(triangle)}
@@ -638,6 +670,8 @@ export const TrianglePanel: React.FC = () => {
               strokeLinejoin="round"
             />
           )}
+          <polygon points={points(triangle)} fill="url(#cmGridDark)" />
+          {showTwin && <polygon points={points(twin)} fill="url(#cmGridDark)" />}
 
           {/* The line of the base, drawn on to the foot of a height outside the triangle */}
           {outside && (
@@ -668,6 +702,7 @@ export const TrianglePanel: React.FC = () => {
             strokeWidth="1.5"
           />
           <text
+            {...ON_GRID}
             x={px(apex)}
             y={py(height) - 8}
             fill="#fbbf24"
@@ -678,6 +713,7 @@ export const TrianglePanel: React.FC = () => {
             높이 {height}cm
           </text>
           <text
+            {...ON_GRID}
             x={px(base / 2)}
             y="168"
             fill="#f8fafc"
@@ -736,6 +772,32 @@ export const GeometryLab: React.FC = () => {
   const [bottomBase, setBottomBase] = useState<number>(8);
   const [trapHeight, setTrapHeight] = useState<number>(5);
   const [showTrapTwin, setShowTrapTwin] = useState<boolean>(false);
+
+  // Corners in cm: the left side leans 2cm, and the twin turned half around continues the base
+  const trapX = (x: number) => 52 + x * 12;
+  const trapY = (y: number) => 150 - y * 12;
+  const trapPoints = (corners: number[][]) =>
+    corners.map(([x, y]) => `${trapX(x)},${trapY(y)}`).join(' ');
+  const trapezoid = trapPoints([
+    [0, 0],
+    [bottomBase, 0],
+    [topBase + 2, trapHeight],
+    [2, trapHeight],
+  ]);
+  const trapTwin = trapPoints([
+    [bottomBase, 0],
+    [bottomBase + topBase, 0],
+    [bottomBase + topBase + 2, trapHeight],
+    [topBase + 2, trapHeight],
+  ]);
+
+  // The left and top corners stay on the grid; with an odd diagonal the centre falls in the middle of a square
+  const rhombusLeft = 160 - Math.floor(diagonal1 / 2) * 15;
+  const rhombusTop = 90 - Math.floor(diagonal2 / 2) * 15;
+  const [rhombusRight, rhombusBottom] = [rhombusLeft + diagonal1 * 15, rhombusTop + diagonal2 * 15];
+  const [rhombusX, rhombusY] = [(rhombusLeft + rhombusRight) / 2, (rhombusTop + rhombusBottom) / 2];
+  const rhombus = `${rhombusX},${rhombusTop} ${rhombusRight},${rhombusY} ${rhombusX},${rhombusBottom} ${rhombusLeft},${rhombusY}`;
+  const rhombusBox = `${rhombusLeft},${rhombusTop} ${rhombusRight},${rhombusTop} ${rhombusRight},${rhombusBottom} ${rhombusLeft},${rhombusBottom}`;
 
   const trapArea = ((topBase + bottomBase) * trapHeight) / 2;
   const rhombusArea = (diagonal1 * diagonal2) / 2;
@@ -855,32 +917,27 @@ export const GeometryLab: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-slate-900 rounded-2xl p-6 flex flex-col items-center justify-center text-white">
+          <div className={PANEL}>
             <svg
-              viewBox="0 0 340 180"
+              viewBox="0 0 320 180"
               role="img"
               aria-label={`윗변 ${topBase}cm, 아랫변 ${bottomBase}cm, 높이 ${trapHeight}cm인 사다리꼴${showTrapTwin ? ' 두 개를 이어 붙인 평행사변형' : ''}`}
-              className="w-full max-w-sm h-48"
+              className="w-full max-w-md"
             >
-              <defs>
-                <pattern id="trapGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-                  <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#334155" strokeWidth="0.5" />
-                </pattern>
-              </defs>
-              <rect width="340" height="180" fill="url(#trapGrid)" />
+              <CmGrid x={trapX(0)} y={trapY(0)} cell={12} />
 
               {/* Main Trapezoid */}
               <polygon
-                points={`50,150 ${50 + bottomBase * 12},150 ${50 + topBase * 12 + 20},${150 - trapHeight * 12} ${50 + 20},${150 - trapHeight * 12}`}
-                fill="#9333ea"
+                points={trapezoid}
+                fill="#a855f7"
                 fillOpacity="0.8"
-                stroke="#c084fc"
+                stroke="#d8b4fe"
                 strokeWidth="2"
               />
 
               {showTrapTwin && (
                 <polygon
-                  points={`${50 + bottomBase * 12},150 ${50 + (bottomBase + topBase) * 12},150 ${70 + (bottomBase + topBase) * 12},${150 - trapHeight * 12} ${70 + topBase * 12},${150 - trapHeight * 12}`}
+                  points={trapTwin}
                   fill="#f43f5e"
                   fillOpacity="0.7"
                   stroke="#fda4af"
@@ -888,29 +945,31 @@ export const GeometryLab: React.FC = () => {
                   strokeDasharray="4"
                 />
               )}
+              <polygon points={trapezoid} fill="url(#cmGridDark)" />
+              {showTrapTwin && <polygon points={trapTwin} fill="url(#cmGridDark)" />}
 
               {/* Labels */}
               <line
-                x1="70"
-                y1={150 - trapHeight * 12}
-                x2="70"
-                y2="150"
+                x1={trapX(2)}
+                y1={trapY(trapHeight)}
+                x2={trapX(2)}
+                y2={trapY(0)}
                 stroke="#fbbf24"
-                strokeWidth="1.5"
-                strokeDasharray="3"
+                strokeWidth="2"
+                strokeDasharray="4"
               />
-              <text
-                x="57"
-                y={150 - (trapHeight * 12) / 2}
-                fill="#fbbf24"
-                fontSize="13"
-                textAnchor="end"
-              >
-                높이 {trapHeight}cm
+              <text {...ON_GRID} fill="#fbbf24" fontSize="15" textAnchor="end">
+                <tspan x={trapX(0) - 2} y={trapY(trapHeight / 2) - 3}>
+                  높이
+                </tspan>
+                <tspan x={trapX(0) - 2} y={trapY(trapHeight / 2) + 14}>
+                  {trapHeight}cm
+                </tspan>
               </text>
               <text
-                x={50 + 20 + (topBase * 12) / 2}
-                y={140 - trapHeight * 12}
+                {...ON_GRID}
+                x={trapX(2 + topBase / 2)}
+                y={trapY(trapHeight) - 10}
                 fill="#e2e8f0"
                 fontSize="15"
                 textAnchor="middle"
@@ -918,7 +977,8 @@ export const GeometryLab: React.FC = () => {
                 윗변 {topBase}cm
               </text>
               <text
-                x={50 + ((showTrapTwin ? bottomBase + topBase : bottomBase) * 12) / 2}
+                {...ON_GRID}
+                x={trapX((showTrapTwin ? bottomBase + topBase : bottomBase) / 2)}
                 y="168"
                 fill="#e2e8f0"
                 fontSize="15"
@@ -1005,73 +1065,68 @@ export const GeometryLab: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-slate-900 rounded-2xl p-6 flex flex-col items-center justify-center text-white">
+          <div className={PANEL}>
             <svg
-              viewBox="0 0 400 180"
+              viewBox="0 0 320 180"
               role="img"
               aria-label={`두 대각선이 ${diagonal1}cm, ${diagonal2}cm인 마름모${showRhombusBox ? '와 이를 둘러싼 직사각형' : ''}`}
-              className="w-full max-w-sm h-48"
+              className="w-full max-w-md"
             >
-              <defs>
-                <pattern id="rhombusGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-                  <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#334155" strokeWidth="0.5" />
-                </pattern>
-              </defs>
-              <rect width="400" height="180" fill="url(#rhombusGrid)" />
+              <CmGrid x={rhombusLeft} y={rhombusTop} cell={15} />
 
               {/* Rectangle around the rhombus: its sides are the two diagonals */}
               {showRhombusBox && (
-                <rect
-                  x={200 - diagonal1 * 7.5}
-                  y={90 - diagonal2 * 7.5}
-                  width={diagonal1 * 15}
-                  height={diagonal2 * 15}
-                  fill="#ec4899"
-                  fillOpacity="0.35"
-                  stroke="#fbcfe8"
-                  strokeWidth="2"
-                  strokeDasharray="4"
-                />
+                <>
+                  <polygon
+                    points={rhombusBox}
+                    fill="#ec4899"
+                    fillOpacity="0.7"
+                    stroke="#fbcfe8"
+                    strokeWidth="2"
+                    strokeDasharray="4"
+                  />
+                  <polygon points={rhombusBox} fill="url(#cmGridDark)" />
+                </>
               )}
               <polygon
-                points={`200,${90 - diagonal2 * 7.5} ${200 + diagonal1 * 7.5},90 200,${90 + diagonal2 * 7.5} ${200 - diagonal1 * 7.5},90`}
+                points={rhombus}
                 fill="#a855f7"
                 fillOpacity="0.8"
                 stroke="#d8b4fe"
                 strokeWidth="2"
               />
+              <polygon points={rhombus} fill="url(#cmGridDark)" />
               <line
-                x1={200 - diagonal1 * 7.5}
-                y1="90"
-                x2={200 + diagonal1 * 7.5}
-                y2="90"
+                x1={rhombusLeft}
+                y1={rhombusY}
+                x2={rhombusRight}
+                y2={rhombusY}
                 stroke="#fbbf24"
-                strokeWidth="1.5"
-                strokeDasharray="3"
+                strokeWidth="2"
+                strokeDasharray="4"
               />
               <line
-                x1="200"
-                y1={90 - diagonal2 * 7.5}
-                x2="200"
-                y2={90 + diagonal2 * 7.5}
+                x1={rhombusX}
+                y1={rhombusTop}
+                x2={rhombusX}
+                y2={rhombusBottom}
                 stroke="#fbbf24"
-                strokeWidth="1.5"
-                strokeDasharray="3"
+                strokeWidth="2"
+                strokeDasharray="4"
               />
               {/* Each label sits at one end of its own diagonal */}
-              <text
-                x={194 - diagonal1 * 7.5}
-                y="95"
-                fill="#fbbf24"
-                fontSize="14"
-                fontWeight="bold"
-                textAnchor="end"
-              >
-                한 대각선 {diagonal1}cm
+              <text {...ON_GRID} fill="#fbbf24" fontSize="14" fontWeight="bold" textAnchor="end">
+                <tspan x={rhombusLeft - 6} y={rhombusY - 3}>
+                  한 대각선
+                </tspan>
+                <tspan x={rhombusLeft - 6} y={rhombusY + 14}>
+                  {diagonal1}cm
+                </tspan>
               </text>
               <text
-                x="200"
-                y={82 - diagonal2 * 7.5}
+                {...ON_GRID}
+                x={rhombusX}
+                y={rhombusTop - 8}
                 fill="#fbbf24"
                 fontSize="14"
                 fontWeight="bold"
