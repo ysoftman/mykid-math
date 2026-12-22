@@ -8,6 +8,8 @@ const dir = preview ? 'dist' : 'public';
 const server = Bun.serve({
   hostname: 'localhost',
   port: 5173,
+  // Off by default since Bun 1.5, which would serve the bundle made at startup until a restart
+  development: !preview,
   routes: preview ? undefined : { '/': index },
   async fetch(req) {
     const { pathname } = new URL(req.url);
