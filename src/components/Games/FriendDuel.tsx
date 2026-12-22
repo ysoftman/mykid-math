@@ -185,10 +185,7 @@ export const FriendDuel: React.FC = () => {
     const winner = scores[0] === scores[1] ? null : scores[0] > scores[1] ? 0 : 1;
     return (
       <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200 text-center space-y-5">
-        <GameIcon
-          name={winner === null ? 'resultDuelDraw' : 'resultDuelWin'}
-          className="h-28 w-28"
-        />
+        <GameIcon name={winner === null ? 'resultDuelDraw' : 'resultBest'} className="h-28 w-28" />
         <h3 className="text-2xl font-black text-slate-800">
           {winner === null ? '무승부! 둘 다 최고예요!' : `${displayName(winner)} 승리!`}
         </h3>

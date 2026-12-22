@@ -31,10 +31,15 @@ import bannerSunset from '../assets/game/banner-sunset.webp';
 import blFloor from '../assets/game/bl-floor.webp';
 import blStack from '../assets/game/bl-stack.webp';
 import blViews from '../assets/game/bl-views.webp';
+import bossBarrel from '../assets/game/boss-barrel.webp';
+import bossBlocks from '../assets/game/boss-blocks.webp';
+import bossBox from '../assets/game/boss-box.webp';
 import bossDino from '../assets/game/boss-dino.webp';
 import bossDragon from '../assets/game/boss-dragon.webp';
+import bossKnight from '../assets/game/boss-knight.webp';
 import bossOni from '../assets/game/boss-oni.webp';
 import bossRobot from '../assets/game/boss-robot.webp';
+import bossWheel from '../assets/game/boss-wheel.webp';
 import bossZombie from '../assets/game/boss-zombie.webp';
 import coinChest from '../assets/game/coin-chest.webp';
 import dmBoard from '../assets/game/dm-board.webp';
@@ -283,6 +288,11 @@ export const GAME_ASSETS = {
   bossZombie,
   bossRobot,
   bossDino,
+  bossKnight,
+  bossBlocks,
+  bossBox,
+  bossWheel,
+  bossBarrel,
   badgeFirstStep,
   badgeStar,
   badgeHero,
