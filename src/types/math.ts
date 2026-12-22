@@ -10,6 +10,7 @@ export type TopicId =
   | 'decimalAdd'
   | 'polygons'
   | 'lineGraphs'
+  | 'moves'
   | 'mixedOps'
   | 'factors'
   | 'patterns'

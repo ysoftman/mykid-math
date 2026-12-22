@@ -18,6 +18,7 @@ import { generateGeometryProblem } from './geometry';
 import { generateGraphsProblem } from './graphs';
 import { generateLineGraphsProblem } from './lineGraphs';
 import { generateMixedOpsProblem } from './mixedOps';
+import { generateMovesProblem } from './moves';
 import { generateMulDivProblem } from './mulDiv';
 import { generatePatternsProblem } from './patterns';
 import { generatePolygonsProblem } from './polygons';
@@ -153,6 +154,17 @@ export const TOPICS: TopicInfo[] = [
       '시간에 따라 변하는 자료를 꺾은선그래프로 나타내고 변화가 큰 때와 작은 때를 찾으며 조사하지 않은 값을 짐작해요.',
     color: 'from-lime-700 to-green-800',
     accentColor: '#4d7c0f',
+  },
+  {
+    id: 'moves',
+    title: '평면도형의 이동',
+    grade: '4학년 2학기',
+    image: GAME_ASSETS.topicMoves,
+    badge: '도형 이동 조종사',
+    description:
+      '점을 위·아래·왼쪽·오른쪽으로 이동하고 평면도형을 밀고 뒤집고 돌리며 어떻게 바뀌는지 알아봐요.',
+    color: 'from-fuchsia-700 to-purple-800',
+    accentColor: '#a21caf',
   },
   {
     id: 'mixedOps',
@@ -426,6 +438,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generatePolygonsProblem(difficulty);
     case 'lineGraphs':
       return generateLineGraphsProblem(difficulty);
+    case 'moves':
+      return generateMovesProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':

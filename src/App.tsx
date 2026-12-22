@@ -22,6 +22,7 @@ import { GeometryLab } from './components/Lab/GeometryLab';
 import { GraphsLab } from './components/Lab/GraphsLab';
 import { LineGraphsLab } from './components/Lab/LineGraphsLab';
 import { MixedOpsLab } from './components/Lab/MixedOpsLab';
+import { MovesLab } from './components/Lab/MovesLab';
 import { MulDivLab } from './components/Lab/MulDivLab';
 import { PatternsLab } from './components/Lab/PatternsLab';
 import { PolygonsLab } from './components/Lab/PolygonsLab';
@@ -199,6 +200,7 @@ export const App: React.FC = () => {
             {selectedTopicId === 'decimalAdd' && <DecimalAddLab />}
             {selectedTopicId === 'polygons' && <PolygonsLab />}
             {selectedTopicId === 'lineGraphs' && <LineGraphsLab />}
+            {selectedTopicId === 'moves' && <MovesLab />}
             {selectedTopicId === 'mixedOps' && <MixedOpsLab />}
             {selectedTopicId === 'factors' && <FactorsLab />}
             {selectedTopicId === 'patterns' && <PatternsLab />}

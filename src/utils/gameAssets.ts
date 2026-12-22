@@ -231,6 +231,7 @@ export const GAME_ASSETS = {
   topicDecimalAdd: dmCubes,
   topicPolygons: labTiles,
   topicLineGraphs: ptTable,
+  topicMoves: symTurn,
   topicFactors,
   topicFractions,
   topicDecimals,

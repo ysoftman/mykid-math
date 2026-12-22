@@ -272,6 +272,11 @@ test('numbers stay small enough for mental math', () => {
     // relations
     '곱셈식의 배열에서 규칙 찾기': 999,
     '계산 결과 추측하기': 1_234_321,
+    // moves: degrees of a turn
+    '평면도형 돌리기': 270,
+    '돌린 각도 알아보기': 270,
+    '돌리기의 방향과 각도': 270,
+    '이동한 도형의 특징': 360,
   };
   const seen = new Set<string>();
   for (const topic of TOPICS) {
@@ -562,6 +567,7 @@ test('no shape subtopic takes over a run of back-to-back questions', () => {
     'triangles',
     'quads',
     'polygons',
+    'moves',
     'geometry',
     'symmetry',
     'solids',
@@ -633,6 +639,9 @@ test('only numbered choices are split over lines', () => {
     '평행한 직선 찾기': 3,
     '사각형의 성질': 3,
     '정다각형이 아닌 까닭': 3,
+    '이동 방법 알아보기': 3,
+    '이동한 도형의 특징': 3,
+    '무늬의 규칙 알아보기': 3,
     '변화가 가장 큰 때와 없는 때': 4,
   };
   const seen = new Set<string>();

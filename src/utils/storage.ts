@@ -140,6 +140,7 @@ const defaultStats: UserStats = {
     decimalAdd: { solvedCount: 0, correctCount: 0, stars: 0 },
     polygons: { solvedCount: 0, correctCount: 0, stars: 0 },
     lineGraphs: { solvedCount: 0, correctCount: 0, stars: 0 },
+    moves: { solvedCount: 0, correctCount: 0, stars: 0 },
     mixedOps: { solvedCount: 0, correctCount: 0, stars: 0 },
     factors: { solvedCount: 0, correctCount: 0, stars: 0 },
     patterns: { solvedCount: 0, correctCount: 0, stars: 0 },
@@ -368,6 +369,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicLineGraphs',
   },
   {
+    id: 'moves_master',
+    name: '도형 이동 조종사',
+    desc: '평면도형의 이동 문제를 5개 이상 맞혔어요!',
+    image: 'topicMoves',
+  },
+  {
     id: 'star_collector',
     name: '별자리 수집가',
     desc: '별을 20개 이상 모았어요!',
@@ -434,6 +441,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   decimal_add_master: (s) => s.topicProgress.decimalAdd.correctCount >= 5,
   polygons_master: (s) => s.topicProgress.polygons.correctCount >= 5,
   line_graphs_master: (s) => s.topicProgress.lineGraphs.correctCount >= 5,
+  moves_master: (s) => s.topicProgress.moves.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,
   combo_5: (s) => s.bestCombo >= 5,
