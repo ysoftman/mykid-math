@@ -140,6 +140,7 @@ const defaultStats: UserStats = {
     decimalMul: { solvedCount: 0, correctCount: 0, stars: 0 },
     solids: { solvedCount: 0, correctCount: 0, stars: 0 },
     averages: { solvedCount: 0, correctCount: 0, stars: 0 },
+    fractionDiv: { solvedCount: 0, correctCount: 0, stars: 0 },
     ratios: { solvedCount: 0, correctCount: 0, stars: 0 },
     graphs: { solvedCount: 0, correctCount: 0, stars: 0 },
     blocks: { solvedCount: 0, correctCount: 0, stars: 0 },
@@ -174,7 +175,7 @@ export const BADGE_DEFINITIONS: {
   {
     id: 'fraction_master',
     name: '분수 연금술사',
-    desc: '분수 연산 문제를 5개 이상 맞혔어요!',
+    desc: '분수의 덧셈·뺄셈·곱셈 문제를 5개 이상 맞혔어요!',
     image: 'topicFractions',
   },
   {
@@ -256,6 +257,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicRounding',
   },
   {
+    id: 'fraction_div_master',
+    name: '분수 나눔 요리사',
+    desc: '분수의 나눗셈 문제를 5개 이상 맞혔어요!',
+    image: 'topicFractionDiv',
+  },
+  {
     id: 'star_collector',
     name: '별자리 수집가',
     desc: '별을 20개 이상 모았어요!',
@@ -306,6 +313,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   blocks_master: (s) => s.topicProgress.blocks.correctCount >= 5,
   round_solids_master: (s) => s.topicProgress.roundSolids.correctCount >= 5,
   rounding_master: (s) => s.topicProgress.rounding.correctCount >= 5,
+  fraction_div_master: (s) => s.topicProgress.fractionDiv.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,
   combo_5: (s) => s.bestCombo >= 5,

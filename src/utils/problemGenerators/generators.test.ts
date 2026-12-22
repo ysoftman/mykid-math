@@ -165,8 +165,6 @@ test('problems are not trivial', () => {
         const [a, b] = (f.question.match(/\d+/g) ?? []).map(Number);
         expect(a % b && b % a).toBeTruthy();
       }
-      const q = generateProblem('fractions', difficulty);
-      if (q.subtopic === '분수의 나눗셈') expect(formatAnswer(q)).not.toBe('1');
       const r = generateProblem('ratios', difficulty);
       const [x, y] = (r.question.match(/(\d+) : (\d+)/) ?? []).slice(1).map(Number);
       if (r.subtopic === '비례배분') {
@@ -320,11 +318,7 @@ test('factor and fraction problems are not trivial', () => {
       const [a, b, c, d] = (q.question.match(/(\d+)\/(\d+)\D+(\d+)\/(\d+)/) ?? [])
         .slice(1)
         .map(Number);
-      if (q.subtopic === '분모가 같은 분수의 나눗셈') {
-        expect(b).toBe(d);
-        expect(c).toBeGreaterThan(1);
-      }
-      if (['분수의 나눗셈', '통분', '분수의 크기 비교'].includes(q.subtopic)) expect(b).not.toBe(d);
+      if (['통분', '분수의 크기 비교'].includes(q.subtopic)) expect(b).not.toBe(d);
       // Given fractions are in lowest terms ("1 - 3/4" has only one fraction and is skipped)
       if (q.subtopic === '분모가 같은 분수의 계산' && b) {
         expect(gcd(a, b)).toBe(1);
@@ -452,38 +446,21 @@ test('semicircle, prism base and folded paper answers follow from the question',
   }
 });
 
-test('fraction quotients, products and comparisons follow from the question', () => {
+test('products of three fractions follow from the question and always cancel', () => {
   for (const difficulty of DIFFICULTIES) {
     for (let i = 0; i < 3000; i++) {
       const p = generateProblem('fractions', difficulty);
-      // Only the expression after ':  ', so the 1 in '(1보다 크면 가분수로)' is skipped
-      const nums = (
-        p.question
-          .split(':  ')
-          .at(-1)
-          ?.match(/\d+(?:\.\d+)?/g) ?? []
-      ).map(Number);
-      const f = p.correctAnswer as { num: number; den: number };
-      if (p.subtopic === '자연수 ÷ 자연수') {
-        const [a, b] = nums;
-        expect(f.num * b).toBe(f.den * a);
-        expect(a % b).not.toBe(0);
-      } else if (p.subtopic === '세 분수의 곱셈') {
-        const [a, b, c, d, e, g] = nums;
+      if (p.subtopic === '세 분수의 곱셈') {
+        // Only the expression after ':  ', so the 1 in '(1보다 크면 가분수로)' is skipped
+        const [a, b, c, d, e, g] = (p.question.split(':  ').at(-1)?.match(/\d+/g) ?? []).map(
+          Number,
+        );
+        const f = p.correctAnswer as { num: number; den: number };
         expect(f.num * b * d * g).toBe(f.den * a * c * e);
         // Something always cancels, as in 1/2 × 2/3 × 3/4
         expect(gcd(a * c * e, b * d * g)).toBeGreaterThan(1);
-      } else if (p.subtopic === '대분수 ÷ 분수') {
-        const [w, a, b, c, d] = nums;
-        expect(f.num * b * c).toBe(f.den * (w * b + a) * d);
-      } else if (p.subtopic === '분수와 소수의 크기 비교') {
-        const [, n, d] = (p.question.match(/(\d+)\/(\d+)/) ?? []).map(Number);
-        const values = [n / d, Number(p.question.match(/\d+\.\d+/)?.[0])];
-        expect(values[0]).not.toBe(values[1]);
-        const pick = p.question.includes('큰') ? Math.max(...values) : Math.min(...values);
-        expect(Number(p.correctAnswer)).toBeCloseTo(pick, 9);
       }
-      // Dividing by 1/5 is "× 5", never "× 5/1"
+      // A whole number is "5", never "5/1"
       for (const e of p.explanations) expect(e.content).not.toMatch(/\d\/1(?!\d)/);
     }
   }
@@ -574,6 +551,7 @@ test('only numbered choices are split over lines', () => {
     '수직선을 보고 범위 말하기': 3,
     '알맞은 어림 방법 고르기': 3,
     '가능성을 말로 나타내기': 3,
+    '몫의 크기 비교': 3,
   };
   const seen = new Set<string>();
   for (const topic of TOPICS) {

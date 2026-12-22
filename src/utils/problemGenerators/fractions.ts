@@ -1,6 +1,7 @@
 import type { Difficulty, Problem } from '../../types/math';
 import {
   gcd,
+  getFactors,
   josa,
   lcm,
   pickOne,
@@ -11,7 +12,7 @@ import {
 import { KID_CALL } from '../profile';
 
 // Last explanation step: reduce num/den, show it as a whole number, or say it is already in lowest terms
-function lowestTermsStep(num: number, den: number): string {
+export function lowestTermsStep(num: number, den: number): string {
   const simplified = simplifyFraction(num, den);
   const frac = `${num}/${den}`;
   if (simplified.den === den) return `${josa(frac, '은')} 더 이상 약분되지 않는 기약분수예요.`;
@@ -20,55 +21,79 @@ function lowestTermsStep(num: number, den: number): string {
 }
 
 // Added to a question whose answer may pass 1, since the answer box takes no mixed number
-const OVER_ONE = '(1보다 크면 가분수로)';
+export const OVER_ONE = '(1보다 크면 가분수로)';
 
 // Shows how a mixed number becomes an improper fraction, with another example when 7/3 is the answer itself
-function mixedNumberExample(answer: { num: number; den: number }): string {
+export function mixedNumberExample(answer: { num: number; den: number }): string {
   return answer.num === 7 && answer.den === 3 ? '예: 1과 1/2 = 3/2' : '예: 2와 1/3 = 7/3';
 }
 
 // A proper fraction [num, den] in lowest terms with one of the given denominators
-function randomProperFraction(dens: number[]): [number, number] {
+export function randomProperFraction(dens: number[]): [number, number] {
   const den = pickOne(dens);
   return [randomNumerator(den), den];
 }
 
-// a/b ÷ c/d as a multiplication. Dividing by 1/d is multiplying by d, which textbooks do not write as d/1.
-function divideAsMultiplication(a: number, b: number, c: number, d: number) {
-  return c === 1
-    ? { multiplied: `${a}/${b} × ${d}`, product: `(${a} × ${d})/${b} = ${a * d}/${b}` }
-    : {
-        multiplied: `${a}/${b} × ${d}/${c}`,
-        product: `(${a} × ${d}) / (${b} × ${c}) = ${a * d}/${b * c}`,
-      };
-}
-
-export function generateFractionProblem(difficulty: Difficulty): Problem {
-  const type = pickOne([
+// In textbook order: 크기가 같은 분수·약분·통분, 크기 비교, 덧셈·뺄셈, 곱셈
+const TYPES = {
+  easy: [
+    'equivalent_fraction',
+    'simplify',
+    'common_factor',
+    'common_denominator',
+    'compare',
+    'same_den_add_sub',
+    'mixed_improper',
     'addition',
     'subtraction',
-    'multiplication',
-    'division',
-    'fraction_of_number',
-    'simplify',
     'mixed_addition',
-    'division_word',
     'mixed_subtraction',
     'fraction_times_natural',
-    'fraction_div_natural',
-    'whole_from_part',
-    'equivalent_fraction',
-    'same_den_add_sub',
+    'multiplication',
+    'fraction_of_number',
     'fraction_of_unit',
-    'mixed_improper',
-    'compare',
+  ],
+  medium: [
+    'equivalent_fraction',
+    'simplify',
+    'common_factor',
     'common_denominator',
-    'same_den_division',
-    'natural_div_natural',
+    'compare',
+    'addition',
+    'subtraction',
+    'mixed_addition',
+    'mixed_subtraction',
+    'three_add_sub',
+    'add_sub_word',
+    'fraction_times_natural',
+    'multiplication',
+    'fraction_of_number',
+    'fraction_of_unit',
+    'mixed_multiplication',
     'three_fraction_product',
-    'mixed_div_fraction',
-    'fraction_decimal_compare',
-  ]);
+  ],
+  hard: [
+    'equivalent_fraction',
+    'simplify',
+    'common_denominator',
+    'compare',
+    'addition',
+    'subtraction',
+    'mixed_addition',
+    'mixed_subtraction',
+    'three_add_sub',
+    'add_sub_word',
+    'fraction_times_natural',
+    'multiplication',
+    'fraction_of_number',
+    'fraction_of_unit',
+    'mixed_multiplication',
+    'three_fraction_product',
+  ],
+} as const;
+
+export function generateFractionProblem(difficulty: Difficulty): Problem {
+  const type = pickOne<(typeof TYPES)[Difficulty][number]>([...TYPES[difficulty]]);
   const id = `frac_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const unlikeDenominators =
     difficulty === 'easy'
@@ -111,6 +136,42 @@ export function generateFractionProblem(difficulty: Difficulty): Problem {
         {
           title: '2단계: 분자와 분모를 나누기',
           content: `${sn * m} ÷ ${m} = ${sn}, ${sd * m} ÷ ${m} = ${sd}이므로 ${sn}/${sd}입니다.`,
+        },
+      ],
+    };
+  }
+
+  if (type === 'common_factor') {
+    // 12/18 can be reduced by 2, 3 and 6, the common factors other than 1
+    const m = pickOne(difficulty === 'easy' ? [4, 6] : [6, 8, 10, 12]);
+    const den = pickOne(difficulty === 'easy' ? [2, 3, 4, 5] : [2, 3, 4, 5, 7]);
+    const num = randomNumerator(den);
+    const [a, b] = [num * m, den * m];
+    const usable = getFactors(m).filter((f) => f > 1);
+    const askCount = Math.random() < 0.5;
+    const frac = `${a}/${b}`;
+
+    return {
+      id,
+      topicId: 'fractions',
+      subtopic: '약분할 수 있는 수 찾기',
+      difficulty,
+      question: askCount
+        ? `${josa(frac, '을')} 약분하려고 합니다. 분모와 분자를 나눌 수 있는 수는 1을 빼고 모두 몇 개인가요?`
+        : `${josa(frac, '을')} 약분하려고 합니다. 분모와 분자를 나눌 수 있는 수 중에서 가장 큰 수는 얼마인가요?`,
+      hint: '약분할 때는 분모와 분자를 두 수의 공약수로 나누어요. 공약수에는 어떤 수가 있는지 찾아보세요.',
+      answerType: 'number',
+      correctAnswer: askCount ? usable.length : m,
+      explanations: [
+        {
+          title: '1단계: 분모와 분자의 공약수 찾기',
+          content: `${josa(b, '과')} ${a}의 공약수는 ${getFactors(m).join(', ')}입니다.`,
+        },
+        {
+          title: askCount ? '2단계: 1을 빼고 세기' : '2단계: 가장 큰 수 찾기',
+          content: askCount
+            ? `1로 나누면 분수가 그대로이므로 1을 빼면 ${usable.join(', ')}의 ${usable.length}개입니다.`
+            : `두 수의 최대공약수는 ${m}입니다. ${josa(m, '으로')} 약분하면 한 번에 기약분수 ${josa(`${num}/${den}`, '이')} 됩니다.`,
         },
       ],
     };
@@ -169,48 +230,6 @@ export function generateFractionProblem(difficulty: Difficulty): Problem {
     };
   }
 
-  if (type === 'division_word') {
-    const dens =
-      difficulty === 'easy'
-        ? [2, 3, 4, 5]
-        : difficulty === 'medium'
-          ? [3, 4, 5, 6, 8]
-          : [5, 6, 7, 8, 9];
-    const den = pickOne(dens);
-    const num = randomNumerator(den);
-    const count = difficulty === 'easy' ? randomInt(2, 6) : randomInt(4, 12);
-    const total = simplifyFraction(num * count, den);
-    const totalFrac = total.den === 1 ? `${total.num}` : `${total.num}/${total.den}`;
-    // A length over 1 reads as a mixed number, e.g. "3과 3/4"
-    const isMixed = total.den > 1 && total.num > total.den;
-    const totalText = isMixed
-      ? `${josa(Math.floor(total.num / total.den), '과')} ${total.num % total.den}/${total.den}`
-      : totalFrac;
-
-    return {
-      id,
-      topicId: 'fractions',
-      subtopic: '분수의 나눗셈 문장제',
-      difficulty,
-      context: '끈 자르기',
-      question: `${KID_CALL}는 길이가 ${totalText}m인 끈을 ${num}/${den}m씩 잘랐습니다. 모두 몇 도막이 되나요?`,
-      hint: `전체 길이를 한 도막의 길이로 나누면 돼요. ${isMixed ? '대분수를 가분수로 바꾼 다음, ' : '분수의 나눗셈은 '}나누는 분수의 분모와 분자를 바꾸어 곱해요!`,
-      answerType: 'number',
-      correctAnswer: count,
-      explanations: [
-        {
-          title: '1단계: 식 세우기',
-          content: `도막 수 = ${totalText} ÷ ${num}/${den}${isMixed ? ` = ${totalFrac} ÷ ${num}/${den}` : ''}`,
-        },
-        {
-          title: '2단계: 곱셈으로 바꾸어 계산하기',
-          // Dividing by 1/5 is multiplying by 5, written without a "/1"
-          content: `${totalFrac} × ${num === 1 ? den : `${den}/${num}`} = ${count}, 따라서 ${count}도막입니다.`,
-        },
-      ],
-    };
-  }
-
   if (type === 'fraction_times_natural') {
     const den = pickOne(unlikeDenominators);
     const num = randomNumerator(den);
@@ -236,74 +255,6 @@ export function generateFractionProblem(difficulty: Difficulty): Problem {
         {
           title: '2단계: 기약분수로 나타내기',
           content: lowestTermsStep(num * n, den),
-        },
-      ],
-    };
-  }
-
-  if (type === 'fraction_div_natural') {
-    const den = pickOne(unlikeDenominators);
-    const num = randomNumerator(den);
-    const n = randomInt(2, difficulty === 'easy' ? 4 : difficulty === 'medium' ? 6 : 9);
-    const quotient = simplifyFraction(num, den * n);
-
-    return {
-      id,
-      topicId: 'fractions',
-      subtopic: '분수 ÷ 자연수',
-      difficulty,
-      question: `다음 나눗셈을 계산하여 기약분수로 나타내세요:  ${num}/${den} ÷ ${n}`,
-      hint: `÷ ${josa(n, '은')} × 1/${n}과 같아요. 분모에 자연수를 곱해 보세요!`,
-      answerType: 'fraction',
-      correctAnswer: quotient,
-      explanations: [
-        {
-          title: '1단계: 곱셈으로 바꾸기',
-          content: `${num}/${den} ÷ ${n} = ${num}/${den} × 1/${n}`,
-        },
-        {
-          title: '2단계: 계산하기',
-          content: `${num}/${den} × 1/${n} = ${num}/${den * n}${quotient.den === den * n ? '' : ` = ${quotient.num}/${quotient.den}`}`,
-        },
-      ],
-    };
-  }
-
-  if (type === 'whole_from_part') {
-    const den = pickOne(
-      difficulty === 'easy'
-        ? [3, 4, 5]
-        : difficulty === 'medium'
-          ? [3, 4, 5, 6, 8]
-          : [5, 6, 7, 8, 9, 10],
-    );
-    const num = randomNumerator(den, 2);
-    const unit = randomInt(2, difficulty === 'easy' ? 6 : difficulty === 'medium' ? 10 : 15);
-    const part = num * unit;
-    const whole = den * unit;
-    const frac = `${num}/${den}`;
-
-    return {
-      id,
-      topicId: 'fractions',
-      subtopic: '어떤 수 구하기',
-      difficulty,
-      question: `어떤 수의 ${josa(frac, '은')} ${part}입니다. 어떤 수는 얼마인가요?`,
-      hint: `${josa(frac, '이')} ${part}이면 1/${den}은 얼마일지 먼저 생각해 보세요!`,
-      answerType: 'number',
-      correctAnswer: whole,
-      explanations: [
-        {
-          title: '1단계: 단위분수만큼의 크기 구하기',
-          content: `${josa(frac, '이')} ${part}이므로 1/${den}은 ${part} ÷ ${num} = ${unit}입니다.`,
-        },
-        {
-          title: '2단계: 전체 구하기',
-          content: `어떤 수는 1/${den}의 ${den}배이므로 ${unit} × ${den} = ${whole}입니다.`,
-        },
-        {
-          title: '다른 방법: 분수의 나눗셈',
-          content: `어떤 수 = ${part} ÷ ${frac} = ${part} × ${den}/${num} = ${whole}`,
         },
       ],
     };
@@ -552,10 +503,7 @@ export function generateFractionProblem(difficulty: Difficulty): Problem {
   }
 
   if (type === 'same_den_add_sub') {
-    const den = randomInt(
-      difficulty === 'easy' ? 3 : 4,
-      difficulty === 'easy' ? 6 : difficulty === 'medium' ? 9 : 12,
-    );
+    const den = randomInt(3, 6);
     const mode = pickOne(['add', 'sub', 'one'] as const);
     // Both given fractions are in lowest terms, as in the textbook; a sum may pass 1
     const n1 = mode === 'sub' ? randomNumerator(den, 2) : randomNumerator(den);
@@ -647,9 +595,9 @@ export function generateFractionProblem(difficulty: Difficulty): Problem {
   }
 
   if (type === 'mixed_improper') {
-    const den = randomInt(2, difficulty === 'easy' ? 5 : difficulty === 'medium' ? 8 : 9);
+    const den = randomInt(2, 5);
     const num = randomNumerator(den);
-    const whole = randomInt(1, difficulty === 'easy' ? 3 : difficulty === 'medium' ? 5 : 9);
+    const whole = randomInt(1, 3);
     const improper = whole * den + num;
     const toImproper = Math.random() < 0.5;
     const mixed = `${josa(whole, '과')} ${num}/${den}`;
@@ -776,272 +724,212 @@ export function generateFractionProblem(difficulty: Difficulty): Problem {
     };
   }
 
-  if (type === 'same_den_division') {
-    // Easy divides evenly to a whole number, hard never does, medium mixes both.
-    // Both fractions stay in lowest terms, and every denominator here has such a pair.
-    const wantWhole = difficulty === 'easy' || (difficulty === 'medium' && Math.random() < 0.5);
-    const den = pickOne(
-      difficulty === 'easy'
-        ? [5, 7, 9]
-        : difficulty === 'medium'
-          ? [7, 9, 10, 11]
-          : [8, 9, 10, 11, 12],
+  if (type === 'add_sub_word') {
+    const maxCommonDen = difficulty === 'medium' ? 24 : 40;
+    let first = randomProperFraction(unlikeDenominators);
+    let second = randomProperFraction(unlikeDenominators);
+    while (first[1] === second[1] || lcm(first[1], second[1]) > maxCommonDen) {
+      first = randomProperFraction(unlikeDenominators);
+      second = randomProperFraction(unlikeDenominators);
+    }
+    const isAdd = Math.random() < 0.5;
+    if (!isAdd && first[0] / first[1] < second[0] / second[1]) {
+      [first, second] = [second, first];
+    }
+    const [[n1, d1], [n2, d2]] = [first, second];
+    const [a, b] = [`${n1}/${d1}`, `${n2}/${d2}`];
+    const commonDen = lcm(d1, d2);
+    const [up1, up2] = [n1 * (commonDen / d1), n2 * (commonDen / d2)];
+    const resultNum = isAdd ? up1 + up2 : up1 - up2;
+    const op = isAdd ? '+' : '-';
+    const story = pickOne(
+      isAdd
+        ? [
+            {
+              context: '주스 만들기',
+              text: `포도 주스 ${a}L와 사과 주스 ${b}L를 섞었습니다. 섞은 주스는 모두 몇 L인지`,
+            },
+            {
+              context: '걸은 거리',
+              text: `${KID_CALL}는 오전에 ${a}km, 오후에 ${b}km를 걸었습니다. 하루 동안 걸은 거리는 모두 몇 km인지`,
+            },
+            {
+              context: '텃밭 가꾸기',
+              text: `감자를 어제는 ${a}kg, 오늘은 ${b}kg 캤습니다. 이틀 동안 캔 감자는 모두 몇 kg인지`,
+            },
+          ]
+        : [
+            {
+              context: '우유 마시기',
+              text: `우유 ${a}L 중에서 ${b}L를 마셨습니다. 남은 우유는 몇 L인지`,
+            },
+            {
+              context: '리본 자르기',
+              text: `리본 ${a}m 중에서 ${b}m를 잘라 썼습니다. 남은 리본은 몇 m인지`,
+            },
+            {
+              context: '거리 비교',
+              text: `집에서 학교까지는 ${a}km, 집에서 도서관까지는 ${b}km입니다. 학교는 도서관보다 몇 km 더 먼지`,
+            },
+          ],
     );
-    let num1 = randomNumerator(den, 2);
-    let num2 = randomNumerator(den, 2);
-    while (num2 >= num1 || (num1 % num2 === 0) !== wantWhole) {
-      num1 = randomNumerator(den, 2);
-      num2 = randomNumerator(den, 2);
-    }
-    const quotient = simplifyFraction(num1, num2);
-    const quotientText = quotient.den === 1 ? `${quotient.num}` : `${quotient.num}/${quotient.den}`;
 
     return {
       id,
       topicId: 'fractions',
-      subtopic: '분모가 같은 분수의 나눗셈',
+      subtopic: '분수의 덧셈과 뺄셈 문장제',
       difficulty,
-      // The quotient is always more than 1, and on easy always a whole number
-      question: `다음 분수의 나눗셈을 계산하여 기약분수로 나타내세요${difficulty === 'easy' ? '' : OVER_ONE}:  ${num1}/${den} ÷ ${num2}/${den}`,
-      hint: `분모가 같으면 분자끼리 나누면 돼요. ${josa(`${num1}/${den}`, '은')} 1/${den}이 ${num1}개, ${josa(`${num2}/${den}`, '은')} 1/${den}이 ${num2}개예요.`,
+      context: story.context,
+      question: `${story.text} 기약분수로 나타내세요${isAdd ? OVER_ONE : ''}.`,
+      hint: `${isAdd ? '모두 합한 양이므로 두 분수를 더해요' : '두 양의 차이므로 큰 분수에서 작은 분수를 빼요'}. 분모가 다르니 먼저 통분해 보세요!`,
       answerType: 'fraction',
-      correctAnswer: quotient,
+      correctAnswer: simplifyFraction(resultNum, commonDen),
       explanations: [
+        { title: '1단계: 식 세우기', content: `${a} ${op} ${b}` },
         {
-          title: '1단계: 분자끼리 나누기',
-          content: `분모가 같으므로 ${num1}/${den} ÷ ${num2}/${den} = ${num1} ÷ ${num2}입니다.`,
+          title: `2단계: 통분하여 ${isAdd ? '더하기' : '빼기'}`,
+          content: `${up1}/${commonDen} ${op} ${up2}/${commonDen} = ${resultNum}/${commonDen}`,
         },
-        {
-          title: '2단계: 계산하기',
-          content:
-            quotient.den === 1
-              ? `${num1} ÷ ${num2} = ${quotientText}`
-              : `${num1} ÷ ${num2} = ${num1}/${num2}${quotient.den === num2 ? '' : ` = ${quotientText}`}`,
-        },
+        { title: '3단계: 기약분수로 나타내기', content: lowestTermsStep(resultNum, commonDen) },
       ],
     };
   }
 
-  if (type === 'natural_div_natural') {
-    // Easy stays below 1, medium passes 1, hard needs reducing; a quotient is never a whole number
-    let a: number;
-    let b: number;
-    if (difficulty === 'hard') {
-      b = pickOne([4, 6, 8, 9, 10, 12]);
-      a = randomInt(2, b * 2 - 1);
-      while (gcd(a, b) === 1 || a % b === 0) a = randomInt(2, b * 2 - 1);
-    } else {
-      // "1 ÷ 3" is just the unit fraction, so easy starts at a numerator of 2
-      b = randomInt(3, difficulty === 'easy' ? 7 : 9);
-      a = difficulty === 'easy' ? randomNumerator(b, 2) : b + randomNumerator(b);
-    }
-    const unit = `1/${b}`;
-
-    return {
-      id,
-      topicId: 'fractions',
-      subtopic: '자연수 ÷ 자연수',
-      difficulty,
-      question: `다음 나눗셈의 몫을 기약분수로 나타내세요${difficulty === 'easy' ? '' : OVER_ONE}:  ${a} ÷ ${b}`,
-      hint: `1 ÷ ${b} = ${unit}이에요. ${a} ÷ ${josa(b, '은')} ${josa(unit, '이')} 몇 개일까요?`,
-      answerType: 'fraction',
-      correctAnswer: simplifyFraction(a, b),
-      explanations: [
-        {
-          title: '1단계: 몫을 분수로 나타내기',
-          content: `1 ÷ ${b} = ${unit}이므로 ${a} ÷ ${josa(b, '은')} ${josa(unit, '이')} ${a}개인 ${a}/${b}입니다.`,
-        },
-        {
-          title: '2단계: 기약분수로 나타내기',
-          content: lowestTermsStep(a, b),
-        },
-      ],
-    };
-  }
-
-  if (type === 'three_fraction_product') {
-    // As in 1/2 × 2/3 × 3/4, some numerator and denominator always cancel
-    const dens =
-      difficulty === 'easy'
-        ? [2, 3, 4, 5]
-        : difficulty === 'medium'
-          ? [2, 3, 4, 5, 6]
-          : [3, 4, 5, 6, 7, 8];
-    const maxDen = difficulty === 'easy' ? 40 : difficulty === 'medium' ? 90 : 160;
+  if (type === 'three_add_sub') {
+    // All three denominators share a small common one, e.g. 1/2 + 2/3 - 1/6
+    const commonDen = pickOne(difficulty === 'medium' ? [6, 8, 10, 12] : [12, 18, 20, 24]);
+    const dens = getFactors(commonDen).filter((d) => d > 1);
+    const signed = (op: string, n: number) => (op === '+' ? n : -n);
+    // Halves, thirds and sixths never leave anything after "- -", e.g. 5/6 - 1/2 - 1/3 = 0
+    const [op1, op2] = pickOne([
+      ['+', '+'],
+      ['+', '-'],
+      ['-', '+'],
+      ...(commonDen === 6 ? [] : [['-', '-']]),
+    ]);
     let fs: [number, number][] = [];
-    let productNum = 1;
-    let productDen = 1;
-    while (gcd(productNum, productDen) === 1 || productDen > maxDen) {
+    let ups: number[] = [];
+    let partial = 0;
+    let resultNum = 0;
+    // Neither the running total nor the result may drop to 0 or below
+    while (partial <= 0 || resultNum <= 0 || new Set(fs.map(([, d]) => d)).size < 3) {
       fs = [randomProperFraction(dens), randomProperFraction(dens), randomProperFraction(dens)];
-      productNum = fs.reduce((p, [n]) => p * n, 1);
-      productDen = fs.reduce((p, [, d]) => p * d, 1);
+      ups = fs.map(([n, d]) => n * (commonDen / d));
+      partial = ups[0] + signed(op1, ups[1]);
+      resultNum = partial + signed(op2, ups[2]);
     }
-    const expr = fs.map(([n, d]) => `${n}/${d}`).join(' × ');
+    const least = fs.reduce((l, [, d]) => lcm(l, d), 1);
+    const scale = commonDen / least;
+    const [u1, u2, u3] = ups.map((u) => u / scale);
+    const total = resultNum / scale;
+    const [f1, f2, f3] = fs.map(([n, d]) => `${n}/${d}`);
 
     return {
       id,
       topicId: 'fractions',
-      subtopic: '세 분수의 곱셈',
+      subtopic: '세 분수의 덧셈과 뺄셈',
       difficulty,
-      question: `다음 곱셈을 계산하여 기약분수로 나타내세요:  ${expr}`,
-      hint: `세 분수의 곱셈도 분자는 분자끼리, 분모는 분모끼리 곱해요. 약분할 수 있는 수끼리 먼저 약분하면 계산이 쉬워요!`,
+      question: `다음을 계산하여 기약분수로 나타내세요${OVER_ONE}:  ${f1} ${op1} ${f2} ${op2} ${f3}`,
+      hint: '세 분모의 최소공배수로 한꺼번에 통분한 다음, 앞에서부터 차례로 계산해 보세요.',
       answerType: 'fraction',
-      correctAnswer: simplifyFraction(productNum, productDen),
+      correctAnswer: simplifyFraction(total, least),
       explanations: [
         {
-          title: '1단계: 분자끼리, 분모끼리 곱하기',
-          content: `분자끼리 곱하면 ${fs.map(([n]) => n).join(' × ')} = ${productNum}, 분모끼리 곱하면 ${fs.map(([, d]) => d).join(' × ')} = ${productDen}이므로 ${productNum}/${productDen}입니다.`,
+          title: '1단계: 세 분수를 한꺼번에 통분하기',
+          content: `분모 ${fs.map(([, d]) => d).join(', ')}의 최소공배수는 ${least}이므로 ${u1}/${least} ${op1} ${u2}/${least} ${op2} ${u3}/${least}입니다.`,
         },
         {
-          title: '2단계: 기약분수로 나타내기',
-          content: lowestTermsStep(productNum, productDen),
+          title: '2단계: 앞에서부터 분자끼리 계산하기',
+          content: `${u1} ${op1} ${u2} ${op2} ${u3} = ${total}이므로 ${total}/${least}입니다.`,
         },
+        { title: '3단계: 기약분수로 나타내기', content: lowestTermsStep(total, least) },
       ],
     };
   }
 
-  if (type === 'mixed_div_fraction') {
-    // A mixed number over 1 divided by a fraction below 1 is always more than 1
-    const dens =
-      difficulty === 'easy'
-        ? [2, 3, 4]
-        : difficulty === 'medium'
-          ? [2, 3, 4, 5, 6]
-          : [3, 4, 5, 6, 8];
-    const maxWhole = difficulty === 'hard' ? 3 : 2;
-    // The product of the numerators stays small enough to work out in your head
-    const maxNum = difficulty === 'easy' ? 30 : difficulty === 'medium' ? 60 : 100;
-    let whole = randomInt(1, maxWhole);
-    let [num1, den1] = randomProperFraction(dens);
-    let [num2, den2] = randomProperFraction(dens);
-    while ((whole * den1 + num1) * den2 > maxNum) {
-      whole = randomInt(1, maxWhole);
-      [num1, den1] = randomProperFraction(dens);
-      [num2, den2] = randomProperFraction(dens);
-    }
-    const improper = whole * den1 + num1;
-    const mixed = `${josa(whole, '과')} ${num1}/${den1}`;
-    const { multiplied, product } = divideAsMultiplication(improper, den1, num2, den2);
-    const quotient = simplifyFraction(improper * den2, den1 * num2);
+  if (type === 'mixed_multiplication') {
+    const dens = difficulty === 'medium' ? [2, 3, 4, 5] : [2, 3, 4, 5, 6, 8];
+    const maxNum = difficulty === 'medium' ? 60 : 120;
+    // Medium multiplies by a proper fraction or a natural number, hard by another mixed number
+    const second = difficulty === 'hard' ? 'mixed' : pickOne(['proper', 'natural'] as const);
+    let whole1 = 1;
+    let whole2 = 0;
+    let [n1, d1] = randomProperFraction(dens);
+    let [n2, d2] = [0, 1];
+    let [top1, top2] = [0, 0];
+    do {
+      whole1 = randomInt(1, 3);
+      [n1, d1] = randomProperFraction(dens);
+      whole2 = second === 'proper' ? 0 : second === 'natural' ? randomInt(2, 6) : randomInt(1, 3);
+      [n2, d2] = second === 'natural' ? [0, 1] : randomProperFraction(dens);
+      [top1, top2] = [whole1 * d1 + n1, whole2 * d2 + n2];
+    } while (top1 * top2 > maxNum);
+    const mixed1 = `${josa(whole1, '과')} ${n1}/${d1}`;
+    const text2 =
+      second === 'mixed'
+        ? `${josa(whole2, '과')} ${n2}/${d2}`
+        : second === 'natural'
+          ? `${whole2}`
+          : `${n2}/${d2}`;
+    const product = simplifyFraction(top1 * top2, d1 * d2);
 
     return {
       id,
       topicId: 'fractions',
-      subtopic: '대분수 ÷ 분수',
+      subtopic: '대분수의 곱셈',
       difficulty,
-      question: `다음 나눗셈을 계산하여 기약분수로 나타내세요${OVER_ONE}:  ${mixed} ÷ ${num2}/${den2}`,
-      hint: `대분수를 가분수로 바꾼 다음, 나누는 분수의 분모와 분자를 바꾸어 곱해요. ${mixedNumberExample(quotient)}`,
+      question: `다음 곱셈을 계산하여 기약분수로 나타내세요${OVER_ONE}:  ${mixed1} × ${text2}`,
+      hint: `대분수는 반드시 가분수로 바꾼 다음 곱해요. ${mixedNumberExample(product)}`,
       answerType: 'fraction',
-      correctAnswer: quotient,
+      correctAnswer: product,
       explanations: [
         {
           title: '1단계: 대분수를 가분수로 바꾸기',
-          content: `${mixed} = ${improper}/${den1}`,
+          content: `${mixed1} = ${top1}/${d1}${second === 'mixed' ? `,  ${text2} = ${top2}/${d2}` : ''}`,
         },
         {
-          title: '2단계: 곱셈으로 바꾸어 계산하기',
-          content: `${improper}/${den1} ÷ ${num2}/${den2} = ${multiplied} = ${product}`,
+          title: '2단계: 분자끼리, 분모끼리 곱하기',
+          content:
+            second === 'natural'
+              ? `${top1}/${d1} × ${top2} = (${top1} × ${top2})/${d1} = ${top1 * top2}/${d1}`
+              : `${top1}/${d1} × ${top2}/${d2} = (${top1} × ${top2}) / (${d1} × ${d2}) = ${top1 * top2}/${d1 * d2}`,
         },
-        {
-          title: '3단계: 기약분수로 나타내기',
-          content: lowestTermsStep(improper * den2, den1 * num2),
-        },
+        { title: '3단계: 기약분수로 나타내기', content: lowestTermsStep(top1 * top2, d1 * d2) },
       ],
     };
   }
 
-  if (type === 'fraction_decimal_compare') {
-    // Denominators that turn into 10 or 100, as in 3/4 = 75/100 = 0.75
-    const den = pickOne(
-      difficulty === 'easy'
-        ? [2, 5]
-        : difficulty === 'medium'
-          ? [2, 4, 5, 20, 25]
-          : [4, 20, 25, 50],
-    );
-    const num = randomNumerator(den);
-    const to = 10 % den === 0 ? 10 : 100;
-    const value = (num * 100) / den; // in hundredths
-    // Easy compares tenths only; the closer the decimal, the harder
-    const spread = difficulty === 'easy' ? 30 : difficulty === 'medium' ? 20 : 9;
-    const randomOther = () => (difficulty === 'easy' ? randomInt(1, 9) * 10 : randomInt(1, 99));
-    let other = randomOther();
-    while (other === value || Math.abs(other - value) > spread) other = randomOther();
-    const frac = `${num}/${den}`;
-    const fracDecimal = value / 100;
-    const decimal = other / 100;
-    const fracFirst = Math.random() < 0.5;
-    const askBigger = Math.random() < 0.5;
-    const word = askBigger ? '큰' : '작은';
-    const fracWins = askBigger === value > other;
-    const [left, right] = fracFirst ? [fracDecimal, decimal] : [decimal, fracDecimal];
-
-    return {
-      id,
-      topicId: 'fractions',
-      subtopic: '분수와 소수의 크기 비교',
-      difficulty,
-      question: `두 수 ${fracFirst ? `${josa(frac, '과')} ${decimal}` : `${josa(decimal, '과')} ${frac}`} 중에서 더 ${word} 수를 소수로 쓰세요.`,
-      hint: `분모를 10이나 100으로 만들면 분수를 소수로 나타낼 수 있어요. 그다음 소수끼리 비교해 보세요.`,
-      answerType: 'number',
-      correctAnswer: fracWins ? fracDecimal : decimal,
-      explanations: [
-        {
-          title: '1단계: 분수를 소수로 나타내기',
-          content: `분모와 분자에 똑같이 ${josa(to / den, '을')} 곱하면 ${frac} = ${(num * to) / den}/${to} = ${fracDecimal}입니다.`,
-        },
-        {
-          title: '2단계: 소수끼리 비교하기',
-          content: `${left} ${left > right ? '>' : '<'} ${right}이므로 더 ${word} 수는 ${fracWins ? `${frac}, 소수로 쓰면 ${fracDecimal}` : decimal}입니다.`,
-        },
-      ],
-    };
+  // three_fraction_product
+  // As in 1/2 × 2/3 × 3/4, some numerator and denominator always cancel
+  const dens = difficulty === 'medium' ? [2, 3, 4, 5, 6] : [3, 4, 5, 6, 7, 8];
+  const maxDen = difficulty === 'medium' ? 90 : 160;
+  let fs: [number, number][] = [];
+  let productNum = 1;
+  let productDen = 1;
+  while (gcd(productNum, productDen) === 1 || productDen > maxDen) {
+    fs = [randomProperFraction(dens), randomProperFraction(dens), randomProperFraction(dens)];
+    productNum = fs.reduce((p, [n]) => p * n, 1);
+    productDen = fs.reduce((p, [, d]) => p * d, 1);
   }
-
-  // Division
-  const divisionDenominators =
-    difficulty === 'easy'
-      ? [3, 4, 5]
-      : difficulty === 'medium'
-        ? [3, 4, 5, 6, 8]
-        : [5, 6, 8, 9, 10];
-  const den1 = pickOne(divisionDenominators);
-  const num1 = randomNumerator(den1, 2);
-  // Equal denominators belong to '분모가 같은 분수의 나눗셈', where the numerators are simply divided
-  let den2 = pickOne(divisionDenominators);
-  while (den2 === den1) den2 = pickOne(divisionDenominators);
-  const num2 = randomNumerator(den2);
-
-  // num1/den1 ÷ num2/den2 = num1/den1 × den2/num2
-  const divNum = num1 * den2;
-  const divDen = den1 * num2;
-  const simplified = simplifyFraction(divNum, divDen);
-  const { multiplied, product } = divideAsMultiplication(num1, den1, num2, den2);
+  const expr = fs.map(([n, d]) => `${n}/${d}`).join(' × ');
 
   return {
     id,
     topicId: 'fractions',
-    subtopic: '분수의 나눗셈',
+    subtopic: '세 분수의 곱셈',
     difficulty,
-    question: `다음 분수의 나눗셈을 계산하여 기약분수로 나타내세요${OVER_ONE}:  ${num1}/${den1} ÷ ${num2}/${den2}`,
-    hint:
-      num2 === 1
-        ? `÷ ${josa(`1/${den2}`, '은')} × ${josa(den2, '과')} 같아요. 나눗셈을 곱셈으로 바꾸어 계산해 보세요!`
-        : `나눗셈을 곱셈으로 바꾸고, 나누는 분수 ${num2}/${den2}의 분모와 분자를 바꾸어 곱해요!`,
+    question: `다음 곱셈을 계산하여 기약분수로 나타내세요:  ${expr}`,
+    hint: `세 분수의 곱셈도 분자는 분자끼리, 분모는 분모끼리 곱해요. 약분할 수 있는 수끼리 먼저 약분하면 계산이 쉬워요!`,
     answerType: 'fraction',
-    correctAnswer: { num: simplified.num, den: simplified.den },
+    correctAnswer: simplifyFraction(productNum, productDen),
     explanations: [
       {
-        title: '1단계: 나눗셈을 곱셈으로 바꾸기',
-        content: `${num1}/${den1} ÷ ${num2}/${den2} = ${multiplied}`,
+        title: '1단계: 분자끼리, 분모끼리 곱하기',
+        content: `분자끼리 곱하면 ${fs.map(([n]) => n).join(' × ')} = ${productNum}, 분모끼리 곱하면 ${fs.map(([, d]) => d).join(' × ')} = ${productDen}이므로 ${productNum}/${productDen}입니다.`,
       },
       {
-        title: '2단계: 곱셈 계산',
-        content: product,
-      },
-      {
-        title: '3단계: 기약분수로 나타내기',
-        content: lowestTermsStep(divNum, divDen),
+        title: '2단계: 기약분수로 나타내기',
+        content: lowestTermsStep(productNum, productDen),
       },
     ],
   };

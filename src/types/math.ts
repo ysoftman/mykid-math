@@ -10,6 +10,7 @@ export type TopicId =
   | 'decimalMul'
   | 'solids'
   | 'averages'
+  | 'fractionDiv'
   | 'ratios'
   | 'graphs'
   | 'blocks'

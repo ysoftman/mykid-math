@@ -8,9 +8,9 @@ import { Fraction } from '../MathText';
 import { LabGuide } from './LabGuide';
 
 export const FractionsLab: React.FC = () => {
-  const [mode, setMode] = useState<'addition' | 'multiplication'>('addition');
+  const [mode, setMode] = useState<'addition' | 'subtraction' | 'multiplication'>('addition');
 
-  // Addition mode state
+  // Addition and subtraction share these two fractions
   const [den1, setDen1] = useState<number>(2);
   const [num1, setNum1] = useState<number>(1);
   const [den2, setDen2] = useState<number>(3);
@@ -23,15 +23,27 @@ export const FractionsLab: React.FC = () => {
   const [mDen2, setMDen2] = useState<number>(4);
   const [mNum2, setMNum2] = useState<number>(3);
 
-  // Addition calculations
+  // Addition and subtraction calculations
+  const isAdd = mode === 'addition';
   const commonDen = lcm(den1, den2);
   const unifiedNum1 = num1 * (commonDen / den1);
   const unifiedNum2 = num2 * (commonDen / den2);
-  const totalNum = unifiedNum1 + unifiedNum2;
-  const simplifiedSum = simplifyFraction(totalNum, commonDen);
-  // With a common denominator the numerators alone compare and divide
+  // With a common denominator the numerators alone compare
   const comparison = unifiedNum1 > unifiedNum2 ? '>' : unifiedNum1 < unifiedNum2 ? '<' : '=';
-  const quotient = simplifyFraction(unifiedNum1, unifiedNum2);
+  // Subtraction always takes the smaller fraction from the bigger one
+  const swap = !isAdd && unifiedNum1 < unifiedNum2;
+  const [left, right] = swap
+    ? [
+        { num: num2, den: den2, unified: unifiedNum2 },
+        { num: num1, den: den1, unified: unifiedNum1 },
+      ]
+    : [
+        { num: num1, den: den1, unified: unifiedNum1 },
+        { num: num2, den: den2, unified: unifiedNum2 },
+      ];
+  const op = isAdd ? '+' : '-';
+  const resultNum = isAdd ? left.unified + right.unified : left.unified - right.unified;
+  const simplifiedResult = simplifyFraction(resultNum, commonDen);
   // Below the lg breakpoint a bar of more than 12 cells is too narrow for each 1/n label
   const cellLabel = (cells: number) => (cells > 12 ? 'hidden lg:inline' : undefined);
 
@@ -54,45 +66,42 @@ export const FractionsLab: React.FC = () => {
             분수 시각화 실험실
           </h3>
           <p className="text-sm text-slate-500 mt-1">
-            분수를 눈으로 쪼개고 맞춰보며 통분과 곱셈의 원리를 발견해요.
+            분수를 눈으로 쪼개고 맞춰보며 통분과 덧셈·뺄셈, 크기 비교, 곱셈의 원리를 발견해요.
           </p>
         </div>
 
         <div className="flex flex-wrap bg-slate-100 p-1 rounded-2xl gap-1">
-          <button
-            onClick={() => {
-              sound.playPop();
-              setMode('addition');
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
-              mode === 'addition'
-                ? 'bg-white text-indigo-700 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <GameIcon name="labFractionAdd" />
-            통분과 덧셈
-          </button>
-          <button
-            onClick={() => {
-              sound.playPop();
-              setMode('multiplication');
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
-              mode === 'multiplication'
-                ? 'bg-white text-indigo-700 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <GameIcon name="labFractionMul" />
-            곱셈 (면적 모델)
-          </button>
+          {(
+            [
+              ['addition', 'labFractionAdd', '통분과 덧셈'],
+              ['subtraction', 'labTiles', '통분과 뺄셈'],
+              ['multiplication', 'labFractionMul', '곱셈 (면적 모델)'],
+            ] as const
+          ).map(([id, icon, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={mode === id}
+              onClick={() => {
+                sound.playPop();
+                setMode(id);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
+                mode === id
+                  ? 'bg-white text-indigo-700 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <GameIcon name={icon} />
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
       <LabGuide />
 
-      {mode === 'addition' ? (
+      {mode !== 'multiplication' ? (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Fraction 1 Controls */}
@@ -244,6 +253,70 @@ export const FractionsLab: React.FC = () => {
               </div>
             </div>
 
+            {isUnified && (
+              <div>
+                <div className="text-xs font-bold text-slate-600 mb-1">
+                  {isAdd ? (
+                    '두 막대의 색칠한 칸을 이어 붙이기'
+                  ) : (
+                    <>
+                      큰 분수에서 작은 분수만큼 <span className="text-rose-700">× 표시</span>로 덜어
+                      내기
+                    </>
+                  )}
+                </div>
+                <div
+                  role="img"
+                  aria-label={
+                    isAdd
+                      ? `${left.unified}칸과 ${right.unified}칸을 이으면 ${resultNum}칸`
+                      : `${left.unified}칸에서 ${right.unified}칸을 덜어 내면 ${resultNum}칸`
+                  }
+                  className="space-y-1.5"
+                >
+                  {/* A sum over 1 runs on into a second bar */}
+                  {Array.from({ length: isAdd ? Math.ceil(resultNum / commonDen) : 1 }).map(
+                    (_, row) => (
+                      <div
+                        key={row}
+                        className="h-9 w-full bg-slate-200 rounded-lg overflow-hidden flex border border-slate-300"
+                      >
+                        {Array.from({ length: commonDen }).map((_, idx) => {
+                          const cell = row * commonDen + idx;
+                          const removed = !isAdd && cell >= resultNum && cell < left.unified;
+                          const color = removed
+                            ? 'bg-rose-100 text-rose-700'
+                            : cell >= resultNum
+                              ? 'bg-white'
+                              : isAdd && cell >= left.unified
+                                ? 'bg-indigo-600'
+                                : swap
+                                  ? 'bg-indigo-600'
+                                  : 'bg-blue-700';
+                          return (
+                            <div
+                              key={idx}
+                              className={`flex-1 min-w-0 border-r border-slate-300 last:border-r-0 flex items-center justify-center text-xs font-bold transition-all duration-300 ${color}`}
+                            >
+                              {removed && (
+                                <span
+                                  className={
+                                    commonDen > 12 ? 'text-[0.6rem] lg:text-xs' : undefined
+                                  }
+                                >
+                                  ×
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ),
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
               <button
                 onClick={() => {
@@ -265,32 +338,36 @@ export const FractionsLab: React.FC = () => {
               </button>
 
               <div className="text-sm font-bold text-slate-800 bg-white px-4 py-2 rounded-xl border border-slate-200">
-                합계:{' '}
+                {isAdd ? '합' : '차'}:{' '}
                 <span className="text-blue-700">
-                  <Fraction num={num1} den={den1} /> + <Fraction num={num2} den={den2} /> ={' '}
+                  <Fraction num={left.num} den={left.den} /> {op}{' '}
+                  <Fraction num={right.num} den={right.den} /> ={' '}
                 </span>
                 {isUnified && den1 !== den2 && (
                   <span className="text-slate-600">
-                    <Fraction num={unifiedNum1} den={commonDen} /> +{' '}
-                    <Fraction num={unifiedNum2} den={commonDen} /> ={' '}
-                    {simplifiedSum.den !== commonDen && (
+                    <Fraction num={left.unified} den={commonDen} /> {op}{' '}
+                    <Fraction num={right.unified} den={commonDen} /> ={' '}
+                    {resultNum > 0 && simplifiedResult.den !== commonDen && (
                       <>
-                        <Fraction num={totalNum} den={commonDen} /> ={' '}
+                        <Fraction num={resultNum} den={commonDen} /> ={' '}
                       </>
                     )}
                   </span>
                 )}
                 <span className="text-indigo-700 font-extrabold text-base">
-                  {simplifiedSum.den === 1 ? (
-                    simplifiedSum.num
+                  {simplifiedResult.den === 1 ? (
+                    simplifiedResult.num
                   ) : (
-                    <Fraction num={simplifiedSum.num} den={simplifiedSum.den} />
+                    <Fraction num={simplifiedResult.num} den={simplifiedResult.den} />
                   )}
                 </span>
-                {simplifiedSum.den > 1 && simplifiedSum.num > simplifiedSum.den && (
+                {simplifiedResult.den > 1 && simplifiedResult.num > simplifiedResult.den && (
                   <span className="text-xs text-slate-500 ml-1">
-                    (대분수: {Math.floor(simplifiedSum.num / simplifiedSum.den)}
-                    <Fraction num={simplifiedSum.num % simplifiedSum.den} den={simplifiedSum.den} />
+                    (대분수: {Math.floor(simplifiedResult.num / simplifiedResult.den)}
+                    <Fraction
+                      num={simplifiedResult.num % simplifiedResult.den}
+                      den={simplifiedResult.den}
+                    />
                     )
                   </span>
                 )}
@@ -300,7 +377,7 @@ export const FractionsLab: React.FC = () => {
             {isUnified && (
               <div className="text-sm text-slate-700 bg-white px-4 py-3 rounded-xl border border-slate-200 space-y-1">
                 <div className="font-bold text-slate-800">
-                  통분하면 분자끼리 크기를 비교하고 나눌 수도 있어요
+                  통분하면 분자끼리 크기를 비교할 수 있어요
                 </div>
                 {/* Each "a op b" stays on one line on a narrow screen */}
                 <div>
@@ -318,35 +395,6 @@ export const FractionsLab: React.FC = () => {
                     <Fraction num={num1} den={den1} /> {comparison}{' '}
                     <Fraction num={num2} den={den2} />
                   </span>
-                </div>
-                <div>
-                  나눗셈:{' '}
-                  <span className="whitespace-nowrap">
-                    <Fraction num={num1} den={den1} /> ÷ <Fraction num={num2} den={den2} /> =
-                  </span>{' '}
-                  {den1 !== den2 && (
-                    <>
-                      <span className="whitespace-nowrap">
-                        <Fraction num={unifiedNum1} den={commonDen} /> ÷{' '}
-                        <Fraction num={unifiedNum2} den={commonDen} /> =
-                      </span>{' '}
-                    </>
-                  )}
-                  <span className="whitespace-nowrap">
-                    {unifiedNum1} ÷ {unifiedNum2} =
-                  </span>{' '}
-                  {quotient.den === 1 ? (
-                    quotient.num
-                  ) : (
-                    <>
-                      {quotient.den !== unifiedNum2 && (
-                        <>
-                          <Fraction num={unifiedNum1} den={unifiedNum2} /> ={' '}
-                        </>
-                      )}
-                      <Fraction num={quotient.num} den={quotient.den} />
-                    </>
-                  )}
                 </div>
               </div>
             )}

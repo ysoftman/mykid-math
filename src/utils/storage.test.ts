@@ -218,7 +218,10 @@ test('old saves without new fields still work', () => {
   expect(buyItem('hat_cap')).toBe(true);
 });
 
-const NEW_UNIT_BADGES: [TopicId, string][] = [['rounding', 'rounding_master']];
+const NEW_UNIT_BADGES: [TopicId, string][] = [
+  ['rounding', 'rounding_master'],
+  ['fractionDiv', 'fraction_div_master'],
+];
 
 test.each(NEW_UNIT_BADGES)(
   'a save from before %s existed still loads and earns %s',

@@ -235,6 +235,7 @@ export const GAME_ASSETS = {
   blFloor,
   topicRoundSolids,
   topicRounding: uiTarget,
+  topicFractionDiv: labTiles,
   rsCylinder,
   rsCone,
   rsSphere,

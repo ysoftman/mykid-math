@@ -5,6 +5,7 @@ import { generateBlocksProblem } from './blocks';
 import { generateDecimalMulProblem } from './decimalMul';
 import { generateDecimalProblem } from './decimals';
 import { generateFactorProblem } from './factors';
+import { generateFractionDivProblem } from './fractionDiv';
 import { generateFractionProblem } from './fractions';
 import { generateGeometryProblem } from './geometry';
 import { generateGraphsProblem } from './graphs';
@@ -52,12 +53,12 @@ export const TOPICS: TopicInfo[] = [
   },
   {
     id: 'fractions',
-    title: '분수의 덧셈·뺄셈·곱셈·나눗셈',
-    grade: '5~6학년',
+    title: '분수의 덧셈·뺄셈·곱셈',
+    grade: '5학년 1~2학기',
     image: GAME_ASSETS.topicFractions,
     badge: '분수 연금술사',
     description:
-      '크기가 같은 분수, 약분과 통분, 크기 비교부터 분수의 덧셈·뺄셈·곱셈·나눗셈까지 그림으로 보며 정복해요.',
+      '크기가 같은 분수, 약분과 통분, 크기 비교부터 분수의 덧셈·뺄셈·곱셈까지 그림으로 보며 정복해요.',
     color: 'from-blue-500 to-indigo-600',
     accentColor: '#3b82f6',
   },
@@ -135,6 +136,17 @@ export const TOPICS: TopicInfo[] = [
     description: '자료의 평균을 구하고 비교·활용하며 일이 일어날 가능성을 말과 수로 나타내요.',
     color: 'from-green-500 to-lime-600',
     accentColor: '#22c55e',
+  },
+  {
+    id: 'fractionDiv',
+    title: '분수의 나눗셈',
+    grade: '6학년 1~2학기',
+    image: GAME_ASSETS.topicFractionDiv,
+    badge: '분수 나눔 요리사',
+    description:
+      '자연수와 분수를 똑같이 나누고 덜어 내며 분수의 나눗셈을 분수의 곱셈으로 바꾸어 계산하는 까닭을 알아봐요.',
+    color: 'from-red-500 to-rose-600',
+    accentColor: '#ef4444',
   },
   {
     id: 'ratios',
@@ -221,6 +233,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateSolidsProblem(difficulty);
     case 'averages':
       return generateAveragesProblem(difficulty);
+    case 'fractionDiv':
+      return generateFractionDivProblem(difficulty);
     case 'ratios':
       return generateRatioProblem(difficulty);
     case 'graphs':

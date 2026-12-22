@@ -35,22 +35,30 @@ export const MathText: React.FC<{ text: string }> = ({ text }) => {
         parts.push(line);
       });
   let last = 0;
-  for (const m of text.matchAll(FRACTION)) {
-    plain(last, m.index);
+  const found = [...text.matchAll(FRACTION)];
+  found.forEach((m, i) => {
+    // A line can break on either side of a stacked fraction even without a space, which would leave
+    // "1과 4/5" as "1" and "4/5" on two lines, so the fraction stays with everything touching it
+    const end = m.index + m[0].length;
+    const lead = text.slice(last, m.index).match(/\S*$/)?.[0] ?? '';
+    const tail = text.slice(end, found[i + 1]?.index).match(/^\S*/)?.[0] ?? '';
+    plain(last, m.index - lead.length);
     parts.push(
-      m[1] ? (
-        <span key={m.index}>
-          {m[1]}
+      <span key={m.index} className="whitespace-nowrap">
+        {lead}
+        {m[1]}
+        {m[1] ? (
           <Fraction num={m[2]} den={m[3]} />
-        </span>
-      ) : m[4] ? (
-        <Fraction key={m.index} num={m[4]} den={m[5]} />
-      ) : (
-        <Fraction key={m.index} num={m[6]} den={m[7] ?? m[8]} />
-      ),
+        ) : m[4] ? (
+          <Fraction num={m[4]} den={m[5]} />
+        ) : (
+          <Fraction num={m[6]} den={m[7] ?? m[8]} />
+        )}
+        {tail}
+      </span>,
     );
-    last = m.index + m[0].length;
-  }
+    last = end + tail.length;
+  });
   plain(last);
   return <>{parts}</>;
 };
