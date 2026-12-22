@@ -156,6 +156,9 @@ export const FractionsLab: React.FC = () => {
                 <div className="flex-1">
                   <div className="text-xs text-slate-500 mb-1">분자: {num1}</div>
                   <input
+                    // The browser lowers the value by itself when max drops, and React, not knowing, would then
+                    // ignore a drag back to the old value. A new max starts a new input, here and below.
+                    key={den1}
                     type="range"
                     min="1"
                     max={den1 - 1}
@@ -197,6 +200,7 @@ export const FractionsLab: React.FC = () => {
                 <div className="flex-1">
                   <div className="text-xs text-slate-500 mb-1">분자: {num2}</div>
                   <input
+                    key={den2}
                     type="range"
                     min="1"
                     max={den2 - 1}
@@ -439,6 +443,7 @@ export const FractionsLab: React.FC = () => {
                 <div className="flex-1">
                   <div className="text-xs text-slate-500 mb-1">분자: {mNum1}</div>
                   <input
+                    key={mDen1}
                     type="range"
                     min="1"
                     max={mDen1 - 1}
@@ -475,6 +480,7 @@ export const FractionsLab: React.FC = () => {
                 <div className="flex-1">
                   <div className="text-xs text-slate-500 mb-1">분자: {mNum2}</div>
                   <input
+                    key={mDen2}
                     type="range"
                     min="1"
                     max={mDen2 - 1}

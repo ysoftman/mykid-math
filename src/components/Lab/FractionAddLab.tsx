@@ -42,6 +42,9 @@ const Slider: React.FC<{
       <span>{value}</span>
     </span>
     <input
+      // The browser lowers the value by itself when max drops, and React, not knowing, would then ignore a
+      // drag back to the old value. A new max starts a new input.
+      key={max}
       type="range"
       min={min}
       max={max}
