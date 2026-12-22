@@ -10,6 +10,7 @@ import {
   getAttendanceStreak,
   importData,
   SHOP_ITEMS,
+  todayKey,
 } from '../utils/storage';
 import { DailyMission } from './DailyMission';
 import { GameIcon } from './GameIcon';
@@ -113,7 +114,7 @@ export const Roadmap: React.FC<RoadmapProps> = ({
     const url = URL.createObjectURL(new Blob([exportData()], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `mykid-math-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `mykid-math-${todayKey()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -207,8 +208,10 @@ export const Roadmap: React.FC<RoadmapProps> = ({
                 className="w-9 h-9 object-contain"
                 draggable={false}
               />
-              <span className="text-3xl font-black">{currentStars}</span>
-              <span className="text-xs text-white/90">별 보유</span>
+              <div>
+                <div className="text-xs text-white/90">지금까지 모은 별</div>
+                <div className="text-3xl font-black">{currentStars}</div>
+              </div>
             </div>
             <div
               role="progressbar"

@@ -387,3 +387,81 @@ test('importData rejects wrong version, app and shape', () => {
   }
   expect(() => importData('not json')).toThrow();
 });
+
+const NOTE = {
+  id: 'wrong_1',
+  problem: {
+    id: 'fractions_1',
+    topicId: 'fractions',
+    subtopic: '분수의 덧셈',
+    difficulty: 'easy',
+    question: '1/5 + 2/5는 얼마인가요?',
+    hint: '분모가 같으면 분자끼리 더해요.',
+    answerType: 'fraction',
+    correctAnswer: { num: 3, den: 5 },
+    explanations: [{ title: '1단계', content: '1 + 2 = 3이므로 3/5이에요.' }],
+  },
+  userAnswer: '3/10',
+  solvedAt: '2026. 10. 7.',
+};
+
+test('importData rejects damaged fields and keeps the current records', () => {
+  recordProblemResult('factors', true);
+  const good = JSON.parse(exportData());
+  const before = [...store];
+  const withStats = (stats: object) => ({ ...good, stats: { ...good.stats, ...stats } });
+  const withProblem = (problem: object) => ({
+    ...good,
+    wrongNotes: [NOTE, { ...NOTE, problem: { ...NOTE.problem, ...problem } }],
+  });
+  const cases = {
+    'badges null': withStats({ badges: null }),
+    'badges of objects': withStats({ badges: [{}] }),
+    'topicProgress null': withStats({ topicProgress: null }),
+    'topicProgress list': withStats({ topicProgress: [] }),
+    'one unit null': withStats({ topicProgress: { ...good.stats.topicProgress, fractions: null } }),
+    'one unit without counts': withStats({ topicProgress: { fractions: {} } }),
+    'attendance null': withStats({ attendance: null }),
+    'daily null': withStats({ daily: null }),
+    'level text': withStats({ level: '3' }),
+    'inventory count object': withStats({ inventory: { shield: {} } }),
+    'note null': { ...good, wrongNotes: [null] },
+    'note without a problem': { ...good, wrongNotes: [{ foo: 1 }] },
+    'note answer number': { ...good, wrongNotes: [{ ...NOTE, userAnswer: 3 }] },
+    'question number': withProblem({ question: 3 }),
+    'fraction answer null': withProblem({ correctAnswer: null }),
+    'explanations null': withProblem({ explanations: null }),
+    'explanation null': withProblem({ explanations: [null] }),
+    'visual null': withProblem({ visual: null }),
+  };
+  for (const [name, bad] of Object.entries(cases)) {
+    expect(() => importData(JSON.stringify(bad)), name).toThrow('Invalid backup file');
+    expect([...store], name).toEqual(before);
+  }
+});
+
+const FIRST_UNITS: TopicId[] = ['factors', 'fractions', 'decimals', 'geometry', 'ratios'];
+const FOURTEEN_UNITS = TOPICS.map((t) => t.id).filter(
+  (id) => !NEW_UNIT_BADGES.some(([unit]) => unit === id),
+);
+
+test.each([
+  ['the first 5 units', FIRST_UNITS, {}],
+  ['14 units', FOURTEEN_UNITS, { spentStars: 5, equipped: { hat: 'hat_cap' }, inventory: {} }],
+])('importData accepts an old backup with %s', (_, units, extra) => {
+  const progress = { solvedCount: 6, correctCount: 5, stars: 10 };
+  const stats = {
+    totalSolved: 30,
+    totalCorrect: 25,
+    stars: 50,
+    level: 6,
+    badges: ['first_step'],
+    topicProgress: Object.fromEntries(units.map((id) => [id, progress])),
+    ...extra,
+  };
+  importData(JSON.stringify({ app: 'mykid-math', version: 1, stats, wrongNotes: [NOTE] }));
+  const s = getStats();
+  expect(s).toMatchObject(stats);
+  expect(s.topicProgress.circle).toEqual({ solvedCount: 0, correctCount: 0, stars: 0 });
+  expect(getWrongNotes()).toEqual([NOTE] as ReturnType<typeof getWrongNotes>);
+});

@@ -579,14 +579,57 @@ export function exportData(): string {
   );
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const allAre = (type: 'string' | 'number', values: unknown[]) =>
+  values.every((v) => typeof v === type);
+
+// Same types as the default stats; a missing key is fine because older backups lack newer fields and units
+function fitsDefault(value: unknown, sample: unknown): boolean {
+  if (Array.isArray(sample)) return Array.isArray(value) && allAre('string', value);
+  if (!isObject(sample)) return typeof value === typeof sample;
+  return (
+    isObject(value) &&
+    Object.keys(sample).every((k) => !(k in value) || fitsDefault(value[k], sample[k]))
+  );
+}
+
+function isStats(stats: unknown): boolean {
+  return (
+    isObject(stats) &&
+    typeof stats.stars === 'number' &&
+    isObject(stats.topicProgress) &&
+    fitsDefault(stats, defaultStats) &&
+    Object.values(stats.topicProgress).every(
+      (p) => isObject(p) && allAre('number', [p.solvedCount, p.correctCount, p.stars]),
+    ) &&
+    allAre('number', Object.values(stats.inventory ?? {}))
+  );
+}
+
+// Checks what the review screen reads
+function isWrongNote(note: unknown): boolean {
+  if (!isObject(note) || !isObject(note.problem)) return false;
+  const { id, subtopic, question, answerType, correctAnswer, explanations, visual } = note.problem;
+  return (
+    allAre('string', [note.id, note.userAnswer, note.solvedAt, id, subtopic, question]) &&
+    (answerType === 'fraction'
+      ? isObject(correctAnswer) && allAre('number', [correctAnswer.num, correctAnswer.den])
+      : allAre('number', [correctAnswer]) || allAre('string', [correctAnswer])) &&
+    Array.isArray(explanations) &&
+    explanations.every((e) => isObject(e) && allAre('string', [e.title, e.content])) &&
+    (visual === undefined || isObject(visual))
+  );
+}
+
 export function importData(json: string): void {
   const data = JSON.parse(json);
   if (
     data?.app !== 'mykid-math' ||
     data.version !== 1 ||
-    typeof data.stats?.stars !== 'number' ||
-    typeof data.stats?.topicProgress !== 'object' ||
-    !Array.isArray(data.wrongNotes)
+    !isStats(data.stats) ||
+    !Array.isArray(data.wrongNotes) ||
+    !data.wrongNotes.every(isWrongNote)
   ) {
     throw new Error('Invalid backup file');
   }
