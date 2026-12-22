@@ -30,8 +30,8 @@ const MIN_N = 101;
 const MAX_N = 899;
 
 const METHOD_STYLES = {
-  올림: { color: '#e11d48', text: 'text-rose-300', use: '상자에 모두 담을 때 필요한 상자 수' },
-  버림: { color: '#0284c7', text: 'text-sky-300', use: '지폐로 바꿀 수 있는 돈' },
+  올림: { color: '#e11d48', text: 'text-rose-300', use: '묶음으로만 살 때 사야 하는 수' },
+  버림: { color: '#0284c7', text: 'text-sky-300', use: '묶음으로만 팔 때 팔 수 있는 수' },
   반올림: { color: '#4d7c0f', text: 'text-lime-300', use: '가장 가까운 눈금 읽기' },
 };
 
@@ -91,7 +91,7 @@ export function RoundingLab() {
   }));
   const moveBy = (step: number) => {
     sound.playPop();
-    setN(Math.min(MAX_N, Math.max(MIN_N, n + step)));
+    setN(n + step);
   };
 
   const endControl = (
@@ -274,8 +274,9 @@ export function RoundingLab() {
               <button
                 key={step}
                 type="button"
+                disabled={n + step < MIN_N || n + step > MAX_N}
                 onClick={() => moveBy(step)}
-                className="flex-1 rounded-xl border border-lime-300 bg-white py-1.5 text-sm font-bold text-lime-900 hover:bg-lime-100"
+                className="flex-1 rounded-xl border border-lime-300 bg-white py-1.5 text-sm font-bold text-lime-900 enabled:hover:bg-lime-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {step > 0 ? '+' : '-'}
                 {Math.abs(step) / scale}
@@ -304,7 +305,10 @@ export function RoundingLab() {
               <div key={method} className="rounded-xl bg-white/10 px-1 py-2">
                 <div className="text-xs font-bold text-slate-200">{method}</div>
                 <div className={`text-xl font-black sm:text-2xl ${text}`}>{value}</div>
-                <div className="mt-1 break-keep text-xs leading-snug text-slate-300">{use}</div>
+                {/* The uses count whole things, so they do not suit decimals */}
+                {scale === 1 && (
+                  <div className="mt-1 break-keep text-xs leading-snug text-slate-300">{use}</div>
+                )}
               </div>
             ))}
           </div>

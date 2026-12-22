@@ -172,6 +172,8 @@ export function NumberLineDiagram({ min, max, step = 1, range = {}, arrows }: Pr
               const y = 32 + i * ROW;
               const [a, b] = [x(arrows.from), x(target)];
               const side = Math.sign(b - a);
+              // On a short way the head shrinks, so that it never starts behind the marked number
+              const head = Math.min(8, Math.abs(b - a));
               return (
                 <g key={label}>
                   <text x={4} y={y + 5} fill={color} {...text} textAnchor="start">
@@ -181,10 +183,23 @@ export function NumberLineDiagram({ min, max, step = 1, range = {}, arrows }: Pr
                     <circle cx={a} cy={y} r="4.5" fill={color} />
                   ) : (
                     <>
-                      <line x1={a} y1={y} x2={b - side * 6} y2={y} stroke={color} strokeWidth="3" />
+                      {head === 8 && (
+                        <line
+                          x1={a}
+                          y1={y}
+                          x2={b - side * 6}
+                          y2={y}
+                          stroke={color}
+                          strokeWidth="3"
+                        />
+                      )}
                       <polygon
-                        points={`${b},${y} ${b - side * 8},${y - 6} ${b - side * 8},${y + 6}`}
+                        points={`${b},${y} ${b - side * head},${y - 6} ${b - side * head},${y + 6}`}
                         fill={color}
+                        // An outline keeps the narrowest heads in sight
+                        stroke={color}
+                        strokeWidth={head < 8 ? 1.5 : 0}
+                        strokeLinejoin="round"
                       />
                     </>
                   )}
