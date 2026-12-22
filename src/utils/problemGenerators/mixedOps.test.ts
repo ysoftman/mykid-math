@@ -115,3 +115,37 @@ test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficu
   expect(withBrackets).toBeGreaterThan(0);
   expect(withBrackets).toBeLessThan(RUNS);
 });
+
+test.each(DIFFICULTIES)('%s first-step questions have only one place to start', (difficulty) => {
+  const seen = new Set<string>();
+  for (let i = 0; i < 4000; i++) {
+    const p = generateMixedOpsProblem(difficulty);
+    if (p.subtopic !== '가장 먼저 계산할 부분 찾기') continue;
+    const [, expr, ...choices] = p.question.split('\n');
+    seen.add(expr);
+    // Brackets around a part make it go first; in 9 × 3 + 9 × 7 or 20 + 5 - 3 two parts keep the result
+    const starts = [...expr.matchAll(/\b(?=(\d+ [-+×÷] \d+))/g)].filter(({ index, 1: part }) => {
+      const value = calc(part);
+      if (!Number.isInteger(value) || value < 0) return false;
+      const end = index + part.length;
+      return calc(`${expr.slice(0, index)}(${part})${expr.slice(end)}`) === calc(expr);
+    });
+    expect(`${expr}: ${starts.map((m) => m[1]).join(', ')}`).toBe(
+      `${expr}: ${choices[Number(p.correctAnswer) - 1].slice(2)}`,
+    );
+  }
+  expect(seen.size).toBeGreaterThan(200);
+});
+
+test('the class story uses the size of a real class', () => {
+  let stories = 0;
+  for (let i = 0; i < 4000; i++) {
+    const { question } = generateMixedOpsProblem('hard');
+    if (!question.includes('결석')) continue;
+    stories++;
+    const size = Number(question.match(/^한 반에 (\d+)명씩/)?.[1]);
+    expect(size).toBeGreaterThanOrEqual(15);
+    expect(size).toBeLessThanOrEqual(30);
+  }
+  expect(stories).toBeGreaterThan(0);
+});

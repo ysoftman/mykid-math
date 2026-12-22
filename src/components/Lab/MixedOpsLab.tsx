@@ -96,9 +96,9 @@ export function MixedOpsLab() {
               setBrackets(!brackets);
               setDone(0);
             }}
-            className={`inline-flex items-center gap-2 ${brackets ? BUTTON_ON : BUTTON}`}
+            className={brackets ? BUTTON_ON : BUTTON}
           >
-            <GameIcon name="mxBrackets" />( ) {brackets ? '켜짐' : '꺼짐'}
+            ( ) {brackets ? '켜짐' : '꺼짐'}
           </button>
           <button type="button" onClick={() => roll(preset)} className={BUTTON}>
             새 숫자
@@ -160,7 +160,7 @@ export function MixedOpsLab() {
               sound.playPop();
               setDone(done + 1);
             }}
-            className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-bold text-white hover:bg-orange-400 disabled:opacity-40"
+            className="rounded-xl bg-orange-700 px-4 py-2 text-sm font-bold text-white hover:bg-orange-800 disabled:opacity-40"
           >
             다음 계산
           </button>
@@ -193,7 +193,7 @@ export function MixedOpsLab() {
       </div>
 
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-        <GameIcon name="mxExpression" className="mt-0.5 h-10 w-20 shrink-0" />
+        <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
           <strong>기억해요:</strong> 식을 계산하기 전에 먼저 계산할 부분에 표시를 하고 순서를 정해
           보세요. 한 번에 한 가지 계산만 하고 나머지는 그대로 옮겨 쓰면 실수가 줄어들어요.

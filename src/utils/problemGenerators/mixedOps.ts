@@ -68,6 +68,27 @@ export function build(pattern: string, max: number, ok: (expr: string) => boolea
   }
 }
 
+// The result, or null when a step on the way is not 0 or a natural number
+function resultOf(expr: string): number | null {
+  let rest = expr;
+  for (let s = nextStep(rest); s; s = nextStep(rest)) {
+    if (!Number.isInteger(s.value) || s.value < 0) return null;
+    rest = s.rest;
+  }
+  return Number(rest);
+}
+
+// Whether brackets around any part but the first in order change the result.
+// They do not in 9 × 3 + 9 × 7 or 20 + 5 - 3, where 9 × 7 and 5 - 3 can go first as well.
+function hasOneStart(expr: string): boolean {
+  const starts = [...expr.matchAll(/\b(?=(\d+ [-+×÷] \d+))/g)].filter(({ index, 1: part }) => {
+    const first = `${expr.slice(0, index)}(${part})${expr.slice(index + part.length)}`;
+    // A part already in brackets keeps one pair
+    return resultOf(first.replace('((', '(').replace('))', ')')) === resultOf(expr);
+  });
+  return starts.length === 1;
+}
+
 const withoutBrackets = (expr: string) => expr.replace(/[()]/g, '');
 
 // The same numbers with and without brackets, both solvable and with different results
@@ -130,8 +151,10 @@ const KINDS: Record<Kind, { subtopic: string } & Record<Difficulty, string[]>> =
   },
 };
 
-// [pattern, question, unit, the expression in words]; a to d are the numbers in the order the pattern uses them
-type Story = [string, (a: number, b: number, c: number, d: number) => string, string, string];
+// [pattern, question, unit, the expression in words, limits on the numbers if the story needs any];
+// a to d are the numbers in the order the pattern uses them
+type Fill<T> = (a: number, b: number, c: number, d: number) => T;
+type Story = [string, Fill<string>, string, string, Fill<boolean>?];
 
 const STORIES: Record<Difficulty, Story[]> = {
   easy: [
@@ -219,12 +242,16 @@ const STORIES: Record<Difficulty, Story[]> = {
     [
       'n × (N - n) + n',
       (a, b, c, d) =>
-        `한 모둠에 ${b}명씩 ${a}모둠이 있습니다. 모둠마다 ${c}명씩 결석했고, 선생님 ${d}명이 함께 왔습니다. 온 사람은 모두 몇 명인가요?`,
+        `한 반에 ${b}명씩 ${a}개 반이 있습니다. 반마다 ${c}명씩 결석했고, 선생님 ${d}명이 함께 왔습니다. 온 사람은 모두 몇 명인가요?`,
       '명',
-      '( )를 써서 (모둠 수) × (한 모둠의 사람 수 - 결석한 사람 수) + (선생님 수)',
+      '( )를 써서 (반 수) × (한 반의 학생 수 - 결석한 학생 수) + (선생님 수)',
+      // The size of a real class
+      (_, b) => b >= 15 && b <= 30,
     ],
   ],
 };
+
+const numbersOf = (expr: string) => (expr.match(/\d+/g) ?? []).map(Number);
 
 const hintFor = (expr: string) =>
   [
@@ -268,9 +295,12 @@ export function generateMixedOpsProblem(difficulty: Difficulty): Problem {
   ]);
 
   if (type === 'word') {
-    const [pattern, text, unit, plan] = pickOne(STORIES[difficulty]);
-    const { expr, steps } = build(pattern, max);
-    const [a, b, c, d] = (expr.match(/\d+/g) ?? []).map(Number);
+    const [pattern, text, unit, plan, fits] = pickOne(STORIES[difficulty]);
+    const { expr, steps } = build(pattern, max, (e) => {
+      const [a, b, c, d] = numbersOf(e);
+      return !fits || fits(a, b, c, d);
+    });
+    const [a, b, c, d] = numbersOf(expr);
     const answer = answerOf(steps);
     return {
       ...base,
@@ -314,14 +344,17 @@ export function generateMixedOpsProblem(difficulty: Difficulty): Problem {
   if (type === 'first_step') {
     // Each choice is one operation with the numbers on both sides of it; all choices must differ
     const choicesOf = (e: string) => {
-      const nums = e.match(/\d+/g) ?? [];
+      const nums = numbersOf(e);
       return (e.match(/[-+×÷]/g) ?? []).map((op, i) => `${nums[i]} ${op} ${nums[i + 1]}`);
     };
-    const { expr, steps } = build(pickOne(KINDS[pickOne(kinds)][difficulty]), max, (e) => {
-      const choices = choicesOf(e);
-      return new Set(choices).size === choices.length;
-    });
-    const choices = choicesOf(expr);
+    let expr = '';
+    let steps: CalcStep[] = [];
+    let choices: string[] = [];
+    // Each try takes a new pattern: some, such as n × n + n × n, always leave two places to start
+    do {
+      ({ expr, steps } = build(pickOne(KINDS[pickOne(kinds)][difficulty]), max));
+      choices = choicesOf(expr);
+    } while (new Set(choices).size < choices.length || !hasOneStart(expr));
     const answer = choices.indexOf(steps[0].part) + 1;
     return {
       ...base,
