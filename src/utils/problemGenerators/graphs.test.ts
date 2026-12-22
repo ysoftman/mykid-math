@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ProblemDiagram } from '../../components/Quiz/ProblemDiagram';
 import type { Difficulty, Problem, ProblemVisual } from '../../types/math';
 import { importLabs } from '../testHelpers';
 import { generateGraphsProblem } from './graphs';
 
 type Graph = Extract<ProblemVisual, { kind: 'ratio-graph' }>;
+type Bands = Extract<ProblemVisual, { kind: 'band-graphs' }>;
 
 const RUNS = 1000;
 const PICK_GRAPH = '알맞은 그래프 고르기';
@@ -36,7 +38,7 @@ const SUBTOPICS: Record<Difficulty, string[]> = {
     TWO_BANDS,
   ],
 };
-const NO_VISUAL = ['자료를 보고 백분율 구하기', PICK_GRAPH, TWO_BANDS];
+const NO_VISUAL = ['자료를 보고 백분율 구하기', PICK_GRAPH];
 
 const group = (text: string, pattern: RegExp) => {
   const m = text.match(pattern);
@@ -100,15 +102,13 @@ function pickedGraph(q: string): number {
   return right.indexOf(true) + 1;
 }
 
-function bandGap(q: string): number {
-  const [before, after] = group(q, /전에는 (.+)이고, 올해에는 ([^.]+)입니다\./).map(
-    (list) =>
-      new Map(
-        list.split(', ').map((entry) => {
-          const [label, percent] = group(entry, /^(\S+) (\d+)%$/);
-          return [label, Number(percent)] as const;
-        }),
-      ),
+function bandGap(q: string, { kind, bands }: Bands): number {
+  expect(kind).toBe('band-graphs');
+  // The numbers are read off the two graphs, which are named the way the sentence names them
+  expect(q).not.toMatch(/\d+%/);
+  expect(bands.map((band) => band.title)).toEqual([group(q, /^(\d+년 전)과 올해에/)[0], '올해']);
+  const [before, after] = bands.map(
+    ({ items }) => new Map(items.map(({ label, percent }) => [label, percent])),
   );
   for (const year of [before, after]) {
     expect(year.size).toBe(4);
@@ -136,9 +136,9 @@ function bandGap(q: string): number {
 function expected(p: Problem): number {
   const q = p.question;
   if (p.subtopic === PICK_GRAPH) return pickedGraph(q);
-  if (p.subtopic === TWO_BANDS) return bandGap(q);
+  if (p.subtopic === TWO_BANDS) return bandGap(q, p.visual as Bands);
   if (p.subtopic === '자료를 보고 백분율 구하기') {
-    const [total, count] = group(q, /학생 (\d+)명의 .+ 항목이 (\d+)명이었습니다/).map(Number);
+    const [total, count] = group(q, /학생 (\d+)명[이의] .+ 항목이 (\d+)명이었습니다/).map(Number);
     return (count / total) * 100;
   }
   const percents = readGraph(p.visual as Graph);
@@ -195,6 +195,11 @@ test.each(['easy', 'medium', 'hard'] as Difficulty[])(
       // Nobody picks or likes a blood type
       if (p.question.includes('학생들의 혈액형'))
         expect(JSON.stringify(p)).not.toMatch(/고른|좋아하는/);
+      // 학생들이 좋아하는 과일 but 학생들의 혈액형, and a student is never called a fruit: 좋아하는 과일이 딸기인 학생
+      const texts = [p.question, p.hint, ...p.explanations.map((e) => e.content)].join('\n');
+      expect(texts).not.toMatch(/(학생들|명)(의 좋아하는|이 (혈액형|장래 희망))/);
+      for (const [, before] of texts.matchAll(/(.*?)[^\s(]+인 학생/g))
+        expect(before).toMatch(/(과일|운동|계절|과목|혈액형|장래 희망)이 (\S+ 또는 )?$/);
       expect(p.answerType).toBe('number');
       expect(JSON.stringify(p)).not.toMatch(/NaN|undefined|Infinity/);
       if (p.subtopic !== PICK_GRAPH) expect(p.question).not.toContain('\n');
@@ -206,6 +211,8 @@ test.each(['easy', 'medium', 'hard'] as Difficulty[])(
         expect(p.visual).toBeUndefined();
         continue;
       }
+      // expected() has already checked both bands
+      if (p.subtopic === TWO_BANDS) continue;
       const graph = p.visual as Graph;
       expect(graph.kind).toBe('ratio-graph');
       graphs.add(graph.type);
@@ -228,6 +235,41 @@ test.each(['easy', 'medium', 'hard'] as Difficulty[])(
     expect([...graphs].sort()).toEqual(['band', 'pie']);
   },
 );
+
+test('two bands are drawn to scale, share their colors and say every percent aloud', () => {
+  for (let i = 0; i < 1000; i++) {
+    const p = generateGraphsProblem(i % 2 ? 'medium' : 'hard');
+    if (p.subtopic !== TWO_BANDS) continue;
+    const { bands } = p.visual as Bands;
+    const figures = renderToStaticMarkup(
+      createElement(ProblemDiagram, { visual: p.visual as Bands }),
+    )
+      .split('<figure')
+      .slice(1);
+    expect(figures).toHaveLength(2);
+    const colors = figures.map((figure, n) => {
+      const { title, items } = bands[n];
+      expect(figure).toContain(`>${title}</figcaption>`);
+      expect(figure).toContain(
+        `aria-label="${title}: ${items.map((item) => `${item.label} ${item.percent}%`).join(', ')}"`,
+      );
+      const parts = [
+        ...figure.matchAll(/<rect x="([\d.]+)"[^>]* width="([\d.]+)"[^>]* fill="(\S+)"/g),
+      ];
+      const total = parts.reduce((sum, part) => sum + Number(part[2]), 0);
+      expect(parts.map((part) => (Number(part[2]) / total) * 100)).toEqual(
+        items.map((item) => expect.closeTo(item.percent, 9)),
+      );
+      // Each part starts where the one before it ends
+      parts.slice(1).forEach((part, k) => {
+        expect(Number(part[1])).toBeCloseTo(Number(parts[k][1]) + Number(parts[k][2]), 9);
+      });
+      return parts.map((part) => part[3]);
+    });
+    expect(colors[0]).toEqual(colors[1]);
+    expect(new Set(colors[0]).size).toBe(4);
+  }
+});
 
 test('choosing a graph covers every graph, every position and enough different questions', () => {
   for (const difficulty of ['easy', 'medium', 'hard'] as Difficulty[]) {
@@ -256,4 +298,20 @@ test('the lab shows the graph that fits the chosen purpose', async () => {
   expect(lab).toContain('띠그래프와 원그래프 실험실');
   expect(lab).toContain('막대그래프가 알맞아요');
   expect(lab).toContain('막대그래프: 동화책 16권, 과학책 12권, 만화책 8권, 역사책 4권');
+});
+
+test('every number of students the lab can show is a whole percent', async () => {
+  const { surveyRows } = await importLabs(() => import('../../components/Lab/GraphsLab'));
+  let states = 0;
+  for (let a = 1; a <= 17; a++) {
+    for (let b = 1; a + b <= 18; b++) {
+      for (let c = 1; a + b + c <= 19; c++) {
+        states++;
+        expect(surveyRows([a, b, c]).map((row) => row.percent)).toEqual(
+          [a, b, c, 20 - a - b - c].map((count) => count * 5),
+        );
+      }
+    }
+  }
+  expect(states).toBe(969);
 });

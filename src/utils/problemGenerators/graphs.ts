@@ -11,6 +11,9 @@ const THEMES = [
   { title: '장래 희망', labels: ['의사', '선생님', '과학자', '가수', '요리사'] },
 ];
 const TOTALS = [20, 40, 50, 100, 200];
+// 좋아하는 is a verb, so students take 이 before it: 학생들이 좋아하는 과일. A plain noun takes 의: 학생들의 혈액형
+const whose = (title: string) => `${title.startsWith('좋아하는') ? '이' : '의'} ${title}`;
+const who = (title: string, label: string) => `${title}이 ${label}인 학생`;
 
 // A number of students that makes percent of it a whole number; 20 and 100 always do
 const totalFor = (percent: number, totals = TOTALS) =>
@@ -180,14 +183,20 @@ function compareBands(difficulty: Difficulty) {
     // The biggest move must be one item only, and not the only move in that direction
     if (moved.length < 2 || moved[0].gap === moved[1].gap) continue;
 
-    const list = (percents: number[]) =>
-      items.map((item, i) => `${item.label} ${percents[i]}%`).join(', ');
-    const intro = `${ago}과 올해에 학생들의 ${title}을 조사하여 각각 띠그래프로 나타냈습니다. 띠그래프의 백분율은 ${ago}에는 ${list(items.map((i) => i.percent))}이고, 올해에는 ${list(now)}입니다.`;
+    const visual: ProblemVisual = {
+      kind: 'band-graphs',
+      bands: [
+        { title: ago, items },
+        { title: '올해', items: items.map(({ label }, i) => ({ label, percent: now[i] })) },
+      ],
+    };
+    const intro = `${ago}과 올해에 학생들${whose(title)}을 조사하여 각각 띠그래프로 나타냈습니다.`;
     if (difficulty === 'medium') {
       const { label, before, after, low, high, gap } = pickOne(moved);
       return {
         subtopic: '두 띠그래프 비교하기',
         question: `${intro} ${label}의 백분율은 ${ago}보다 ${up ? '늘었습니다' : '줄었습니다'}. 두 백분율의 차는 몇 %인가요?`,
+        visual,
         hint: '두 띠그래프에서 같은 항목의 백분율을 각각 찾아 큰 수에서 작은 수를 빼요.',
         correctAnswer: gap,
         explanations: [
@@ -205,6 +214,7 @@ function compareBands(difficulty: Difficulty) {
     return {
       subtopic: '두 띠그래프 비교하기',
       question: `${intro} 백분율이 가장 많이 ${grown} 항목을 찾아 두 백분율의 차를 구하면 몇 %인가요?`,
+      visual,
       hint: `올해의 백분율이 ${ago}보다 ${bigger} 항목만 골라 차를 구한 다음, 차가 가장 큰 항목을 찾아보세요.`,
       correctAnswer: moved[0].gap,
       explanations: [
@@ -244,13 +254,13 @@ export function generateGraphsProblem(difficulty: Difficulty): Problem {
     return {
       ...base,
       subtopic: '자료를 보고 백분율 구하기',
-      question: `학생 ${total}명의 ${title}을 조사했더니 ${label} 항목이 ${count}명이었습니다. ${label} 항목은 전체의 몇 %인가요?`,
+      question: `학생 ${total}명${whose(title)}을 조사했더니 ${label} 항목이 ${count}명이었습니다. ${label} 항목은 전체의 몇 %인가요?`,
       hint: '백분율은 (항목의 수) ÷ (전체 수) × 100으로 구해요.',
       correctAnswer: percent,
       explanations: [
         {
           title: '1단계: 식 세우기',
-          content: `(${label}인 학생 수) ÷ (전체 학생 수) × 100 = ${count} ÷ ${total} × 100`,
+          content: `(${who(title, label)} 수) ÷ (전체 학생 수) × 100 = ${count} ÷ ${total} × 100`,
         },
         {
           title: '2단계: 계산하기',
@@ -277,8 +287,7 @@ export function generateGraphsProblem(difficulty: Difficulty): Problem {
     title: `${title}별 학생 수`,
     items: items.map((i) => (i === hidden ? { ...i, text: '?' } : i)),
   };
-  const intro = `학생들의 ${title}을 조사하여 나타낸 ${graphName}입니다.`;
-  const who = (label: string) => `${title}이 ${label}인 학생`;
+  const intro = `학생들${whose(title)}을 조사하여 나타낸 ${graphName}입니다.`;
   const read = ({ label, percent }: Item) => `${label}: ${percent}%`;
   const make = (
     subtopic: string,
@@ -306,14 +315,14 @@ export function generateGraphsProblem(difficulty: Difficulty): Problem {
   };
   const countStep = (total: number, { label, percent }: Item): StepExplanation => ({
     title: '학생 수 구하기',
-    content: `(전체 학생 수) × (백분율)/100이므로 ${total} × ${percent}/100 = ${(total * percent) / 100}, ${label}인 학생은 ${(total * percent) / 100}명이에요.`,
+    content: `(전체 학생 수) × (백분율)/100이므로 ${total} × ${percent}/100 = ${(total * percent) / 100}, ${who(title, label)}은 ${(total * percent) / 100}명이에요.`,
   });
 
   if (type === 'read') {
     const item = pickOne(items);
     return make(
       '그래프에서 백분율 읽기',
-      `${who(item.label)}은 전체의 몇 %인가요?`,
+      `${who(title, item.label)}은 전체의 몇 %인가요?`,
       `${graphName}에서 ${item.label} 칸에 적힌 백분율을 찾아보세요.`,
       item.percent,
       [
@@ -393,7 +402,7 @@ export function generateGraphsProblem(difficulty: Difficulty): Problem {
   if (hidden && type === 'hidden') {
     return make(
       '가려진 항목의 백분율',
-      `${hidden.label}의 백분율이 가려져 있습니다. ${who(hidden.label)}은 전체의 몇 %인가요?`,
+      `${hidden.label}의 백분율이 가려져 있습니다. ${who(title, hidden.label)}은 전체의 몇 %인가요?`,
       '백분율의 합계는 항상 100%예요. 100%에서 나머지 항목의 백분율을 모두 빼요.',
       hidden.percent,
       [hiddenStep(hidden)],
@@ -404,7 +413,7 @@ export function generateGraphsProblem(difficulty: Difficulty): Problem {
     const total = totalFor(hidden.percent);
     return make(
       '가려진 항목의 수 구하기',
-      `${hidden.label}의 백분율이 가려져 있습니다. 조사한 학생이 모두 ${total}명일 때 ${who(hidden.label)}은 몇 명인가요?`,
+      `${hidden.label}의 백분율이 가려져 있습니다. 조사한 학생이 모두 ${total}명일 때 ${who(title, hidden.label)}은 몇 명인가요?`,
       '먼저 100%에서 나머지 백분율을 빼서 가려진 백분율을 구하고, 전체 학생 수에 그 비율을 곱해요.',
       (total * hidden.percent) / 100,
       [hiddenStep(hidden), countStep(total, hidden)],
@@ -416,7 +425,7 @@ export function generateGraphsProblem(difficulty: Difficulty): Problem {
     const total = totalFor(item.percent, [20, 50, 100]);
     return make(
       '백분율로 항목의 수 구하기',
-      `조사한 학생이 모두 ${total}명일 때 ${who(item.label)}은 몇 명인가요?`,
+      `조사한 학생이 모두 ${total}명일 때 ${who(title, item.label)}은 몇 명인가요?`,
       '(항목의 수) = (전체 수) × (백분율)/100이에요.',
       (total * item.percent) / 100,
       [{ title: '백분율 읽기', content: read(item) }, countStep(total, item)],
@@ -432,7 +441,7 @@ export function generateGraphsProblem(difficulty: Difficulty): Problem {
     const unitCount = (count * unit) / item.percent;
     return make(
       '전체 수 구하기',
-      `${who(item.label)}이 ${count}명일 때 조사한 학생은 모두 몇 명인가요?`,
+      `${who(title, item.label)}이 ${count}명일 때 조사한 학생은 모두 몇 명인가요?`,
       '전체는 100%예요. 주어진 백분율이 몇 명인지 이용해 100%가 몇 명인지 구해요.',
       total,
       [

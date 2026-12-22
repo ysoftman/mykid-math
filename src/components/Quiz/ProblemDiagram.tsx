@@ -397,6 +397,14 @@ export const ProblemDiagram: React.FC<{ visual: ProblemVisual }> = ({ visual }) 
   if (visual.kind === 'shape-set') return <ShapeSetDiagram {...visual} />;
   if (visual.kind === 'cuboid') return <CuboidDiagram {...visual} />;
   if (visual.kind === 'ratio-graph') return <GraphDiagram {...visual} />;
+  if (visual.kind === 'band-graphs')
+    return (
+      <div className="space-y-2">
+        {visual.bands.map((band) => (
+          <GraphDiagram key={band.title} kind="ratio-graph" type="band" {...band} />
+        ))}
+      </div>
+    );
   if (visual.kind === 'block-stack') return <BlockDiagram {...visual} />;
   if (visual.kind === 'round-solid') return <RoundSolidDiagram {...visual} />;
   if (visual.kind === 'number-line') return <NumberLineDiagram {...visual} />;

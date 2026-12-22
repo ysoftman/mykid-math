@@ -2,12 +2,22 @@ import { useState } from 'react';
 import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
+import { Fraction } from '../MathText';
 import { GraphDiagram } from '../Quiz/GraphDiagram';
 import { LabGuide } from './LabGuide';
 
 const FRUITS = ['사과', '딸기', '포도'];
 // One student out of 20 is exactly 5%, so every percent stays a whole number
 const TOTAL = 20;
+// Multiplying first keeps it whole in floating point as well: 11 / 20 * 100 is 55.00000000000001
+const percentOf = (count: number, total: number) => (count * 100) / total;
+
+// Whoever did not pick one of the three fruits is counted as 기타
+export const surveyRows = (counts: number[]) =>
+  [...FRUITS, '기타'].map((label, i) => {
+    const count = counts[i] ?? TOTAL - counts.reduce((a, b) => a + b, 0);
+    return { label, count, percent: percentOf(count, TOTAL) };
+  });
 
 // Books lent by the school library. June adds up to 40, so its shares are whole percents.
 const KINDS = ['동화책', '과학책', '만화책', '역사책'];
@@ -68,7 +78,7 @@ function AxisGraph({
         aria-label={`${title} ${name}: ${points.map((p) => `${p.label} ${p.count}권`).join(', ')}`}
         className="w-full"
       >
-        <text x={AXIS.left - 6} y="12" fontSize="10" textAnchor="end" fill="#475569">
+        <text x={AXIS.left - 6} y="12" fontSize="12" textAnchor="end" fill="#475569">
           (권)
         </text>
         {[0, 1, 2, 3, 4].map((i) => {
@@ -82,7 +92,7 @@ function AxisGraph({
                 y2={y}
                 stroke={i === 0 ? '#475569' : '#e2e8f0'}
               />
-              <text x={AXIS.left - 6} y={y + 3.5} fontSize="10" textAnchor="end" fill="#475569">
+              <text x={AXIS.left - 6} y={y + 4} fontSize="12" textAnchor="end" fill="#475569">
                 {(max / 4) * i}
               </text>
             </g>
@@ -205,7 +215,7 @@ function GraphChooser() {
             title="6월에 빌려 간 책의 종류별 비율"
             items={KINDS.map((label, i) => ({
               label,
-              percent: (JUNE.counts[i] / JUNE.sum) * 100,
+              percent: percentOf(JUNE.counts[i], JUNE.sum),
             }))}
           />
         ) : aim === 'change' ? (
@@ -246,11 +256,7 @@ export function GraphsLab() {
   const [type, setType] = useState<'band' | 'pie'>('band');
 
   const chosen = counts.reduce((a, b) => a + b, 0);
-  // Whoever did not pick one of the three fruits is counted as 기타
-  const rows = [...FRUITS, '기타'].map((label, i) => {
-    const count = counts[i] ?? TOTAL - chosen;
-    return { label, count, percent: (count / TOTAL) * 100 };
-  });
+  const rows = surveyRows(counts);
 
   return (
     <section className="space-y-5 rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm sm:p-6">
@@ -385,9 +391,17 @@ export function GraphsLab() {
         <GameIcon name={type === 'band' ? 'grBand' : 'grPie'} className="mt-0.5 h-8 w-8 shrink-0" />
         <p>
           <strong>기억해요:</strong>{' '}
-          {type === 'band'
-            ? '띠그래프는 띠 전체가 100%예요. 눈금 한 칸이 10%이므로 30%인 항목은 세 칸을 차지하고, 띠의 길이가 20cm라면 그 항목의 길이는 20 × 30/100 = 6cm예요.'
-            : '원그래프는 원 전체가 100%예요. 12시 방향에서 시작해 시계 방향으로 그리고, 원의 반은 50%, 반의 반은 25%예요.'}{' '}
+          {type === 'band' ? (
+            <>
+              띠그래프는 띠 전체가 100%예요. 눈금 한 칸이 10%이므로 30%인 항목은 세 칸을 차지하고,
+              띠의 길이가 20cm라면 그 항목의 길이는{' '}
+              <span className="whitespace-nowrap">
+                20 × <Fraction num={30} den={100} /> = 6cm예요.
+              </span>
+            </>
+          ) : (
+            '원그래프는 원 전체가 100%예요. 12시 방향에서 시작해 시계 방향으로 그리고, 원의 반은 50%, 반의 반은 25%예요.'
+          )}{' '}
           한 항목의 백분율이 가려져 있으면 100%에서 나머지를 빼서 구해요.
         </p>
       </div>

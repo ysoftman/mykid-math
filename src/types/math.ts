@@ -83,6 +83,12 @@ export type ProblemVisual =
       items: { label: string; percent: number; text?: string }[];
     }
   | {
+      kind: 'band-graphs';
+      // The same survey at different times, one 띠그래프 above the other. Every band lists the items in the
+      // same order, so an item keeps its color.
+      bands: { title: string; items: { label: string; percent: number }[] }[];
+    }
+  | {
       kind: 'block-stack';
       // heights[row][col] = cubes stacked on that cell; row 0 is the back row
       heights: number[][];

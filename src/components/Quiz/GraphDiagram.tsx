@@ -3,8 +3,9 @@ import type { ProblemVisual } from '../../types/math';
 const COLORS = ['#c7d2fe', '#fde68a', '#a7f3d0', '#fecaca', '#e9d5ff', '#bae6fd'];
 // Parts narrower than this cannot hold their name and percent, so those go to the legend below
 const MIN_LABELED = 15;
-const BAND = { x: 20, y: 8, width: 300, height: 46 };
-const PIE = { cx: 120, cy: 120, r: 86 };
+// Text sizes stay above 10px where the picture is narrowest, about 218px in the wrong notes on a 360px phone
+const BAND = { x: 14, y: 8, width: 300, height: 50, text: 15.2 };
+const PIE = { cx: 120, cy: 120, r: 86, text: 12, tick: 11.5 };
 
 // A point on a circle around the pie's center; 0% is 12 o'clock and percent grows clockwise
 const onCircle = (percent: number, radius: number) => {
@@ -28,16 +29,16 @@ export function GraphDiagram({
   const name = type === 'band' ? '띠그래프' : '원그래프';
   const label = `${title ?? name}: ${parts.map((p) => `${p.label} ${p.caption}`).join(', ')}`;
   // Name over percent, centered on (x, y)
-  const caption = (part: (typeof parts)[number], x: number, y: number) =>
+  const caption = (part: (typeof parts)[number], x: number, y: number, size: number) =>
     part.percent >= MIN_LABELED && (
       <g textAnchor="middle" fontWeight="700" fill="#0f172a">
-        <text x={x} y={y - 4} fontSize="12">
+        <text x={x} y={y - size / 3} fontSize={size}>
           {part.label}
         </text>
         <text
           x={x}
-          y={y + 12}
-          fontSize={part.caption === '?' ? 15 : 12}
+          y={y + size}
+          fontSize={part.caption === '?' ? size * 1.25 : size}
           fill={part.caption === '?' ? '#4f46e5' : '#0f172a'}
         >
           {part.caption}
@@ -53,7 +54,7 @@ export function GraphDiagram({
         </figcaption>
       )}
       {type === 'band' ? (
-        <svg viewBox="0 0 340 92" role="img" aria-label={label} className="w-full">
+        <svg viewBox="0 0 328 98" role="img" aria-label={label} className="w-full">
           {parts.map((part) => (
             <g key={part.label}>
               <rect
@@ -69,6 +70,7 @@ export function GraphDiagram({
                 part,
                 BAND.x + (part.from + part.percent / 2) * (BAND.width / 100),
                 BAND.y + BAND.height / 2,
+                BAND.text,
               )}
             </g>
           ))}
@@ -85,8 +87,8 @@ export function GraphDiagram({
                 />
                 <text
                   x={x}
-                  y={BAND.y + BAND.height + 17}
-                  fontSize="10"
+                  y={BAND.y + BAND.height + 19}
+                  fontSize={BAND.text}
                   textAnchor="middle"
                   fill="#475569"
                 >
@@ -95,7 +97,13 @@ export function GraphDiagram({
               </g>
             );
           })}
-          <text x={BAND.x + BAND.width} y="88" fontSize="10" textAnchor="middle" fill="#475569">
+          <text
+            x={BAND.x + BAND.width}
+            y={BAND.y + BAND.height + 35}
+            fontSize={BAND.text}
+            textAnchor="middle"
+            fill="#475569"
+          >
             (%)
           </text>
         </svg>
@@ -125,7 +133,7 @@ export function GraphDiagram({
                     strokeLinejoin="round"
                   />
                 )}
-                {caption(part, middle.x, middle.y)}
+                {caption(part, middle.x, middle.y, PIE.text)}
               </g>
             );
           })}
@@ -148,7 +156,7 @@ export function GraphDiagram({
                   <text
                     x={text.x}
                     y={text.y}
-                    fontSize="10"
+                    fontSize={PIE.tick}
                     textAnchor="middle"
                     dominantBaseline="middle"
                     fill="#475569"
