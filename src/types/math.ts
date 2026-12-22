@@ -17,6 +17,7 @@ export type TopicId =
   | 'graphs'
   | 'volume'
   | 'blocks'
+  | 'circle'
   | 'roundSolids';
 
 export interface TopicInfo {
@@ -125,6 +126,20 @@ export type ProblemVisual =
       // Names such as "㉠" on edges of the net: 'side' is the top edge of a side face (0 = leftmost),
       // 'base' an edge of the upper base counted to the right from the one joined to the side faces
       marks?: { on: 'side' | 'base'; index: number; text: string }[];
+    }
+  | {
+      kind: 'circle';
+      half?: boolean;
+      labels?: { radius?: string; diameter?: string };
+      // A square the circle just fits in, or a bigger circle with the same center; shaded colors the part between
+      outer?: {
+        shape: 'square' | 'circle';
+        // small radius ÷ big radius, circle only
+        ratio?: number;
+        shaded?: boolean;
+        // Text for the square's side or the big circle's radius
+        label?: string;
+      };
     }
   | {
       kind: 'cuboid-net';

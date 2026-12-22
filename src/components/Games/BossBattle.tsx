@@ -41,6 +41,7 @@ const BOSSES: Record<TopicId, { image: GameAssetKey; name: string }> = {
   graphs: { image: 'bossDragon', name: '그래프 드래곤' },
   volume: { image: 'bossRobot', name: '부피 로봇' },
   blocks: { image: 'bossRobot', name: '쌓기나무 로봇' },
+  circle: { image: 'bossDino', name: '동글동글 공룡' },
   roundSolids: { image: 'bossOni', name: '데굴데굴 도깨비' },
 };
 

@@ -2,6 +2,7 @@ import type { Difficulty, Problem, TopicId, TopicInfo } from '../../types/math';
 import { GAME_ASSETS } from '../gameAssets';
 import { generateAveragesProblem } from './averages';
 import { generateBlocksProblem } from './blocks';
+import { generateCircleProblem } from './circle';
 import { generateDecimalDivProblem } from './decimalDiv';
 import { generateDecimalMulProblem } from './decimalMul';
 import { generateDecimalProblem } from './decimals';
@@ -218,6 +219,17 @@ export const TOPICS: TopicInfo[] = [
     accentColor: '#eab308',
   },
   {
+    id: 'circle',
+    title: '원주와 원의 넓이',
+    grade: '6학년 2학기',
+    image: GAME_ASSETS.topicCircle,
+    badge: '원주율 연구원',
+    description:
+      '지름과 원주의 관계인 원주율을 알아보고 원을 잘라 이어 붙이며 원주와 원의 넓이를 구해요.',
+    color: 'from-blue-800 to-indigo-900',
+    accentColor: '#1e40af',
+  },
+  {
     id: 'roundSolids',
     title: '원기둥, 원뿔, 구',
     grade: '6학년 2학기',
@@ -283,6 +295,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateVolumeProblem(difficulty);
     case 'blocks':
       return generateBlocksProblem(difficulty);
+    case 'circle':
+      return generateCircleProblem(difficulty);
     case 'roundSolids':
       return generateRoundSolidsProblem(difficulty);
   }

@@ -6,6 +6,7 @@ import type {
   TriangleVertexId,
 } from '../../types/math';
 import { BlockDiagram } from './BlockDiagram';
+import { CircleDiagram } from './CircleDiagram';
 import { CubeNetsDiagram, CuboidNetDiagram } from './CuboidNetDiagram';
 import { GraphDiagram } from './GraphDiagram';
 import { NumberLineDiagram } from './NumberLineDiagram';
@@ -393,6 +394,7 @@ export const ProblemDiagram: React.FC<{ visual: ProblemVisual }> = ({ visual }) 
   if (visual.kind === 'round-solid') return <RoundSolidDiagram {...visual} />;
   if (visual.kind === 'number-line') return <NumberLineDiagram {...visual} />;
   if (visual.kind === 'prism') return <PrismDiagram {...visual} />;
+  if (visual.kind === 'circle') return <CircleDiagram {...visual} />;
   if (visual.kind === 'cuboid-net') return <CuboidNetDiagram {...visual} />;
   if (visual.kind === 'cube-nets') return <CubeNetsDiagram {...visual} />;
   return <CongruentTrianglesDiagram {...visual} />;

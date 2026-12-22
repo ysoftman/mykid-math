@@ -4,6 +4,7 @@ import { GameIcon } from './components/GameIcon';
 import { GameHub } from './components/Games/GameHub';
 import { AveragesLab } from './components/Lab/AveragesLab';
 import { BlocksLab } from './components/Lab/BlocksLab';
+import { CircleLab } from './components/Lab/CircleLab';
 import { DecimalDivLab } from './components/Lab/DecimalDivLab';
 import { DecimalMulLab } from './components/Lab/DecimalMulLab';
 import { DecimalsLab } from './components/Lab/DecimalsLab';
@@ -178,6 +179,7 @@ export const App: React.FC = () => {
             {selectedTopicId === 'graphs' && <GraphsLab />}
             {selectedTopicId === 'volume' && <VolumeLab />}
             {selectedTopicId === 'blocks' && <BlocksLab />}
+            {selectedTopicId === 'circle' && <CircleLab />}
             {selectedTopicId === 'roundSolids' && <RoundSolidsLab />}
           </div>
         )}
