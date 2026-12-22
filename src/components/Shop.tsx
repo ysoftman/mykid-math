@@ -90,7 +90,7 @@ export const CharacterAvatar: React.FC<{ stats: UserStats; size: 'sm' | 'lg' }> 
 
 const StarPrice: React.FC<{ price: number; affordable: boolean }> = ({ price, affordable }) => (
   <span
-    className={`inline-flex items-center gap-1 text-xs font-bold ${affordable ? 'text-amber-700' : 'text-slate-500'}`}
+    className={`inline-flex shrink-0 items-center gap-1 text-xs font-bold ${affordable ? 'text-amber-700' : 'text-slate-500'}`}
   >
     <img src={GAME_ASSETS.star} alt="별" className="w-4 h-4 object-contain" draggable={false} />
     {price}

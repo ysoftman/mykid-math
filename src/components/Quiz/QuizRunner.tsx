@@ -27,6 +27,7 @@ import { GameIcon } from '../GameIcon';
 import { MathText } from '../MathText';
 import { FractionInput } from './FractionInput';
 import { ProblemDiagram } from './ProblemDiagram';
+import { pictureLayout } from './pictureLayout';
 
 const readBoost = () => {
   const stats = getStats();
@@ -44,6 +45,9 @@ const DIFFICULTY_BADGE_STYLES: Record<Difficulty, string> = {
   medium: 'bg-amber-100 text-amber-800',
   hard: 'bg-rose-100 text-rose-800',
 };
+
+// The answer box in the narrow column beside a picture
+const STACKED = 'tablet:lg:flex-col tablet:lg:items-stretch tablet:lg:gap-4';
 
 // Presses closer together than this count as one, like a double click
 const DOUBLE_PRESS_MS = 500;
@@ -192,6 +196,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     if (!e.repeat) handleCheckAnswer();
   };
 
+  const { columns, isAnswerNarrow } = pictureLayout(problem);
+  const answerStack = isAnswerNarrow ? STACKED : '';
+
   return (
     <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200 space-y-6">
       {/* Top Bar: Subtopic, Difficulty, Scratchpad button */}
@@ -240,7 +247,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           <div
             role="group"
             aria-label="난이도 선택"
-            className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold"
+            className="flex items-center gap-1 tablet:gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold"
           >
             <span className="px-1 text-slate-700">난이도</span>
             {(['easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
@@ -249,7 +256,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                 onClick={() => handleDifficultyChange(d)}
                 aria-pressed={difficulty === d}
                 aria-label={`${DIFFICULTY_LABELS[d]} 난이도`}
-                className={`min-w-10 rounded-lg px-2 py-1 transition-all ${
+                className={`min-w-10 tablet:min-w-11 rounded-lg px-2 py-1 transition-all ${
                   difficulty === d
                     ? 'bg-white text-indigo-700 shadow-sm font-bold'
                     : 'text-slate-600 hover:text-slate-800'
@@ -263,9 +270,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
       </div>
 
       {/* Problem Content */}
-      <div className="space-y-4">
+      <div className={`space-y-4 ${columns}`}>
         {problem.context && (
-          <div className="inline-block bg-amber-50 text-amber-800 text-xs font-semibold px-2.5 py-1 rounded-lg border border-amber-200">
+          <div className="inline-block bg-amber-50 text-amber-800 text-xs font-semibold px-2.5 py-1 rounded-lg border border-amber-200 col-span-full justify-self-start">
             <GameIcon name="quizProblem" className="h-4 w-4" /> {problem.context}
           </div>
         )}
@@ -276,185 +283,196 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
         {problem.visual && <ProblemDiagram visual={problem.visual} />}
 
-        {boost.remaining > 0 && (
-          <div className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-800 text-sm font-extrabold px-3 py-1 rounded-full border border-amber-200 mr-2">
-            <img
-              src={GAME_ASSETS.xpBooster}
-              alt=""
-              className="h-5 w-5 object-contain"
-              draggable={false}
-            />
-            부스터 {boost.remaining}문제 남음
+        {(boost.remaining > 0 || combo >= 2) && (
+          <div className="order-last col-span-full">
+            {boost.remaining > 0 && (
+              <div className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-800 text-sm font-extrabold px-3 py-1 rounded-full border border-amber-200 mr-2">
+                <img
+                  src={GAME_ASSETS.xpBooster}
+                  alt=""
+                  className="h-5 w-5 object-contain"
+                  draggable={false}
+                />
+                부스터 {boost.remaining}문제 남음
+              </div>
+            )}
+
+            {combo >= 2 && (
+              <div className="inline-block bg-amber-50 text-amber-800 text-sm font-extrabold px-3 py-1 rounded-full border border-amber-200 animate-in fade-in">
+                <GameIcon name="quizCombo" /> {combo}연속!
+              </div>
+            )}
           </div>
         )}
 
-        {combo >= 2 && (
-          <div className="inline-block bg-amber-50 text-amber-800 text-sm font-extrabold px-3 py-1 rounded-full border border-amber-200 animate-in fade-in">
-            <GameIcon name="quizCombo" /> {combo}연속!
+        <div className="min-w-0 space-y-6 pt-2 tablet:lg:pt-0">
+          {/* Answer Input Section */}
+          <div
+            className={`bg-slate-50 p-6 rounded-2xl border border-slate-200 flex flex-col sm:flex-row tablet:lg:flex-wrap tablet:lg:gap-4 items-center justify-between gap-6 ${answerStack}`}
+          >
+            <div
+              ref={answerBoxRef}
+              onKeyDown={handleAnswerKeyDown}
+              className="flex flex-col items-start gap-2 w-full sm:w-auto"
+            >
+              <label className="text-xs font-bold text-slate-600">내 답안:</label>
+
+              {problem.answerType === 'fraction' ? (
+                <div className="flex items-center gap-3">
+                  <FractionInput
+                    numerator={fracNum}
+                    denominator={fracDen}
+                    onChangeNumerator={setFracNum}
+                    onChangeDenominator={setFracDen}
+                    disabled={isAnswered}
+                  />
+                  <span className="text-xs text-slate-500">
+                    (
+                    {isBeforeReducing(problem)
+                      ? PLAIN_FRACTION_GUIDE
+                      : '기약분수로 적어요. 답이 0이나 자연수면 분자 칸에만!'}
+                    )
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={numAnswer}
+                    disabled={isAnswered}
+                    onChange={(e) => setNumAnswer(cleanAnswerInput(e.target.value, '.'))}
+                    placeholder="정답 입력"
+                    className="w-full sm:w-48 text-xl font-bold px-4 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
+                  />
+                </div>
+              )}
+              {notice && <p className="text-xs font-bold text-amber-700">{notice}</p>}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex shrink-0 items-center gap-3 w-full sm:w-auto justify-end">
+              {!isAnswered ? (
+                <button
+                  onClick={(e) => {
+                    lastPressRef.current = e.timeStamp;
+                    handleCheckAnswer();
+                  }}
+                  className="w-full sm:w-auto whitespace-nowrap px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all text-base"
+                >
+                  정답 확인하기! <GameIcon name="uiTarget" />
+                </button>
+              ) : (
+                <button
+                  ref={nextButtonRef}
+                  onKeyDown={(e) => {
+                    // A held Enter must not skip past the result
+                    if (e.repeat) e.preventDefault();
+                  }}
+                  onClick={(e) => {
+                    // This button takes the place of the check button, so a double press there lands here
+                    // and would skip the result. detail is 0 for a key press, which is never such a press.
+                    const isDoublePress = e.timeStamp - lastPressRef.current < DOUBLE_PRESS_MS;
+                    lastPressRef.current = e.timeStamp;
+                    if (isDoublePress && e.detail !== 0) return;
+                    sound.playPop();
+                    flushSync(loadNewProblem);
+                    // A tap keeps the focus here so the phone keyboard stays closed
+                    if (e.detail === 0) answerBoxRef.current?.querySelector('input')?.focus();
+                  }}
+                  className="w-full sm:w-auto whitespace-nowrap px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all text-base flex items-center justify-center gap-2"
+                >
+                  <span>다음 문제 풀기</span>
+                  <GameIcon name="arrowRight" />
+                </button>
+              )}
+            </div>
           </div>
-        )}
-      </div>
 
-      {/* Answer Input Section */}
-      <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-6">
-        <div
-          ref={answerBoxRef}
-          onKeyDown={handleAnswerKeyDown}
-          className="flex flex-col items-start gap-2 w-full sm:w-auto"
-        >
-          <label className="text-xs font-bold text-slate-600">내 답안:</label>
+          {/* Result Feedback Banner */}
+          {isAnswered && (
+            <div
+              className={`p-4 rounded-2xl flex items-start justify-between gap-3 animate-in fade-in ${answerStack} ${
+                isCorrect
+                  ? 'bg-emerald-50 border border-emerald-200 text-emerald-900'
+                  : 'bg-rose-50 border border-rose-200 text-rose-900'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <GameIcon name={isCorrect ? 'uiCheer' : 'uiBulb'} className="h-10 w-10" />
+                <div>
+                  <div className="font-extrabold text-base">
+                    {isCorrect ? (
+                      <>
+                        정답입니다! 참 잘했어요!{' '}
+                        <span className="whitespace-nowrap">
+                          (+2 <GameIcon name="uiStar" />)
+                        </span>
+                      </>
+                    ) : (
+                      '아쉬워요! 풀이를 보고 다시 원리를 익혀볼까요?'
+                    )}
+                  </div>
+                  {comboBonus && (
+                    <div className="text-sm font-bold text-amber-800 mt-0.5">
+                      <GameIcon name="uiFire" className="h-4 w-4" /> +1 콤보 보너스{' '}
+                      <GameIcon name="uiStar" className="h-4 w-4" />
+                    </div>
+                  )}
+                  {boostBonus && (
+                    <div className="text-sm font-bold text-amber-800 mt-0.5">
+                      <GameIcon name="uiBolt" className="h-4 w-4" /> +{XP_BOOST_STARS} 부스터 보너스{' '}
+                      <GameIcon name="uiStar" className="h-4 w-4" />
+                    </div>
+                  )}
+                  <div className="text-xs mt-0.5 opacity-90">
+                    정답:{' '}
+                    <strong>
+                      <MathText text={formatAnswer(problem)} />
+                    </strong>
+                  </div>
+                </div>
+              </div>
 
-          {problem.answerType === 'fraction' ? (
-            <div className="flex items-center gap-3">
-              <FractionInput
-                numerator={fracNum}
-                denominator={fracDen}
-                onChangeNumerator={setFracNum}
-                onChangeDenominator={setFracDen}
-                disabled={isAnswered}
-              />
-              <span className="text-xs text-slate-500">
-                (
-                {isBeforeReducing(problem)
-                  ? PLAIN_FRACTION_GUIDE
-                  : '기약분수로 적어요. 답이 0이나 자연수면 분자 칸에만!'}
-                )
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <input
-                type="text"
-                inputMode="decimal"
-                value={numAnswer}
-                disabled={isAnswered}
-                onChange={(e) => setNumAnswer(cleanAnswerInput(e.target.value, '.'))}
-                placeholder="정답 입력"
-                className="w-full sm:w-48 text-xl font-bold px-4 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
-              />
+              <button
+                onClick={() => {
+                  sound.playPop();
+                  setShowSolution(!showSolution);
+                }}
+                className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors ${
+                  isCorrect
+                    ? 'bg-emerald-100 border-emerald-300 text-emerald-800 hover:bg-emerald-200'
+                    : 'bg-rose-100 border-rose-300 text-rose-800 hover:bg-rose-200'
+                }`}
+              >
+                {showSolution ? '풀이 접기' : '상세 풀이 보기'}
+              </button>
             </div>
           )}
-          {notice && <p className="text-xs font-bold text-amber-700">{notice}</p>}
-        </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-          {!isAnswered ? (
-            <button
-              onClick={(e) => {
-                lastPressRef.current = e.timeStamp;
-                handleCheckAnswer();
-              }}
-              className="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all text-base"
-            >
-              정답 확인하기! <GameIcon name="uiTarget" />
-            </button>
-          ) : (
-            <button
-              ref={nextButtonRef}
-              onKeyDown={(e) => {
-                // A held Enter must not skip past the result
-                if (e.repeat) e.preventDefault();
-              }}
-              onClick={(e) => {
-                // This button takes the place of the check button, so a double press there lands here
-                // and would skip the result. detail is 0 for a key press, which is never such a press.
-                const isDoublePress = e.timeStamp - lastPressRef.current < DOUBLE_PRESS_MS;
-                lastPressRef.current = e.timeStamp;
-                if (isDoublePress && e.detail !== 0) return;
-                sound.playPop();
-                flushSync(loadNewProblem);
-                // A tap keeps the focus here so the phone keyboard stays closed
-                if (e.detail === 0) answerBoxRef.current?.querySelector('input')?.focus();
-              }}
-              className="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all text-base flex items-center justify-center gap-2"
-            >
-              <span>다음 문제 풀기</span>
-              <GameIcon name="arrowRight" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Result Feedback Banner */}
-      {isAnswered && (
-        <div
-          className={`p-4 rounded-2xl flex items-start justify-between gap-3 animate-in fade-in ${
-            isCorrect
-              ? 'bg-emerald-50 border border-emerald-200 text-emerald-900'
-              : 'bg-rose-50 border border-rose-200 text-rose-900'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <GameIcon name={isCorrect ? 'uiCheer' : 'uiBulb'} className="h-10 w-10" />
+          {/* Hint Accordion */}
+          {!isAnswered && (
             <div>
-              <div className="font-extrabold text-base">
-                {isCorrect ? (
-                  <>
-                    정답입니다! 참 잘했어요! (+2 <GameIcon name="uiStar" />)
-                  </>
-                ) : (
-                  '아쉬워요! 풀이를 보고 다시 원리를 익혀볼까요?'
-                )}
-              </div>
-              {comboBonus && (
-                <div className="text-sm font-bold text-amber-800 mt-0.5">
-                  <GameIcon name="uiFire" className="h-4 w-4" /> +1 콤보 보너스{' '}
-                  <GameIcon name="uiStar" className="h-4 w-4" />
+              <button
+                onClick={() => {
+                  sound.playPop();
+                  setShowHint(!showHint);
+                }}
+                className="text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors"
+              >
+                <GameIcon name="quizHint" className="h-4 w-4" />
+                <span>{showHint ? '힌트 숨기기' : '어려운가요? 힌트 보기'}</span>
+              </button>
+
+              {showHint && (
+                <div className="mt-2 p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs sm:text-sm text-amber-900 animate-in fade-in">
+                  <MathText text={problem.hint} />
                 </div>
               )}
-              {boostBonus && (
-                <div className="text-sm font-bold text-amber-800 mt-0.5">
-                  <GameIcon name="uiBolt" className="h-4 w-4" /> +{XP_BOOST_STARS} 부스터 보너스{' '}
-                  <GameIcon name="uiStar" className="h-4 w-4" />
-                </div>
-              )}
-              <div className="text-xs mt-0.5 opacity-90">
-                정답:{' '}
-                <strong>
-                  <MathText text={formatAnswer(problem)} />
-                </strong>
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={() => {
-              sound.playPop();
-              setShowSolution(!showSolution);
-            }}
-            className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors ${
-              isCorrect
-                ? 'bg-emerald-100 border-emerald-300 text-emerald-800 hover:bg-emerald-200'
-                : 'bg-rose-100 border-rose-300 text-rose-800 hover:bg-rose-200'
-            }`}
-          >
-            {showSolution ? '풀이 접기' : '상세 풀이 보기'}
-          </button>
-        </div>
-      )}
-
-      {/* Hint Accordion */}
-      {!isAnswered && (
-        <div>
-          <button
-            onClick={() => {
-              sound.playPop();
-              setShowHint(!showHint);
-            }}
-            className="text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors"
-          >
-            <GameIcon name="quizHint" className="h-4 w-4" />
-            <span>{showHint ? '힌트 숨기기' : '어려운가요? 힌트 보기'}</span>
-          </button>
-
-          {showHint && (
-            <div className="mt-2 p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs sm:text-sm text-amber-900 animate-in fade-in">
-              <MathText text={problem.hint} />
             </div>
           )}
         </div>
-      )}
+      </div>
 
       {/* Step by Step Solution */}
       {showSolution && (

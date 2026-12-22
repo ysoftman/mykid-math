@@ -12,6 +12,7 @@ import { GameIcon } from '../GameIcon';
 import { MathText } from '../MathText';
 import { FractionInput } from '../Quiz/FractionInput';
 import { ProblemDiagram } from '../Quiz/ProblemDiagram';
+import { pictureLayout } from '../Quiz/pictureLayout';
 
 interface GameProblemProps {
   problem: Problem;
@@ -62,63 +63,67 @@ export const GameProblem: React.FC<GameProblemProps> = ({
     onAnswered(result === 'correct');
   };
 
+  const spacing = compact ? 'space-y-3' : 'space-y-4';
+
   return (
-    <div className={compact ? 'space-y-3' : 'space-y-4'}>
+    <div className={`${spacing} ${pictureLayout(problem).columns}`}>
       {problem.context && (
-        <div className="inline-block bg-amber-50 text-amber-800 text-xs font-semibold px-2.5 py-1 rounded-lg border border-amber-200">
+        <div className="inline-block bg-amber-50 text-amber-800 text-xs font-semibold px-2.5 py-1 rounded-lg border border-amber-200 col-span-full justify-self-start">
           <GameIcon name="iconContext" className="h-4 w-4" /> {problem.context}
         </div>
       )}
       <h3
-        className={`font-bold text-slate-800 leading-relaxed ${compact ? 'text-base sm:text-lg' : 'text-lg sm:text-xl'}`}
+        className={`font-bold text-slate-800 leading-relaxed ${compact ? 'text-base sm:text-lg tablet:text-xl' : 'text-lg sm:text-xl'}`}
       >
         <MathText text={problem.question} />
       </h3>
       {problem.visual && <ProblemDiagram visual={problem.visual} />}
 
-      <div
-        ref={inputBoxRef}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') handleSubmit();
-        }}
-        className="flex flex-wrap items-center gap-3"
-      >
-        {problem.answerType === 'fraction' ? (
-          <FractionInput
-            numerator={fracNum}
-            denominator={fracDen}
-            onChangeNumerator={setFracNum}
-            onChangeDenominator={setFracDen}
-            disabled={disabled}
-          />
-        ) : (
-          <input
-            type="text"
-            inputMode="decimal"
-            value={numAnswer}
-            disabled={disabled}
-            onChange={(e) => setNumAnswer(cleanAnswerInput(e.target.value, '.'))}
-            placeholder="정답 입력"
-            className="w-40 sm:w-48 text-xl font-bold px-4 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
-          />
-        )}
-        <button
-          type="button"
-          onClick={handleSubmit}
-          disabled={disabled}
-          className="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all disabled:opacity-50"
+      <div className={`min-w-0 ${spacing}`}>
+        <div
+          ref={inputBoxRef}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleSubmit();
+          }}
+          className="flex flex-wrap items-center gap-3"
         >
-          확인 <GameIcon name="uiTarget" />
-        </button>
+          {problem.answerType === 'fraction' ? (
+            <FractionInput
+              numerator={fracNum}
+              denominator={fracDen}
+              onChangeNumerator={setFracNum}
+              onChangeDenominator={setFracDen}
+              disabled={disabled}
+            />
+          ) : (
+            <input
+              type="text"
+              inputMode="decimal"
+              value={numAnswer}
+              disabled={disabled}
+              onChange={(e) => setNumAnswer(cleanAnswerInput(e.target.value, '.'))}
+              placeholder="정답 입력"
+              className="w-40 sm:w-48 text-xl font-bold px-4 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
+            />
+          )}
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={disabled}
+            className="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all disabled:opacity-50"
+          >
+            확인 <GameIcon name="uiTarget" />
+          </button>
+        </div>
+        {problem.answerType === 'fraction' && (
+          <p className="text-xs text-slate-500">
+            {isBeforeReducing(problem)
+              ? PLAIN_FRACTION_GUIDE
+              : '기약분수로 적어요. 답이 0이나 자연수면 분자 칸에만!'}
+          </p>
+        )}
+        {notice && <p className="text-xs font-bold text-amber-700">{notice}</p>}
       </div>
-      {problem.answerType === 'fraction' && (
-        <p className="text-xs text-slate-500">
-          {isBeforeReducing(problem)
-            ? PLAIN_FRACTION_GUIDE
-            : '기약분수로 적어요. 답이 0이나 자연수면 분자 칸에만!'}
-        </p>
-      )}
-      {notice && <p className="text-xs font-bold text-amber-700">{notice}</p>}
     </div>
   );
 };

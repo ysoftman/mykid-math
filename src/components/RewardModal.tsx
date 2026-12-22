@@ -97,13 +97,13 @@ export const RewardModal: React.FC<RewardModalProps> = ({ reward, onClose }) => 
         role="dialog"
         aria-modal="true"
         aria-label="축하해요"
-        className="w-full max-w-sm space-y-5 rounded-2xl border-4 border-amber-300 bg-white p-6 text-center shadow-2xl animate-in fade-in"
+        className="max-h-full w-full max-w-sm space-y-5 overflow-y-auto rounded-2xl border-4 border-amber-300 bg-white p-6 text-center shadow-2xl animate-in fade-in"
         onClick={(e) => e.stopPropagation()}
       >
         <img
           src={image}
           alt=""
-          className="mx-auto h-36 w-36 object-contain drop-shadow-md"
+          className="mx-auto h-36 w-36 tablet:lg:h-28 tablet:lg:w-28 object-contain drop-shadow-md"
           draggable={false}
         />
 

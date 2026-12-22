@@ -409,7 +409,7 @@ export const Roadmap: React.FC<RoadmapProps> = ({
         >
           <GameIcon name="iconExport" className="h-4 w-4" /> 내보내기
         </button>
-        <label className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 cursor-pointer focus-within:ring-2 focus-within:ring-indigo-500">
+        <label className="tablet:inline-flex tablet:min-h-11 tablet:items-center tablet:gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 cursor-pointer focus-within:ring-2 focus-within:ring-indigo-500">
           <GameIcon name="iconImport" className="h-4 w-4" /> 불러오기
           <input
             type="file"

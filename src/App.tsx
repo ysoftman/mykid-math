@@ -87,7 +87,10 @@ export const App: React.FC = () => {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      <main
+        // Room to scroll the problem up from behind the pad, which lies over the lower half
+        className={`flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6 ${isScratchPadOpen ? 'sm:pb-[480px] lg:pb-[480px]' : ''}`}
+      >
         {(currentTab === 'lab' || currentTab === 'quiz') && (
           <TopicBar
             view={currentTab}

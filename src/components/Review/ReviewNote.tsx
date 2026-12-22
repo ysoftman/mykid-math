@@ -162,7 +162,7 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
                   </button>
                 </div>
 
-                <div className="font-bold text-slate-800 text-sm sm:text-base">
+                <div className="font-bold text-slate-800 text-sm sm:text-base tablet:text-xl tablet:leading-relaxed">
                   <MathText text={item.problem.question} />
                 </div>
                 {item.problem.visual && <ProblemDiagram visual={item.problem.visual} />}
@@ -218,7 +218,7 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleRetrySubmit(item);
                         }}
-                        className="w-28 px-2 py-1 text-xs border border-indigo-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold"
+                        className="w-28 px-2 py-1 text-xs tablet:w-36 tablet:text-sm border border-indigo-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold"
                       />
                       <button
                         onClick={() => handleRetrySubmit(item)}

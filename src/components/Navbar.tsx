@@ -16,6 +16,11 @@ const VERSION = import.meta.env.DEV
       .format(new Date(__APP_BUILD_TIME__))
       .replaceAll('-', '.');
 
+// Left out on a tablet held sideways, where one row has to hold the tabs, the tools and the stars in bigger text
+const Roomy: React.FC<{ children: string }> = ({ children }) => (
+  <span className="whitespace-pre tablet:lg:max-xl:hidden">{children}</span>
+);
+
 export type Tab = 'roadmap' | 'lab' | 'quiz' | 'review' | 'shop' | 'games';
 
 interface NavbarProps {
@@ -61,12 +66,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="block whitespace-nowrap font-black text-slate-800 text-sm sm:text-lg leading-tight tracking-tight">
               준영이의 수학공부
             </span>
-            <span className="block text-[10px] leading-tight text-slate-500">버전 {VERSION}</span>
+            <span className="block text-[10px] leading-tight text-slate-500 tablet:text-[0.8125rem]">
+              버전 {VERSION}
+            </span>
           </span>
         </button>
 
         {/* Navigation Tabs */}
-        <nav className="hidden lg:flex items-center bg-slate-100 p-1 rounded-2xl gap-1">
+        <nav className="hidden lg:flex items-center bg-slate-100 p-1 rounded-2xl gap-1 tablet:gap-2 tablet:max-[1120px]:[&>button]:px-1">
           <button
             onClick={() => {
               sound.playPop();
@@ -93,7 +100,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             <GameIcon name="tabLab" />
-            개념 실험실
+            <span>
+              <Roomy>개념 </Roomy>실험실
+            </span>
           </button>
           <button
             onClick={() => {
@@ -107,7 +116,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             <GameIcon name="tabQuiz" />
-            도전 퀴즈
+            <span>
+              <Roomy>도전 </Roomy>퀴즈
+            </span>
           </button>
           <button
             onClick={() => {
@@ -121,7 +132,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             <GameIcon name="tabReview" />
-            오답 노트
+            <span>
+              오답<Roomy> 노트</Roomy>
+            </span>
             {wrongCount > 0 && (
               <span className="ml-1 px-1.5 py-0.5 bg-rose-600 text-white rounded-full text-xs font-bold">
                 {wrongCount}
@@ -161,10 +174,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               onOpenScratchPad();
             }}
             title="수학 연습장 / 칠판 열기"
+            aria-label="연습장"
             className="flex items-center gap-1 whitespace-nowrap text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl transition-colors border border-slate-200"
           >
             <GameIcon name="uiPencil" />
-            <span className="hidden sm:inline">연습장</span>
+            <span className="hidden sm:inline tablet:lg:max-xl:hidden">연습장</span>
           </button>
 
           {/* Sound Toggle */}
@@ -178,8 +192,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Level and Stars Badge */}
           <div className="hidden items-center gap-2 bg-amber-50 px-3 py-1 rounded-full border border-amber-200 text-amber-900 sm:flex">
-            <span className="text-xs font-extrabold">Lv.{stats.level}</span>
-            <span className="w-px h-3 bg-amber-200" />
+            <span className="text-xs font-extrabold tablet:lg:max-[1120px]:hidden">
+              Lv.{stats.level}
+            </span>
+            <span className="w-px h-3 bg-amber-200 tablet:lg:max-[1120px]:hidden" />
             <div className="flex items-center gap-0.5 text-xs font-black text-amber-700">
               <img
                 src={GAME_ASSETS.star}
@@ -194,7 +210,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Mobile Sub Navigation */}
-      <div className="grid grid-cols-6 lg:hidden border-t border-slate-100 px-1 py-1 bg-slate-50 text-[12px] font-bold">
+      <div className="grid grid-cols-6 tablet:gap-2 lg:hidden border-t border-slate-100 px-1 py-1 bg-slate-50 text-[12px] font-bold tablet:text-sm">
         {(
           [
             ['roadmap', 'tabRoadmap', '로드맵'],
@@ -217,7 +233,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 : 'text-slate-500'
             }`}
           >
-            <GameIcon name={icon} className="h-6 w-6" />
+            <GameIcon name={icon} className="h-6 w-6 tablet:h-8 tablet:w-8" />
             <span>{label}</span>
           </button>
         ))}

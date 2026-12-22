@@ -145,7 +145,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
 
   return (
     <div
-      className={`${isOpen ? 'flex' : 'hidden'} fixed inset-0 sm:inset-auto sm:inset-x-0 sm:mx-auto sm:bottom-6 sm:w-[calc(min(100%,64rem)-3rem)] lg:w-[calc(min(100%,64rem)-4rem)] sm:h-[420px] sm:max-h-[calc(100dvh-3rem)] bg-white rounded-2xl shadow-2xl border-2 border-indigo-200 z-50 flex-col overflow-hidden animate-in fade-in zoom-in-95`}
+      className={`${isOpen ? 'flex' : 'hidden'} fixed inset-0 sm:inset-auto sm:inset-x-0 sm:mx-auto sm:bottom-6 sm:w-[calc(min(100%,64rem)-3rem)] lg:w-[calc(min(100%,64rem)-4rem)] sm:h-[420px] tablet:h-[min(420px,44dvh)] sm:max-h-[calc(100dvh-3rem)] bg-white rounded-2xl shadow-2xl border-2 border-indigo-200 z-50 flex-col overflow-hidden animate-in fade-in zoom-in-95`}
     >
       {/* Header */}
       <div className="bg-indigo-600 text-white px-4 py-3 flex items-center justify-between select-none">
@@ -166,7 +166,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
               onClose();
             }}
             aria-label="연습장 닫기"
-            className="w-8 h-8 rounded-xl bg-indigo-700 hover:bg-indigo-800 flex items-center justify-center font-bold text-sm"
+            className="w-8 h-8 tablet:w-11 rounded-xl bg-indigo-700 hover:bg-indigo-800 flex items-center justify-center font-bold text-sm"
           >
             <GameIcon name="uiCross" />
           </button>
@@ -176,7 +176,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
       {/* Toolbar */}
       <div className="bg-slate-100 p-2 flex items-center justify-between gap-2 border-b border-slate-200 text-xs">
         {/* Colors */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 tablet:gap-2.5">
           {['#1e293b', '#2563eb', '#dc2626', '#16a34a', '#9333ea'].map((c) => (
             <button
               key={c}
@@ -188,9 +188,9 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
               aria-label={`펜 색 ${c}`}
               aria-pressed={!isEraser && color === c}
               style={{ backgroundColor: c }}
-              className={`w-6 h-6 rounded-full border-2 transition-transform ${
+              className={`w-6 h-6 tablet:h-11 tablet:w-11 rounded-full border-2 transition-transform ${
                 !isEraser && color === c
-                  ? 'scale-125 border-white ring-2 ring-indigo-500'
+                  ? 'scale-125 tablet:scale-105 border-white ring-2 ring-indigo-500'
                   : 'border-transparent'
               }`}
             />
@@ -198,7 +198,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
         </div>
 
         {/* Tools */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 tablet:gap-2">
           <button
             onClick={() => {
               setLineWidth(lineWidth === 3 ? 6 : 3);
@@ -215,7 +215,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
               sound.playPop();
             }}
             aria-pressed={!isEraser}
-            className={`px-2.5 py-1 rounded-xl font-bold ${
+            className={`px-2.5 py-1 tablet:min-w-11 rounded-xl font-bold ${
               !isEraser
                 ? 'bg-indigo-600 text-white'
                 : 'bg-white text-slate-700 border border-slate-200'
@@ -229,7 +229,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
               sound.playPop();
             }}
             aria-pressed={isEraser}
-            className={`px-2.5 py-1 rounded-xl font-bold ${
+            className={`px-2.5 py-1 tablet:min-w-11 rounded-xl font-bold ${
               isEraser
                 ? 'bg-indigo-600 text-white'
                 : 'bg-white text-slate-700 border border-slate-200'

@@ -90,7 +90,7 @@ export const DailyMission: React.FC<{ stats: UserStats }> = ({ stats }) => {
                 } ${isToday ? 'ring-2 ring-indigo-500' : ''}`}
               >
                 <span
-                  className={`text-[11px] font-semibold whitespace-nowrap ${
+                  className={`text-[11px] tablet:text-sm font-semibold whitespace-nowrap ${
                     isToday
                       ? 'font-black text-indigo-700'
                       : stamped
@@ -110,7 +110,7 @@ export const DailyMission: React.FC<{ stats: UserStats }> = ({ stats }) => {
                     />
                   ) : (
                     <span
-                      className={`leading-none ${isToday ? 'text-[11px] font-black text-indigo-700' : 'text-lg'}`}
+                      className={`leading-none ${isToday ? 'text-[11px] tablet:text-sm font-black text-indigo-700' : 'text-lg'}`}
                     >
                       {isToday ? '오늘' : '·'}
                     </span>

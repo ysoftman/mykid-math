@@ -298,9 +298,9 @@ export const BossBattle: React.FC<BossBattleProps> = ({
       {/* The scroll margin keeps the panel clear of the sticky header */}
       <div
         ref={bossPanelRef}
-        className="scroll-mt-36 bg-slate-800 rounded-2xl p-4 text-white space-y-3 lg:scroll-mt-20"
+        className="scroll-mt-36 bg-slate-800 rounded-2xl p-4 text-white space-y-3 lg:scroll-mt-20 tablet:lg:grid tablet:lg:grid-cols-[auto_minmax(0,1fr)] tablet:lg:items-center tablet:lg:gap-x-5 tablet:lg:space-y-0"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 tablet:lg:col-start-2">
           <span className="font-extrabold">{boss.name}</span>
           <span className="flex items-center gap-2">
             {shieldOn && (
@@ -327,9 +327,12 @@ export const BossBattle: React.FC<BossBattleProps> = ({
             </span>
           </span>
         </div>
-        <div className="text-center">
+        <div className="text-center tablet:lg:col-start-1 tablet:lg:row-span-2 tablet:lg:row-start-1">
           <span key={hits} className={`inline-block ${lastHit ? 'animate-bounce' : ''}`}>
-            <GameIcon name={boss.image} className="h-32 w-32 sm:h-40 sm:w-40" />
+            <GameIcon
+              name={boss.image}
+              className="h-32 w-32 sm:h-40 sm:w-40 tablet:lg:h-24 tablet:lg:w-24"
+            />
           </span>
           {lastHit && !missed && (
             <div className="text-sm font-bold text-amber-300">
@@ -337,7 +340,7 @@ export const BossBattle: React.FC<BossBattleProps> = ({
             </div>
           )}
         </div>
-        <div className="space-y-1">
+        <div className="space-y-1 tablet:lg:col-start-2">
           <div className="flex justify-between text-xs font-bold">
             <span>보스 HP</span>
             <span>

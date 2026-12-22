@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Touch screens from a small tablet up: `tablet:text-xl`, or `tablet:lg:grid` for one held sideways.
+   The height leaves out a phone held sideways */
+@custom-variant tablet (@media (min-width: 700px) and (min-height: 500px) and (pointer: coarse));
+
 @theme {
   --text-xs: 0.875rem;
   --text-xs--line-height: 1.45;
@@ -32,6 +36,14 @@
   * {
     box-sizing: border-box;
   }
+  /* Tablets: held farther away than a phone. Sizes are in rem, so text, padding and buttons grow together */
+  @media (min-width: 700px) and (min-height: 500px) and (pointer: coarse) {
+    html {
+      font-size: 112.5%;
+      /* 16px, the smallest size for text that is meant to be read */
+      --text-xs: 0.9rem;
+    }
+  }
   body {
     margin: 0;
     padding: 0;
@@ -54,6 +66,12 @@
   input[type="range"] {
     min-height: 2.75rem;
     touch-action: pan-y;
+
+    /* A bigger handle. Unlike drawing one, zoom keeps the accent color each slider is given */
+    @variant tablet {
+      zoom: 1.5;
+      min-height: calc(2.75rem / 1.5);
+    }
   }
 }
 
