@@ -78,7 +78,7 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
     } else {
       sound.playWrong();
       setFeedbackTone('wrong');
-      setRetryFeedback('아직 정답이 아니에요. 아래 풀이를 다시 읽어보세요!');
+      setRetryFeedback('아직 정답이 아니에요.');
     }
   };
 
@@ -159,19 +159,11 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
                 </div>
                 {item.problem.visual && <ProblemDiagram visual={item.problem.visual} />}
 
-                <div className="flex flex-wrap items-center gap-4 text-xs bg-white p-3 rounded-xl border border-slate-200">
-                  <div>
-                    <span className="text-slate-600">내가 적은 오답: </span>
-                    <strong className="text-rose-700 font-mono break-all">
-                      <MathText text={item.userAnswer || '미입력'} />
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-600">정답: </span>
-                    <strong className="text-indigo-600 font-mono">
-                      <MathText text={formatAnswer(item.problem)} />
-                    </strong>
-                  </div>
+                <div className="text-xs bg-white p-3 rounded-xl border border-slate-200">
+                  <span className="text-slate-600">내가 적은 오답: </span>
+                  <strong className="text-rose-700 font-mono break-all">
+                    <MathText text={item.userAnswer || '미입력'} />
+                  </strong>
                 </div>
 
                 {/* Actions */}
@@ -241,12 +233,23 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
                     className={`text-xs font-bold p-2 border rounded-xl ${FEEDBACK_STYLES[feedbackTone]}`}
                   >
                     {retryFeedback}
+                    {/* Chosen while drawing, so it follows the explanation being opened or folded */}
+                    {feedbackTone === 'wrong' &&
+                      (isExpanded
+                        ? ' 아래 풀이를 다시 읽어보세요!'
+                        : ' 해설 다시보기를 눌러 풀이를 읽어보세요!')}
                   </div>
                 )}
 
-                {/* Expanded Explanations */}
+                {/* Expanded Explanations. The answer stays in here so a retry cannot just copy it */}
                 {isExpanded && (
                   <div className="space-y-2 pt-2 border-t border-slate-200">
+                    <div className="bg-white p-3 rounded-xl border border-slate-200 text-xs">
+                      <span className="text-slate-600">정답: </span>
+                      <strong className="text-indigo-600 font-mono">
+                        <MathText text={formatAnswer(item.problem)} />
+                      </strong>
+                    </div>
                     {item.problem.explanations.map((exp, idx) => (
                       <div
                         key={idx}
