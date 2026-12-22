@@ -157,18 +157,24 @@ import themeSea from '../assets/game/theme-sea.webp';
 import themeSunset from '../assets/game/theme-sunset.webp';
 import time from '../assets/game/time.webp';
 import topicAverages from '../assets/game/topic-averages.webp';
+import topicCircle from '../assets/game/topic-circle.webp';
+import topicDecimalDiv from '../assets/game/topic-decimal-div.webp';
 import topicDecimalMul from '../assets/game/topic-decimal-mul.webp';
 import topicDecimals from '../assets/game/topic-decimals.webp';
 import topicFactors from '../assets/game/topic-factors.webp';
+import topicFractionDiv from '../assets/game/topic-fraction-div.webp';
 import topicFractions from '../assets/game/topic-fractions.webp';
 import topicGeometry from '../assets/game/topic-geometry.webp';
 import topicGraphs from '../assets/game/topic-graphs.webp';
 import topicMixedOps from '../assets/game/topic-mixed-ops.webp';
 import topicPatterns from '../assets/game/topic-patterns.webp';
+import topicPrisms from '../assets/game/topic-prisms.webp';
 import topicRatios from '../assets/game/topic-ratios.webp';
 import topicRoundSolids from '../assets/game/topic-round-solids.webp';
+import topicRounding from '../assets/game/topic-rounding.webp';
 import topicSolids from '../assets/game/topic-solids.webp';
 import topicSymmetry from '../assets/game/topic-symmetry.webp';
+import topicVolume from '../assets/game/topic-volume.webp';
 import uiBolt from '../assets/game/ui-bolt.webp';
 import uiBulb from '../assets/game/ui-bulb.webp';
 import uiCheer from '../assets/game/ui-cheer.webp';
@@ -234,12 +240,12 @@ export const GAME_ASSETS = {
   blViews,
   blFloor,
   topicRoundSolids,
-  topicRounding: uiTarget,
-  topicFractionDiv: labTiles,
-  topicPrisms: soPrism,
-  topicDecimalDiv: itemCalculator,
-  topicVolume: mxBrackets,
-  topicCircle: labCircle,
+  topicRounding,
+  topicFractionDiv,
+  topicPrisms,
+  topicDecimalDiv,
+  topicVolume,
+  topicCircle,
   rsCylinder,
   rsCone,
   rsSphere,
