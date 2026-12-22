@@ -43,7 +43,8 @@ export function BlocksLab() {
           쌓기나무 실험실
         </h3>
         <p className="mt-1 text-sm text-slate-500">
-          바닥 판의 칸을 눌러 쌓기나무를 쌓으면 위, 앞, 옆에서 본 모양과 층별 모양이 함께 바뀌어요.
+          바닥 판의 칸을 눌러 쌓기나무를 쌓으면 위, 앞, 오른쪽 옆에서 본 모양과 층별 모양이 함께
+          바뀌어요.
         </p>
       </div>
 
@@ -53,8 +54,8 @@ export function BlocksLab() {
         <GameIcon name="blViews" className="h-12 w-12 shrink-0" />
         <p className="text-sm leading-relaxed text-amber-950">
           쌓은 모양은 보는 방향에 따라 다르게 보여요.{' '}
-          <strong>앞에서 보면 세로줄마다, 옆에서 보면 가로줄마다 가장 높은 층</strong>이 보여요.
-          여기서 옆은 오른쪽에서 본 모양이에요.
+          <strong>앞에서 보면 세로줄마다, 오른쪽 옆에서 보면 가로줄마다 가장 높은 층</strong>이
+          보여요.
         </p>
       </div>
 

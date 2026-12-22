@@ -1,11 +1,27 @@
 import type { ProblemVisual } from '../../types/math';
-import { frontView, type Heights, sideView } from '../../utils/problemGenerators/blocks';
+import {
+  blockTotal,
+  frontView,
+  type Heights,
+  sideView,
+} from '../../utils/problemGenerators/blocks';
 
 const UNIT = 26;
 const SLANT = UNIT / 2;
 const PAD = 3;
-const STROKE = '#b45309';
+// Dark enough to stand out from the side face too
+const STROKE = '#7c2d12';
 const FACE = { top: '#fef3c7', front: '#fcd34d', side: '#f59e0b' };
+// Four dashes per side, centered on the corners, so the dashes of neighbors fall on each other
+const DASHED = {
+  fill: 'none',
+  stroke: '#64748b',
+  strokeWidth: 1.5,
+  strokeDasharray: UNIT / 8,
+  strokeDashoffset: UNIT / 16,
+};
+// Room for the 앞 mark under a top view
+const MARK = 20;
 
 // Columns of squares standing on the ground, as a grid with the top row first
 const silhouette = (view: number[]) =>
@@ -13,45 +29,40 @@ const silhouette = (view: number[]) =>
     view.map((v) => v >= Math.max(1, ...view) - i),
   );
 
-// Squares on a grid: true is a filled square, a string is written inside it, false is left empty
-function Squares({ cells, outline }: { cells: (boolean | string)[][]; outline?: boolean[][] }) {
+// Squares on a grid: true is a filled square, a string is written inside it, false is left empty.
+// outline tells which empty squares get a dashed line, and front marks the last row as the front.
+function Squares({
+  cells,
+  outline,
+  front,
+}: {
+  cells: (boolean | string)[][];
+  outline: boolean[][];
+  front?: boolean;
+}) {
   const width = cells[0].length * UNIT + PAD * 2;
-  const height = cells.length * UNIT + PAD * 2;
+  const bottom = cells.length * UNIT + PAD * 2;
+  const height = bottom + (front ? MARK : 0);
+  const squares = cells.flatMap((row, r) =>
+    row.map((cell, c) => ({
+      cell,
+      dashed: cell === false && outline[r][c],
+      box: { x: PAD + c * UNIT, y: PAD + r * UNIT, width: UNIT, height: UNIT },
+    })),
+  );
   return (
     <svg viewBox={`0 0 ${width} ${height}`} width={width} className="h-auto max-w-full" aria-hidden>
-      {cells.flatMap((row, r) =>
-        row.map((cell, c) => {
-          const x = PAD + c * UNIT;
-          const y = PAD + r * UNIT;
-          if (cell === false) {
-            return outline?.[r][c] ? (
-              <rect
-                key={`${r}-${c}`}
-                x={x}
-                y={y}
-                width={UNIT}
-                height={UNIT}
-                fill="none"
-                stroke="#cbd5e1"
-                strokeDasharray="3 3"
-              />
-            ) : null;
-          }
-          return (
-            <g key={`${r}-${c}`}>
-              <rect
-                x={x}
-                y={y}
-                width={UNIT}
-                height={UNIT}
-                fill={FACE.top}
-                stroke={STROKE}
-                strokeWidth="1.5"
-              />
+      {/* Empty squares first, so they never cover the border of a filled one */}
+      {squares.map(({ dashed, box }, i) => dashed && <rect key={i} {...box} {...DASHED} />)}
+      {squares.map(
+        ({ cell, box }, i) =>
+          cell !== false && (
+            <g key={i}>
+              <rect {...box} fill={FACE.top} stroke={STROKE} strokeWidth="1.5" />
               {typeof cell === 'string' && (
                 <text
-                  x={x + UNIT / 2}
-                  y={y + UNIT / 2 + 5}
+                  x={box.x + UNIT / 2}
+                  y={box.y + UNIT / 2 + 5}
                   textAnchor="middle"
                   fontSize="14"
                   fontWeight="800"
@@ -61,8 +72,19 @@ function Squares({ cells, outline }: { cells: (boolean | string)[][]; outline?: 
                 </text>
               )}
             </g>
-          );
-        }),
+          ),
+      )}
+      {front && (
+        <text
+          x={width / 2}
+          y={bottom + 13}
+          textAnchor="middle"
+          fontSize="13"
+          fontWeight="800"
+          fill="#334155"
+        >
+          ↑ 앞
+        </text>
       )}
     </svg>
   );
@@ -119,9 +141,20 @@ function Sketch({ heights }: { heights: Heights }) {
       }
     }
   }
+  // The bare floor, each line once
+  const floor = [
+    ...Array.from(
+      { length: rows + 1 },
+      (_, i) => `M${PAD + i * SLANT} ${height - PAD - i * SLANT}h${cols * UNIT}`,
+    ),
+    ...Array.from(
+      { length: cols + 1 },
+      (_, i) => `M${PAD + i * UNIT} ${height - PAD}l${rows * SLANT} ${-rows * SLANT}`,
+    ),
+  ].join('');
   return (
     <svg viewBox={`0 0 ${width} ${height}`} width={width} className="h-auto max-w-full" aria-hidden>
-      {cubes}
+      {cubes.length > 0 ? cubes : <path d={floor} {...DASHED} />}
     </svg>
   );
 }
@@ -131,18 +164,23 @@ export function BlockDiagram({
   views,
   numbers,
 }: Extract<ProblemVisual, { kind: 'block-stack' }>) {
-  const footprint = heights.map((row) => row.map((v) => v > 0));
+  // With no cube at all, dashed squares keep the empty floor visible
+  const empty = blockTotal(heights) === 0;
+  const footprint = heights.map((row) => row.map((v) => empty || v > 0));
+  const seen = (cells: (boolean | string)[][], front?: boolean) => (
+    <Squares cells={cells} outline={cells.map((row) => row.map(() => empty))} front={front} />
+  );
   const figures = views.flatMap((view) => {
     if (view === 'iso') return [{ label: '쌓은 모양', art: <Sketch heights={heights} /> }];
     if (view === 'top') {
       const cells = heights.map((row) => row.map((v) => (numbers && v > 0 ? String(v) : v > 0)));
-      return [{ label: '위', art: <Squares cells={cells} /> }];
+      return [{ label: '위에서 본 모양', art: seen(cells, true) }];
     }
     if (view === 'front') {
-      return [{ label: '앞', art: <Squares cells={silhouette(frontView(heights))} /> }];
+      return [{ label: '앞에서 본 모양', art: seen(silhouette(frontView(heights))) }];
     }
     if (view === 'side') {
-      return [{ label: '옆', art: <Squares cells={silhouette(sideView(heights))} /> }];
+      return [{ label: '오른쪽 옆에서 본 모양', art: seen(silhouette(sideView(heights))) }];
     }
     return Array.from({ length: Math.max(1, ...heights.flat()) }, (_, i) => ({
       label: `${i + 1}층`,
@@ -153,7 +191,7 @@ export function BlockDiagram({
   return (
     <div
       role="img"
-      aria-label="쌓기나무로 쌓은 모양 그림"
+      aria-label={`쌓기나무 그림: ${figures.map(({ label }) => label).join(', ')}`}
       className="mx-auto flex w-full max-w-xl flex-wrap items-end justify-center gap-x-5 gap-y-3 rounded-xl border border-slate-200 bg-white p-3"
     >
       {figures.map(({ label, art }) => (

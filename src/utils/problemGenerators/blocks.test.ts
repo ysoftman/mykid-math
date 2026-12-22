@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
-import type { Difficulty, Problem } from '../../types/math';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { BlockDiagram } from '../../components/Quiz/BlockDiagram';
+import type { Difficulty, Problem, ProblemVisual } from '../../types/math';
 import { generateBlocksProblem } from './blocks';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
@@ -12,7 +15,7 @@ const WORDING: Record<string, RegExp> = {
   '위에서 본 모양에 수 쓰기': /썼습니다\. 쌓기나무는 모두 몇 개인가요\?$/,
   '앞과 옆에서 본 모양': /몇 층으로 보이나요\?$|정사각형은 모두 몇 칸인가요\?$/,
   '층별로 나타낸 모양': /층별로 나타낸 것입니다|\d층에 쌓인|2층 이상에 쌓인/,
-  '위, 앞, 옆에서 본 모양': /위, 앞, 옆에서 본 모양입니다/,
+  '위, 앞, 옆에서 본 모양': /위, 앞, 오른쪽 옆에서 본 모양입니다/,
   '쌓기나무 더 쌓기': /가장 작은 (정육면체|직육면체) 모양을 만들려면/,
 };
 const SUBTOPICS: Record<Difficulty, string[]> = {
@@ -86,7 +89,7 @@ test('every kind of question appears', () => {
     '층별로 나타낸 것',
     '2층에 쌓인',
     '2층 이상에 쌓인',
-    '위, 앞, 옆에서 본 모양',
+    '위, 앞, 오른쪽 옆에서 본 모양',
     '직육면체',
     '정육면체',
   ];
@@ -130,7 +133,7 @@ test('each question shows the views it talks about', () => {
       expect(views(p)).toEqual(['iso', 'top']);
     } else if (q.includes('층별로 나타낸 것')) {
       expect(views(p)).toEqual(['layers']);
-    } else if (q.includes('위, 앞, 옆에서 본 모양')) {
+    } else if (q.includes('위, 앞, 오른쪽 옆에서 본 모양')) {
       expect(views(p)).toEqual(['top', 'front', 'side']);
       // Numbers on the top view would give the answer away
       expect(numbers(p)).toBe(false);
@@ -181,4 +184,124 @@ test('top, front and side views fit exactly one stack', () => {
     expect(matches).toBe(1);
   });
   expect(checked).toBeGreaterThan(0);
+});
+
+type BlockVisual = Extract<ProblemVisual, { kind: 'block-stack' }>;
+
+// Every figure of the drawing by its caption, with the attributes of its squares in drawing order
+function figures(visual: BlockVisual) {
+  const html = renderToStaticMarkup(createElement(BlockDiagram, visual));
+  return new Map(
+    [...html.matchAll(/<figure.*?<\/figure>/g)].map(([figure]) => [
+      figure.match(/<figcaption[^>]*>(.*?)<\/figcaption>/)?.[1] ?? '',
+      {
+        figure,
+        squares: [...figure.matchAll(/<rect ([^>]*)>/g)].map(([, attributes]) =>
+          Object.fromEntries(
+            [...attributes.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value]),
+          ),
+        ),
+      },
+    ]),
+  );
+}
+
+// Filled squares of a figure, as squares per column from left to right
+function columns(squares: Record<string, string>[]) {
+  const filled = squares.filter((s) => s.fill !== 'none');
+  const xs = [...new Set(filled.map((s) => Number(s.x)))].sort((a, b) => a - b);
+  return xs.map((x) => filled.filter((s) => Number(s.x) === x).length);
+}
+
+test('the side is always named as the right side', () => {
+  each((p) => {
+    const text = [p.question, p.hint, ...p.explanations.map((e) => e.content)].join(' ');
+    expect(text.replaceAll('오른쪽 옆', '')).not.toContain('옆');
+  });
+});
+
+test('the drawn views are what is seen from the front and from the right', () => {
+  let checked = 0;
+  each((p, h) => {
+    if (p.visual?.kind !== 'block-stack' || !p.visual.views.includes('side')) return;
+    checked++;
+    const drawn = figures(p.visual);
+    // Facing left from the right side, the front row is on the left hand
+    const fromRight = [];
+    for (let r = h.length - 1; r >= 0; r--) {
+      fromRight.push([1, 2, 3].filter((floor) => h[r].some((v) => v >= floor)).length);
+    }
+    expect(columns(drawn.get('오른쪽 옆에서 본 모양')?.squares ?? [])).toEqual(fromRight);
+    expect(columns(drawn.get('앞에서 본 모양')?.squares ?? [])).toEqual(columnMaxes(h));
+  });
+  expect(checked).toBeGreaterThan(0);
+});
+
+test('the top view marks the front below its front row', () => {
+  each((p) => {
+    if (p.visual?.kind !== 'block-stack' || !p.visual.views.includes('top')) return;
+    const top = figures(p.visual).get('위에서 본 모양');
+    const mark = top?.figure.match(/<text[^>]* y="([\d.]+)"[^>]*>[^<]*앞<\/text>/);
+    const bottom = Math.max(...(top?.squares ?? []).map((s) => Number(s.y) + Number(s.height)));
+    expect(Number(mark?.[1])).toBeGreaterThan(bottom);
+  });
+});
+
+test('empty squares never cover the solid border of a filled one', () => {
+  const heights = [
+    [3, 1, 2],
+    [1, 3, 0],
+  ];
+  const drawn = figures({ kind: 'block-stack', heights, views: ['layers'] });
+  for (const [floor, count] of [5, 3, 2].entries()) {
+    const squares = drawn.get(`${floor + 1}층`)?.squares ?? [];
+    expect(squares).toHaveLength(5);
+    const dashed = squares.map((s) => 'stroke-dasharray' in s);
+    expect(dashed).toEqual([...Array(5 - count).fill(true), ...Array(count).fill(false)]);
+    const borders = squares.slice(5 - count).map((s) => `${s.stroke} ${s['stroke-width']}`);
+    expect(new Set(borders).size).toBe(1);
+  }
+});
+
+test('every line stands out from the faces next to it', () => {
+  const light = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const v = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+  };
+  const html = renderToStaticMarkup(
+    createElement(BlockDiagram, {
+      kind: 'block-stack',
+      heights: [
+        [3, 1],
+        [2, 0],
+      ],
+      views: ['iso', 'top', 'front', 'side', 'layers'],
+    }),
+  );
+  const colors = (name: string) =>
+    new Set([...html.matchAll(new RegExp(`${name}="(#\\w{6})"`, 'g'))].map((m) => m[1]));
+  const faces = [...colors('fill')].filter((c) => light(c) > 0.3);
+  expect(faces.length).toBeGreaterThanOrEqual(3);
+  // The card is the warm white of the theme
+  for (const line of colors('stroke')) {
+    for (const face of line === '#64748b' ? ['#fffcf4'] : [...faces, '#fffcf4']) {
+      const [low, high] = [light(line), light(face)].sort((a, b) => a - b);
+      expect(high / low).toBeGreaterThanOrEqual(3);
+    }
+  }
+});
+
+test('an empty board still shows its floor', () => {
+  const heights = [0, 1, 2].map(() => [0, 0, 0]);
+  const drawn = figures({
+    kind: 'block-stack',
+    heights,
+    views: ['iso', 'top', 'front', 'side', 'layers'],
+  });
+  for (const { figure } of drawn.values()) expect(figure).toContain('stroke-dasharray');
+  expect(drawn.get('위에서 본 모양')?.squares).toHaveLength(9);
+  expect(drawn.get('1층')?.squares).toHaveLength(9);
 });

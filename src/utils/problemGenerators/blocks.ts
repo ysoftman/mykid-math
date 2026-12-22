@@ -172,9 +172,9 @@ export function generateBlocksProblem(difficulty: Difficulty): Problem {
       ...base,
       subtopic: '위, 앞, 옆에서 본 모양',
       question:
-        '쌓기나무로 쌓은 모양을 위, 앞, 옆에서 본 모양입니다. 똑같은 모양으로 쌓는 데 필요한 쌓기나무는 몇 개인가요?',
+        '쌓기나무로 쌓은 모양을 위, 앞, 오른쪽 옆에서 본 모양입니다. 똑같은 모양으로 쌓는 데 필요한 쌓기나무는 몇 개인가요?',
       visual: visual(h, ['top', 'front', 'side']),
-      hint: '위에서 본 모양의 각 자리에 수를 써 보세요. 앞에서 본 모양은 세로줄의 가장 높은 층, 옆에서 본 모양은 가로줄의 가장 높은 층을 알려 줘요.',
+      hint: '위에서 본 모양의 각 자리에 수를 써 보세요. 앞에서 본 모양은 세로줄의 가장 높은 층, 오른쪽 옆에서 본 모양은 가로줄의 가장 높은 층을 알려 줘요.',
       correctAnswer: blockTotal(h),
       explanations: numbered(
         [
@@ -184,7 +184,7 @@ export function generateBlocksProblem(difficulty: Difficulty): Problem {
           },
           {
             title: '자리마다 수 쓰기',
-            content: `앞과 옆에서 본 모양에 맞게 각 자리에 쌓인 수를 뒤쪽 줄부터 차례로 쓰면 ${stacks(h).join(', ')}`,
+            content: `앞과 오른쪽 옆에서 본 모양에 맞게 각 자리에 쌓인 수를 뒤쪽 줄부터 차례로 쓰면 ${stacks(h).join(', ')}`,
           },
           { title: '모두 더하기', content: sumText(stacks(h)) },
         ],
@@ -298,7 +298,7 @@ export function generateBlocksProblem(difficulty: Difficulty): Problem {
       visual: visual(h, ['top'], true),
       hint: fromFront
         ? '앞에서 보면 세로줄마다 가장 큰 수만큼 보여요.'
-        : '옆에서 보면 가로줄마다 가장 큰 수만큼 보여요.',
+        : '오른쪽 옆에서 보면 가로줄마다 가장 큰 수만큼 보여요.',
       correctAnswer: answer,
       explanations: numbered(
         [
