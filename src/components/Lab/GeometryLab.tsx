@@ -36,7 +36,11 @@ const TABS = [
   },
 ] as const;
 
-const PANEL = 'bg-slate-900 rounded-2xl p-4 sm:p-6 flex flex-col items-center text-white';
+// A tablet held sideways shows the drawing next to its controls, so that both stay in view
+const PANEL =
+  'bg-slate-900 rounded-2xl p-4 sm:p-6 flex flex-col items-center text-white tablet:text-pretty tablet:lg:grid tablet:lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] tablet:lg:gap-6';
+const FIGURE = 'w-full max-w-md tablet:max-w-xl';
+const SIDE = 'mt-4 flex flex-col items-center gap-3 tablet:lg:mt-0';
 const ACTION =
   'px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all';
 
@@ -249,7 +253,7 @@ export const PerimeterPanel: React.FC = () => {
               ? `${name}의 변을 한 줄로 펼친 모습, 전체 길이 ${perimeter}cm`
               : `${name}, 변의 길이는 차례로 ${lengths.join(', ')}cm`
           }
-          className="w-full max-w-md"
+          className={FIGURE}
         >
           {sides.map(({ index, length, cos, sin, at }) => {
             const [x1, y1] = at(0);
@@ -301,7 +305,7 @@ export const PerimeterPanel: React.FC = () => {
           </text>
         </svg>
 
-        <div className="mt-4 flex w-full max-w-md flex-col items-center gap-3">
+        <div className={`w-full max-w-md tablet:max-w-xl ${SIDE}`}>
           <label className="block w-full text-center text-xs font-bold text-slate-200">
             변 펼치기
             <input
@@ -386,7 +390,7 @@ export const AreaUnitPanel: React.FC = () => {
           viewBox="0 0 300 236"
           role="img"
           aria-label={`한 변이 1${big}인 정사각형에 1${small}²를 한 줄에 ${per}개씩 ${rows}줄 놓은 모습`}
-          className="w-full max-w-sm"
+          className="w-full max-w-sm tablet:max-w-md"
         >
           <defs>
             {/* 10 × 10 big cells; in the 1m² each one is split again into 10 × 10 cells of 1cm² */}
@@ -430,7 +434,7 @@ export const AreaUnitPanel: React.FC = () => {
           </text>
         </svg>
 
-        <div className="mt-3 text-center">
+        <div className="mt-3 text-center tablet:lg:mt-0">
           <p className="text-xs text-slate-300">
             {per === 100
               ? '가장 작은 칸 하나가 1cm²예요. 굵은 선은 10칸마다 그었어요.'
@@ -502,7 +506,7 @@ export const ParallelogramPanel: React.FC = () => {
               ? `잘라 옮겨 만든 가로 ${base}cm, 세로 ${height}cm인 직사각형`
               : `밑변 ${base}cm, 높이 ${height}cm인 평행사변형`
           }
-          className="w-full max-w-md"
+          className={FIGURE}
         >
           <polygon
             points={`${x + lean},${bottom} ${x + width},${bottom} ${x + width + lean},${top} ${x + lean},${top}`}
@@ -551,7 +555,7 @@ export const ParallelogramPanel: React.FC = () => {
           </text>
         </svg>
 
-        <div className="mt-4 flex flex-col items-center gap-3">
+        <div className={SIDE}>
           <button
             type="button"
             onClick={() => {
@@ -622,7 +626,7 @@ export const TrianglePanel: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 tablet:grid-cols-2 tablet:lg:grid-cols-3 gap-4">
         <Range label="밑변" text={`${base}cm`} value={base} min={4} max={12} onChange={setBase} />
         <Range
           label="높이"
@@ -632,14 +636,17 @@ export const TrianglePanel: React.FC = () => {
           max={10}
           onChange={setHeight}
         />
-        <Range
-          label="꼭짓점 옮기기"
-          text={place}
-          value={apex}
-          min={-APEX_OUT}
-          max={base + APEX_OUT}
-          onChange={setApexChoice}
-        />
+        {/* A row of its own on an upright tablet: its longest text would wrap and push the drawing down */}
+        <div className="tablet:col-span-2 tablet:lg:col-span-1">
+          <Range
+            label="꼭짓점 옮기기"
+            text={place}
+            value={apex}
+            min={-APEX_OUT}
+            max={base + APEX_OUT}
+            onChange={setApexChoice}
+          />
+        </div>
       </div>
 
       <div className={PANEL}>
@@ -647,7 +654,7 @@ export const TrianglePanel: React.FC = () => {
           viewBox="0 0 320 180"
           role="img"
           aria-label={`밑변 ${base}cm, 높이 ${height}cm인 삼각형${showTwin ? ' 두 개를 이어 붙인 평행사변형' : ''}, 꼭짓점은 ${place}`}
-          className="w-full max-w-md"
+          className={FIGURE}
         >
           <CmGrid x={px(0)} y={py(0)} cell={12} />
 
@@ -725,7 +732,7 @@ export const TrianglePanel: React.FC = () => {
           </text>
         </svg>
 
-        <div className="mt-4 flex flex-col items-center gap-3">
+        <div className={SIDE}>
           <button
             type="button"
             onClick={() => {
@@ -824,7 +831,7 @@ export const GeometryLab: React.FC = () => {
         <div
           role="group"
           aria-label="실험 선택"
-          className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 sm:flex sm:w-auto sm:flex-wrap"
+          className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 sm:flex sm:w-auto sm:flex-wrap tablet:grid tablet:w-full tablet:gap-2 tablet:lg:flex tablet:lg:w-auto"
         >
           {TABS.map((tab) => (
             <button
@@ -835,7 +842,7 @@ export const GeometryLab: React.FC = () => {
                 sound.playPop();
                 setShape(tab.id);
               }}
-              className={`flex flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold transition-all sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm ${
+              className={`flex flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold transition-all sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm tablet:justify-center ${
                 shape === tab.id
                   ? 'bg-white text-indigo-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
@@ -922,7 +929,7 @@ export const GeometryLab: React.FC = () => {
               viewBox="0 0 320 180"
               role="img"
               aria-label={`윗변 ${topBase}cm, 아랫변 ${bottomBase}cm, 높이 ${trapHeight}cm인 사다리꼴${showTrapTwin ? ' 두 개를 이어 붙인 평행사변형' : ''}`}
-              className="w-full max-w-md"
+              className={FIGURE}
             >
               <CmGrid x={trapX(0)} y={trapY(0)} cell={12} />
 
@@ -990,7 +997,7 @@ export const GeometryLab: React.FC = () => {
               </text>
             </svg>
 
-            <div className="mt-4 flex flex-col items-center gap-3">
+            <div className={SIDE}>
               <button
                 onClick={() => {
                   sound.playPop();
@@ -1017,8 +1024,8 @@ export const GeometryLab: React.FC = () => {
                 </div>
                 <p className="text-xs text-slate-300 mt-1">
                   <GameIcon name="uiBulb" className="h-4 w-4" /> 똑같은 사다리꼴을 거꾸로 붙이면
-                  밑변이 (윗변+아랫변), 높이가 같은 평행사변형이 돼요. 사다리꼴은 그 절반이라서{' '}
-                  <strong>÷2</strong>를 해요!
+                  밑변이 <span className="tablet:whitespace-nowrap">(윗변+아랫변),</span> 높이가
+                  같은 평행사변형이 돼요. 사다리꼴은 그 절반이라서 <strong>÷2</strong>를 해요!
                 </p>
               </div>
             </div>
@@ -1070,7 +1077,7 @@ export const GeometryLab: React.FC = () => {
               viewBox="0 0 320 180"
               role="img"
               aria-label={`두 대각선이 ${diagonal1}cm, ${diagonal2}cm인 마름모${showRhombusBox ? '와 이를 둘러싼 직사각형' : ''}`}
-              className="w-full max-w-md"
+              className={FIGURE}
             >
               <CmGrid x={rhombusLeft} y={rhombusTop} cell={15} />
 
@@ -1136,7 +1143,7 @@ export const GeometryLab: React.FC = () => {
               </text>
             </svg>
 
-            <div className="mt-4 flex flex-col items-center gap-3">
+            <div className={SIDE}>
               <button
                 onClick={() => {
                   sound.playPop();
@@ -1163,8 +1170,12 @@ export const GeometryLab: React.FC = () => {
                 </div>
                 <p className="text-xs text-slate-300 mt-1">
                   <GameIcon name="uiBulb" className="h-4 w-4" /> 두 대각선을 가로와 세로로 하는
-                  직사각형의 넓이는 {diagonal1} × {diagonal2} = {diagonal1 * diagonal2}cm²예요.
-                  마름모의 넓이는 그 직사각형 넓이의 <strong>절반(÷2)</strong>이에요!
+                  직사각형의 넓이는{' '}
+                  <span className="tablet:whitespace-nowrap">
+                    {diagonal1} × {diagonal2} = {diagonal1 * diagonal2}cm²예요.
+                  </span>{' '}
+                  마름모의 넓이는 그 직사각형 넓이의{' '}
+                  <strong className="tablet:whitespace-nowrap">절반(÷2)</strong>이에요!
                 </p>
               </div>
             </div>

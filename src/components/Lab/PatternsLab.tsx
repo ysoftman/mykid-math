@@ -58,16 +58,17 @@ const BOX_INPUTS = [1, 2, 3, 4, 5, 6];
 
 const dots = (count: number, color: string) =>
   Array.from({ length: count }, (_, i) => (
-    <span key={i} className={`h-3 w-3 rounded-full ${color}`} />
+    <span key={i} className={`h-3 w-3 rounded-full tablet:h-4 tablet:w-4 ${color}`} />
   ));
 
 function picture(id: SceneId, x: number, y: number) {
   if (id === 'car') {
     return (
-      <div className="flex flex-wrap justify-center gap-3">
+      // Held upright, a tablet shows four cars in a row
+      <div className="flex flex-wrap justify-center gap-3 tablet:max-w-md tablet:gap-5 tablet:lg:max-w-none">
         {XS.slice(0, x).map((n) => (
           <div key={n} className="flex flex-col items-center gap-1">
-            <div className="h-4 w-12 rounded-md bg-teal-400" />
+            <div className="h-4 w-12 rounded-md bg-teal-400 tablet:h-6 tablet:w-16" />
             <div className="flex gap-1">{dots(4, 'bg-amber-300')}</div>
           </div>
         ))}
@@ -91,11 +92,11 @@ function picture(id: SceneId, x: number, y: number) {
   }
   if (id === 'log') {
     return (
-      <div className="flex w-full max-w-sm gap-1.5">
+      <div className="flex w-full max-w-sm gap-1.5 tablet:max-w-lg">
         {Array.from({ length: y }, (_, i) => (
           <div
             key={i}
-            className="h-9 flex-1 rounded bg-amber-600 text-center text-xs font-bold leading-9 text-amber-950"
+            className="h-9 flex-1 rounded bg-amber-600 text-center text-xs font-bold leading-9 text-amber-950 tablet:h-12 tablet:text-base tablet:leading-12"
           >
             {i + 1}
           </div>
@@ -115,7 +116,11 @@ function picture(id: SceneId, x: number, y: number) {
     />
   );
   return (
-    <svg viewBox={`0 0 ${(MAX_X + 1) * 16 + 8} 34`} className="w-full max-w-sm" aria-hidden>
+    <svg
+      viewBox={`0 0 ${(MAX_X + 1) * 16 + 8} 34`}
+      className="w-full max-w-sm tablet:max-w-lg"
+      aria-hidden
+    >
       {XS.slice(0, x).map((n) => stick(n - 1, n + 1, '#fcd34d'))}
       {Array.from({ length: x + 1 }, (_, j) => stick(j, j + 1, '#2dd4bf'))}
     </svg>
@@ -193,7 +198,7 @@ export function PatternsLab() {
       </div>
 
       <div className="space-y-4 rounded-2xl bg-slate-900 p-4 text-white sm:p-6">
-        <label className="mx-auto block max-w-sm text-center text-sm font-bold text-slate-200">
+        <label className="mx-auto block max-w-sm text-center text-sm font-bold text-slate-200 tablet:max-w-lg">
           □ = {scene.x}: {x}
           <input
             type="range"
@@ -211,27 +216,27 @@ export function PatternsLab() {
         <div
           role="img"
           aria-label={`${scene.x} ${x}, ${scene.y} ${y}`}
-          className="flex min-h-24 items-center justify-center"
+          className="flex min-h-24 items-center justify-center tablet:min-h-36"
         >
           {picture(scene.id, x, y)}
         </div>
 
         <div className="overflow-x-auto">
           {/* On a phone the eight columns share the width, so the chosen one is always in view */}
-          <table className="mx-auto w-full table-fixed border-separate border-spacing-x-0.5 border-spacing-y-1 text-center text-xs font-bold sm:w-auto sm:table-auto sm:border-spacing-1 sm:text-sm">
+          <table className="mx-auto w-full table-fixed border-separate border-spacing-x-0.5 border-spacing-y-1 text-center text-xs font-bold sm:w-auto sm:table-auto sm:border-spacing-1 sm:text-sm tablet:text-base">
             <tbody>
               {[
                 { name: `□ ${scene.x}`, value: (n: number) => n },
                 { name: `△ ${scene.y}`, value: (n: number) => applyRule(scene.rule, n) },
               ].map((line) => (
                 <tr key={line.name}>
-                  <th className="w-18 whitespace-nowrap text-left text-[12px] text-slate-300 sm:w-auto sm:pr-2 sm:text-xs">
+                  <th className="w-18 whitespace-nowrap text-left text-[12px] text-slate-300 sm:w-auto sm:pr-2 sm:text-xs tablet:text-sm">
                     {line.name}
                   </th>
                   {XS.map((n) => (
                     <td
                       key={n}
-                      className={`h-8 rounded-md sm:min-w-8 sm:px-1 ${
+                      className={`h-8 rounded-md sm:min-w-8 sm:px-1 tablet:h-10 tablet:min-w-10 ${
                         n === x ? 'bg-teal-400 text-teal-950' : 'bg-white/10 text-slate-200'
                       }`}
                     >

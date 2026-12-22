@@ -180,7 +180,7 @@ export function CubeNetsDiagram({ nets }: Extract<ProblemVisual, { kind: 'cube-n
   return (
     <div
       className={`mx-auto grid w-full max-w-xl gap-2 sm:gap-3 ${
-        nets.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+        nets.length === 4 ? 'grid-cols-2 sm:grid-cols-4 tablet:grid-cols-2' : 'grid-cols-3'
       }`}
     >
       {nets.map((net, i) => {
@@ -191,13 +191,17 @@ export function CubeNetsDiagram({ nets }: Extract<ProblemVisual, { kind: 'cube-n
         return (
           <figure
             key={number}
-            className="flex min-w-0 flex-col items-center rounded-xl border border-slate-200 bg-white p-2"
+            // Four in a row would be as small as on a phone, so a tablet shows two rows, with the
+            // number beside the picture to keep them low
+            className={`flex min-w-0 flex-col items-center rounded-xl border border-slate-200 bg-white p-2 ${
+              nets.length === 4 ? 'tablet:flex-row-reverse tablet:px-4' : ''
+            }`}
           >
             <svg
               viewBox={`0 0 ${cols * CELL + PAD * 2} ${rows * CELL + PAD * 2}`}
               role="img"
               aria-label={`${number}번 그림, 정사각형 ${net.length}개를 이어 붙인 모양`}
-              className="h-28 w-full"
+              className={`h-28 w-full ${nets.length === 4 ? 'tablet:h-32' : 'tablet:h-36'}`}
             >
               {net.map(([row, col]) => (
                 <rect
@@ -243,7 +247,9 @@ export function CubeNetsDiagram({ nets }: Extract<ProblemVisual, { kind: 'cube-n
                 ),
               )}
             </svg>
-            <figcaption className="mt-1 text-sm font-bold text-slate-700">{number}</figcaption>
+            <figcaption className="mt-1 text-sm font-bold text-slate-700 tablet:text-lg">
+              {number}
+            </figcaption>
           </figure>
         );
       })}

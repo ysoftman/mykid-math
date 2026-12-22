@@ -46,7 +46,7 @@ const Spinner: React.FC<{ label: string; red: number }> = ({ label, red }) => (
     viewBox="0 0 100 100"
     role="img"
     aria-label={`${label}: ${SECTIONS}칸 중 ${red}칸이 빨간색`}
-    className="mx-auto w-full max-w-40"
+    className="mx-auto w-full max-w-40 tablet:max-w-56"
   >
     {Array.from({ length: SECTIONS }, (_, i) => (
       <path
@@ -126,11 +126,11 @@ export const AveragesLab: React.FC = () => {
           </p>
           {/* The bars and the buttons share the same four columns, so each pair sits under its bar.
               The bars are dark enough for the mean line to show where it crosses them. */}
-          <div className="relative grid h-40 grid-cols-4 items-end gap-1">
+          <div className="relative grid h-40 grid-cols-4 items-end gap-1 tablet:h-52">
             {scores.map((score, index) => (
               <div
                 key={SUBJECTS[index]}
-                className="mx-auto w-full max-w-14 rounded-t-lg bg-lime-700 ring-2 ring-lime-400 ring-inset transition-all sm:max-w-16"
+                className="mx-auto w-full max-w-14 rounded-t-lg bg-lime-700 ring-2 ring-lime-400 ring-inset transition-all sm:max-w-16 tablet:max-w-26"
                 style={{ height: `${score}%` }}
               />
             ))}
@@ -145,7 +145,7 @@ export const AveragesLab: React.FC = () => {
                 {/* Below the bars, where the mean line never reaches the digits */}
                 <span className="text-sm font-black text-white">{score}</span>
                 <span className="text-xs font-bold text-slate-200">{SUBJECTS[index]}</span>
-                <div className="flex w-full max-w-15 gap-1">
+                <div className="flex w-full max-w-15 gap-1 tablet:max-w-26 tablet:gap-2">
                   <button
                     type="button"
                     aria-label={`${SUBJECTS[index]} 10점 내리기`}
@@ -194,7 +194,7 @@ export const AveragesLab: React.FC = () => {
         </div>
 
         <div className="flex flex-col items-center gap-4 rounded-2xl bg-slate-900 p-4 sm:flex-row sm:justify-around sm:p-6">
-          <div className="w-40 shrink-0">
+          <div className="w-40 shrink-0 tablet:w-56">
             <Spinner label="회전판" red={red} />
           </div>
           <div className="w-full max-w-xs space-y-3 text-center">
@@ -281,9 +281,14 @@ export const AveragesLab: React.FC = () => {
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <GameIcon name="avDice" className="h-8 w-8 shrink-0" />
         <p>
-          <strong>기억해요:</strong> 주사위에서 짝수가 나올 가능성처럼 전체의 절반이면 '반반이다'(
-          <MathText text="1/2" />
-          ), 반드시 일어나면 '확실하다'(1), 절대 일어나지 않으면 '불가능하다'(0)예요.
+          <strong>기억해요:</strong> 주사위에서 짝수가 나올 가능성처럼 전체의 절반이면{' '}
+          <span className="tablet:whitespace-nowrap">
+            '반반이다'(
+            <MathText text="1/2" />
+            ),
+          </span>{' '}
+          반드시 일어나면 '확실하다'(1), 절대 일어나지 않으면{' '}
+          <span className="tablet:whitespace-nowrap">'불가능하다'(0)예요.</span>
         </p>
       </div>
     </section>

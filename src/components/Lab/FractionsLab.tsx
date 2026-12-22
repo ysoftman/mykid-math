@@ -14,9 +14,9 @@ const TABS = [
 ] as const;
 
 // The bar draws its top, bottom and left lines and every cell its right one, so all cells are the same size
-const BAR = 'flex h-9 w-full border-y border-l border-slate-600';
+const BAR = 'flex h-9 w-full border-y border-l border-slate-600 tablet:h-11';
 const CELL =
-  'flex min-w-0 flex-1 items-center justify-center border-r border-slate-600 text-xs font-bold transition-colors duration-300';
+  'flex min-w-0 flex-1 items-center justify-center border-r border-slate-600 text-xs font-bold transition-colors duration-300 tablet:text-sm';
 const FIRST = 'bg-blue-300 text-blue-950';
 const SECOND = 'bg-amber-300 text-amber-950';
 const EMPTY = 'bg-white text-slate-600';
@@ -86,7 +86,7 @@ export const FractionsLab: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap bg-slate-100 p-1 rounded-2xl gap-1">
+        <div className="flex flex-wrap bg-slate-100 p-1 rounded-2xl gap-1 tablet:gap-2">
           {TABS.map((tab) => (
             <button
               key={tab.id}
@@ -508,7 +508,7 @@ export const FractionsLab: React.FC = () => {
 
             {/* Five columns of 56px do not fit a phone, and a whole pixel size keeps the cells equal */}
             <div
-              className={`grid max-w-full border-t-2 border-l-2 border-slate-600 ${
+              className={`grid max-w-full border-t-2 border-l-2 border-slate-600 tablet:[--cell:64px] ${
                 mDen1 > 4 ? '[--cell:44px] sm:[--cell:56px]' : '[--cell:56px]'
               }`}
               style={{
@@ -535,7 +535,9 @@ export const FractionsLab: React.FC = () => {
                               : 'bg-white'
                       }`}
                     >
-                      {isOverlap && <GameIcon name="uiStar" />}
+                      {isOverlap && (
+                        <GameIcon name="uiStar" className="h-5 w-5 tablet:h-7 tablet:w-7" />
+                      )}
                     </div>
                   );
                 }),

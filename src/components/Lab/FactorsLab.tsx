@@ -63,7 +63,7 @@ export const FactorsLab: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap bg-slate-100 p-1 rounded-2xl gap-1">
+        <div className="flex flex-wrap bg-slate-100 p-1 rounded-2xl gap-1 tablet:gap-2">
           <button
             onClick={() => {
               sound.playPop();
@@ -109,7 +109,7 @@ export const FactorsLab: React.FC = () => {
                 value={targetNum}
                 aria-label="살펴볼 수"
                 onChange={(e) => handleNumChange(Number(e.target.value))}
-                className="order-last w-full sm:order-none sm:w-60 accent-amber-500 cursor-pointer"
+                className="order-last w-full sm:order-none sm:w-60 tablet:w-72 accent-amber-500 cursor-pointer"
               />
               <span className="text-2xl font-black text-amber-700 bg-white px-3 py-1 rounded-lg border border-amber-200">
                 {targetNum}
@@ -130,7 +130,7 @@ export const FactorsLab: React.FC = () => {
               <GameIcon name="uiSetSquare" className="h-4 w-4" /> 만들 수 있는 직사각형 모양을
               선택해보세요:
             </h4>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 tablet:gap-3">
               {pairs.map(([w, h]) => {
                 const isSelected = selectedPair[0] === w && selectedPair[1] === h;
                 return (
@@ -161,9 +161,9 @@ export const FactorsLab: React.FC = () => {
             {/* Tiles shrink with the panel so that a long row stays in view. The width is rounded to
                 whole pixels per tile (26px is the padding and border), which keeps every gap equal. */}
             <div
-              className="grid w-max max-w-full gap-px bg-slate-800/80 p-3 rounded-xl border border-slate-700"
+              className="grid w-max max-w-full gap-px bg-slate-800/80 p-[12px] rounded-xl border border-slate-700 [--tile:28px] tablet:[--tile:44px]"
               style={{
-                gridTemplateColumns: `repeat(${h}, minmax(0, 28px))`,
+                gridTemplateColumns: `repeat(${h}, minmax(0, var(--tile)))`,
                 gap: tileGap,
                 maxWidth: `calc(round(down, 100cqw - 26px + ${tileGap}, ${h}px) - ${tileGap} + 26px)`,
               }}
@@ -173,14 +173,14 @@ export const FactorsLab: React.FC = () => {
                   key={idx}
                   className="@container aspect-square bg-amber-400 rounded-[15%] flex items-center justify-center font-bold text-amber-950"
                 >
-                  {/* A tile too small for a 10px number shows no number */}
-                  <span className="hidden text-[10px] leading-none @min-[14px]:inline @min-[22px]:text-xs">
+                  {/* A tile too small for a 10px number (12px on a tablet) shows no number */}
+                  <span className="hidden text-[10px] leading-none @min-[14px]:inline @min-[22px]:text-xs tablet:hidden tablet:text-[clamp(12px,50cqw,20px)] tablet:@min-[18px]:inline">
                     {idx + 1}
                   </span>
                 </div>
               ))}
             </div>
-            <div className="mt-4 text-center text-sm text-amber-200">
+            <div className="mt-4 text-center text-sm text-amber-200 tablet:text-pretty">
               <GameIcon name="uiBulb" className="h-4 w-4" /> {targetNum} = {w} × {h}이므로 이
               직사각형의 두 변 <strong>{w}</strong>, <strong>{josa(h, '은')}</strong> {targetNum}의
               약수이고, {josa(targetNum, '은')} {w === h ? w : `${josa(w, '과')} ${h}`}의 배수예요.
@@ -196,9 +196,9 @@ export const FactorsLab: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 tablet:grid-cols-2 gap-4">
             <div className="bg-amber-50/50 p-4 rounded-xl space-y-2">
-              <label className="text-sm font-bold text-amber-900 flex justify-between">
+              <label className="text-sm font-bold text-amber-900 flex justify-between tablet:flex-col tablet:lg:flex-row">
                 <span>첫 번째 수 (A): {numA}</span>
                 <span className="text-xs text-amber-800 font-normal">
                   약수: {factorsA.join(', ')}
@@ -219,7 +219,7 @@ export const FactorsLab: React.FC = () => {
             </div>
 
             <div className="bg-blue-50/50 p-4 rounded-xl space-y-2">
-              <label className="text-sm font-bold text-blue-900 flex justify-between">
+              <label className="text-sm font-bold text-blue-900 flex justify-between tablet:flex-col tablet:lg:flex-row">
                 <span>두 번째 수 (B): {numB}</span>
                 <span className="text-xs text-blue-800 font-normal">
                   약수: {factorsB.join(', ')}
@@ -240,7 +240,7 @@ export const FactorsLab: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 tablet:grid-cols-2 gap-4">
             <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5">
               <div className="text-xs font-bold text-amber-700 uppercase tracking-wider mb-1">
                 공통인 약수 중 가장 큰 수

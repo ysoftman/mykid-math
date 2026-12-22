@@ -64,7 +64,7 @@ const PartsDiagram = () => (
     viewBox="0 0 128 112"
     role="img"
     aria-label="상자의 꼭짓점, 모서리, 면을 하나씩 가리킨 그림"
-    className="h-28 w-32 shrink-0"
+    className="h-28 w-32 shrink-0 tablet:lg:h-42 tablet:lg:w-48"
     fontSize="13"
     fontWeight="700"
     textAnchor="middle"
@@ -155,7 +155,7 @@ export const SolidsLab: React.FC = () => {
         <div
           role="group"
           aria-label="도형 선택"
-          className="flex gap-1 rounded-2xl bg-slate-100 p-1"
+          className="flex gap-1 rounded-2xl bg-slate-100 p-1 tablet:gap-2"
         >
           {(
             [
@@ -196,10 +196,15 @@ export const SolidsLab: React.FC = () => {
           </h4>
           <div className="grid grid-cols-3 gap-2">
             {PARTS.map((part) => (
-              <div key={part.name} className="rounded-lg bg-white p-2 text-center shadow-sm">
+              <div
+                key={part.name}
+                className="rounded-lg bg-white p-2 text-center shadow-sm tablet:px-1"
+              >
                 <div className="text-2xl font-black text-violet-700">{part.count}</div>
                 <div className="text-xs font-bold text-slate-700">{part.name}</div>
-                <div className="text-[11px] text-slate-500">{part.note}</div>
+                <div className="text-[11px] text-slate-500 tablet:text-balance tablet:text-xs">
+                  {part.note}
+                </div>
               </div>
             ))}
           </div>
@@ -224,7 +229,9 @@ export const SolidsLab: React.FC = () => {
             ? slider('a', '한 모서리')
             : [slider('a', '가로'), slider('b', '세로'), slider('c', '높이')]}
         </div>
-        <ProblemDiagram visual={{ kind: 'cuboid', size: [a, b, c], labels }} />
+        <div className="tablet:[&>div]:max-w-sm">
+          <ProblemDiagram visual={{ kind: 'cuboid', size: [a, b, c], labels }} />
+        </div>
         <p className="text-center text-xs text-slate-600">
           그림은 크기에 맞춰 줄이거나 늘려 그렸어요.
         </p>
@@ -297,7 +304,7 @@ export const SolidsLab: React.FC = () => {
               <div className="mt-0.5 text-sm font-black text-violet-700">
                 {faces.map(letterOf).join(', ')}
               </div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-slate-500 tablet:text-balance">
                 {faces.map((f) => FACE_NAMES[f]).join(', ')}
               </div>
             </li>

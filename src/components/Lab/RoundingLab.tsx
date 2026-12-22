@@ -29,9 +29,10 @@ const PLACES = [
 const MIN_N = 101;
 const MAX_N = 899;
 
+// \u00a0 keeps "살 때" and "팔 때" on one line when the text wraps
 const METHOD_STYLES = {
-  올림: { color: '#e11d48', text: 'text-rose-300', use: '묶음으로만 살 때 사야 하는 수' },
-  버림: { color: '#0284c7', text: 'text-sky-300', use: '묶음으로만 팔 때 팔 수 있는 수' },
+  올림: { color: '#e11d48', text: 'text-rose-300', use: '묶음으로만 살\u00a0때 사야 하는 수' },
+  버림: { color: '#0284c7', text: 'text-sky-300', use: '묶음으로만 팔\u00a0때 팔 수 있는 수' },
   반올림: { color: '#4d7c0f', text: 'text-lime-300', use: '가장 가까운 눈금 읽기' },
 };
 
@@ -55,7 +56,7 @@ function Choice({
         sound.playPop();
         onClick();
       }}
-      className={`flex-1 rounded-xl px-2 py-2 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`flex-1 rounded-xl px-2 py-2 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 tablet:px-1 ${
         chosen
           ? 'bg-lime-700 text-white shadow-sm'
           : 'text-slate-600 enabled:hover:bg-lime-100 enabled:hover:text-slate-900'
@@ -124,7 +125,7 @@ export function RoundingLab() {
       <div
         role="group"
         aria-label={`${label} 범위`}
-        className="mt-2 flex gap-1 rounded-2xl bg-white p-1"
+        className="mt-2 flex gap-1 rounded-2xl bg-white p-1 tablet:gap-2"
       >
         {buttons}
       </div>
@@ -243,7 +244,7 @@ export function RoundingLab() {
         <div
           role="group"
           aria-label="어느 자리까지 나타낼지 선택"
-          className="grid grid-cols-2 gap-1 rounded-2xl bg-lime-50 p-1 sm:grid-cols-4"
+          className="grid grid-cols-2 gap-1 rounded-2xl bg-lime-50 p-1 sm:grid-cols-4 tablet:gap-2"
         >
           {PLACES.map(({ name }, i) => (
             <Choice key={name} chosen={placeIndex === i} onClick={() => setPlaceIndex(i)}>
@@ -252,49 +253,56 @@ export function RoundingLab() {
           ))}
         </div>
 
-        <div className="rounded-xl border border-lime-200 bg-lime-50/60 p-3">
-          <label className="block">
-            <span className="flex items-center justify-between text-xs font-bold text-lime-900">
-              어림할 수<span className="text-lg font-black">{n / scale}</span>
-            </span>
-            <input
-              type="range"
-              min={MIN_N}
-              max={MAX_N}
-              value={n}
-              onChange={(e) => {
-                sound.playPop();
-                setN(Number(e.target.value));
-              }}
-              className="mt-1 w-full cursor-pointer accent-lime-700"
-            />
-          </label>
-          <div className="mt-2 flex gap-2">
-            {[-10, -1, 1, 10].map((step) => (
-              <button
-                key={step}
-                type="button"
-                disabled={n + step < MIN_N || n + step > MAX_N}
-                onClick={() => moveBy(step)}
-                className="flex-1 rounded-xl border border-lime-300 bg-white py-1.5 text-sm font-bold text-lime-900 enabled:hover:bg-lime-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {step > 0 ? '+' : '-'}
-                {Math.abs(step) / scale}
-              </button>
-            ))}
+        {/* Side by side on a tablet held sideways, where stacked they are taller than the screen */}
+        <div className="space-y-3 tablet:lg:grid tablet:lg:grid-cols-2 tablet:lg:items-center tablet:lg:gap-3 tablet:lg:space-y-0">
+          <div className="rounded-xl border border-lime-200 bg-lime-50/60 p-3">
+            <label className="block">
+              <span className="flex items-center justify-between text-xs font-bold text-lime-900">
+                어림할 수<span className="text-lg font-black">{n / scale}</span>
+              </span>
+              <input
+                type="range"
+                min={MIN_N}
+                max={MAX_N}
+                value={n}
+                onChange={(e) => {
+                  sound.playPop();
+                  setN(Number(e.target.value));
+                }}
+                className="mt-1 w-full cursor-pointer accent-lime-700"
+              />
+            </label>
+            <div className="mt-2 flex gap-2">
+              {[-10, -1, 1, 10].map((step) => (
+                <button
+                  key={step}
+                  type="button"
+                  disabled={n + step < MIN_N || n + step > MAX_N}
+                  onClick={() => moveBy(step)}
+                  className="flex-1 rounded-xl border border-lime-300 bg-white py-1.5 text-sm font-bold text-lime-900 enabled:hover:bg-lime-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {step > 0 ? '+' : '-'}
+                  {Math.abs(step) / scale}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        <NumberLineDiagram
-          kind="number-line"
-          min={cut / scale}
-          max={(cut + unit) / scale}
-          step={unit / 10 / scale}
-          arrows={{
-            from: n / scale,
-            rows: results.map(({ method, value, color }) => ({ label: method, to: value, color })),
-          }}
-        />
+          <NumberLineDiagram
+            kind="number-line"
+            min={cut / scale}
+            max={(cut + unit) / scale}
+            step={unit / 10 / scale}
+            arrows={{
+              from: n / scale,
+              rows: results.map(({ method, value, color }) => ({
+                label: method,
+                to: value,
+                color,
+              })),
+            }}
+          />
+        </div>
 
         <div className="rounded-2xl bg-slate-900 p-4 text-center text-white sm:p-5">
           <div className="text-xs text-slate-300">
@@ -307,7 +315,9 @@ export function RoundingLab() {
                 <div className={`text-xl font-black sm:text-2xl ${text}`}>{value}</div>
                 {/* The uses count whole things, so they do not suit decimals */}
                 {scale === 1 && (
-                  <div className="mt-1 break-keep text-xs leading-snug text-slate-300">{use}</div>
+                  <div className="mt-1 break-keep text-xs leading-snug text-slate-300 tablet:text-balance">
+                    {use}
+                  </div>
                 )}
               </div>
             ))}

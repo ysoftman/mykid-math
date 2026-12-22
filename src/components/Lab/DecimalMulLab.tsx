@@ -124,22 +124,23 @@ export const DecimalMulLab: React.FC = () => {
       </div>
 
       <div className="space-y-4 rounded-2xl bg-slate-900 p-5 text-white">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-white/10 p-3">
+        {/* A tablet held upright is too narrow for three cards, so each step takes a row there */}
+        <div className="grid gap-3 sm:grid-cols-3 tablet:max-lg:grid-cols-1">
+          <div className="rounded-xl bg-white/10 p-3 tablet:max-lg:flex tablet:max-lg:items-center tablet:max-lg:justify-between tablet:max-lg:gap-3">
             <p className="text-xs font-bold text-orange-300">1단계 · 자연수처럼 곱하기</p>
-            <p className="mt-1 text-lg font-black">
+            <p className="mt-1 text-lg font-black tablet:max-lg:mt-0">
               {digitsOf(left)} × {digitsOf(right)} = {product}
             </p>
           </div>
-          <div className="rounded-xl bg-white/10 p-3">
+          <div className="rounded-xl bg-white/10 p-3 tablet:max-lg:flex tablet:max-lg:items-center tablet:max-lg:justify-between tablet:max-lg:gap-3">
             <p className="text-xs font-bold text-orange-300">2단계 · 소수점 아래 자리 수 더하기</p>
-            <p className="mt-1 text-lg font-black">
+            <p className="mt-1 text-lg font-black tablet:max-lg:mt-0">
               {placesOf(left)}자리 + {placesOf(right)}자리 = {places}자리
             </p>
           </div>
-          <div className="rounded-xl bg-white/10 p-3">
+          <div className="rounded-xl bg-white/10 p-3 tablet:max-lg:flex tablet:max-lg:items-center tablet:max-lg:justify-between tablet:max-lg:gap-3">
             <p className="text-xs font-bold text-orange-300">3단계 · 소수점 찍기</p>
-            <p className="mt-1 text-lg font-black">왼쪽으로 {places}칸 ←</p>
+            <p className="mt-1 text-lg font-black tablet:max-lg:mt-0">왼쪽으로 {places}칸 ←</p>
           </div>
         </div>
 
@@ -205,7 +206,7 @@ export const DecimalMulLab: React.FC = () => {
             accent: 'accent-sky-600',
           })}
         </div>
-        <div className="rounded-2xl bg-slate-900 p-5 text-center text-white">
+        <div className="rounded-2xl bg-slate-900 p-5 text-center text-white tablet:[&>svg]:max-w-80">
           <HundredGrid
             label={`가로 ${width}칸, 세로 ${height}칸이 겹쳐 ${overlap}칸이 색칠된 모눈`}
             fill={(row, col) =>

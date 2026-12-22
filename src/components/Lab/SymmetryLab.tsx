@@ -98,7 +98,7 @@ export const SymmetryLab: React.FC = () => {
         <div
           role="group"
           aria-label="개념 선택"
-          className="flex flex-wrap gap-1 rounded-2xl bg-slate-100 p-1"
+          className="flex flex-wrap gap-1 rounded-2xl bg-slate-100 p-1 tablet:gap-2"
         >
           {modeButton('congruence', '합동')}
           {modeButton('line', '선대칭')}
@@ -153,7 +153,7 @@ export const SymmetryLab: React.FC = () => {
                 viewBox="0 68 360 154"
                 role="img"
                 aria-label="방향은 달라도 같은 모양과 크기인 두 도형"
-                className="mx-auto block w-full max-w-md"
+                className="mx-auto block w-full max-w-md tablet:max-w-xl"
               >
                 <path d="M 177 76 V 118 M 177 148 V 214" stroke="#64748b" strokeDasharray="5 7" />
                 <text x="88" y="212" fill="#e2e8f0" fontSize="16" textAnchor="middle">
@@ -222,7 +222,7 @@ export const SymmetryLab: React.FC = () => {
               viewBox="110 24 340 196"
               role="img"
               aria-label="대칭축을 기준으로 좌우가 서로 거울처럼 대응하는 도형"
-              className="mx-auto block w-full max-w-md"
+              className="mx-auto block w-full max-w-md tablet:max-w-xl"
             >
               <g transform="translate(280 150)">
                 <polygon
@@ -290,7 +290,7 @@ export const SymmetryLab: React.FC = () => {
               viewBox="130 50 300 200"
               role="img"
               aria-label="중심을 기준으로 180도 돌리면 포개지는 점대칭 도형"
-              className="mx-auto block w-full max-w-md"
+              className="mx-auto block w-full max-w-md tablet:max-w-xl"
             >
               <g transform="translate(280 150)">
                 <polygon

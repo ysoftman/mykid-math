@@ -31,13 +31,17 @@ const SHAPE_POINTS: Record<SymmetryFigureId, string> = {
   trapezoid: '42,35 122,35 174,145 30,145',
 };
 
-const ShapeCard: React.FC<{ figure: SymmetryFigureId; label: string }> = ({ figure, label }) => (
+const ShapeCard: React.FC<{ figure: SymmetryFigureId; label: string; alone: boolean }> = ({
+  figure,
+  label,
+  alone,
+}) => (
   <figure className="flex min-w-0 flex-col items-center rounded-xl border border-slate-200 bg-white px-2 py-3">
     <svg
       viewBox="0 0 200 180"
       role="img"
       aria-label={`${label} 그림`}
-      className="h-28 w-full max-w-44"
+      className={`h-28 w-full max-w-44 ${alone ? 'tablet:h-40' : ''}`}
     >
       <polygon
         points={SHAPE_POINTS[figure]}
@@ -61,7 +65,12 @@ const ShapeSetDiagram: React.FC<Extract<ProblemVisual, { kind: 'shape-set' }>> =
     }`}
   >
     {shapes.map((shape) => (
-      <ShapeCard key={`${shape.figure}-${shape.label}`} figure={shape.figure} label={shape.label} />
+      <ShapeCard
+        key={`${shape.figure}-${shape.label}`}
+        figure={shape.figure}
+        label={shape.label}
+        alone={shapes.length === 1}
+      />
     ))}
   </div>
 );
@@ -115,7 +124,9 @@ const TRIANGLES = [
 const LAYOUTS = [
   {
     viewBox: '0 0 600 260',
-    className: 'mx-auto hidden h-48 min-w-[460px] max-w-3xl sm:block sm:h-56',
+    // On a tablet as wide as its box, which can be narrower than the picture at a fixed height
+    className:
+      'mx-auto hidden h-48 min-w-[460px] max-w-3xl sm:block sm:h-56 tablet:h-auto tablet:w-full tablet:min-w-0 tablet:max-w-xl',
     origins: [
       { x: 150, y: 190 },
       { x: 450, y: 190 },
@@ -159,7 +170,7 @@ const CongruentTrianglesDiagram: React.FC<
   const angleValues = { ...firstAngles, ...secondAngles };
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 sm:p-4">
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 sm:p-4 tablet:p-2">
       {LAYOUTS.map(({ viewBox, className, origins, titleGap, equals }) => (
         <svg
           key={viewBox}
@@ -232,6 +243,7 @@ const CongruentTrianglesDiagram: React.FC<
                       y={point.y + ((u.y + v.y) / bisector) * distance}
                       fill={value === '?' ? '#4f46e5' : '#0f172a'}
                       fontSize={value === '?' ? 16 : 14}
+                      className={value === '?' ? undefined : 'tablet:text-[15px]'}
                       textAnchor="middle"
                       {...labelStyle}
                     >
