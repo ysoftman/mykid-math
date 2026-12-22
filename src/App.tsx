@@ -5,6 +5,7 @@ import { GameHub } from './components/Games/GameHub';
 import { GradeButtons } from './components/GradeButtons';
 import { AnglesLab } from './components/Lab/AnglesLab';
 import { AveragesLab } from './components/Lab/AveragesLab';
+import { BarGraphsLab } from './components/Lab/BarGraphsLab';
 import { BigNumbersLab } from './components/Lab/BigNumbersLab';
 import { BlocksLab } from './components/Lab/BlocksLab';
 import { CircleLab } from './components/Lab/CircleLab';
@@ -185,6 +186,7 @@ export const App: React.FC = () => {
             {selectedTopicId === 'angles' && <AnglesLab />}
             {selectedTopicId === 'mulDiv' && <MulDivLab />}
             {selectedTopicId === 'triangles' && <TrianglesLab />}
+            {selectedTopicId === 'barGraphs' && <BarGraphsLab />}
             {selectedTopicId === 'mixedOps' && <MixedOpsLab />}
             {selectedTopicId === 'factors' && <FactorsLab />}
             {selectedTopicId === 'patterns' && <PatternsLab />}

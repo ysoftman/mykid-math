@@ -2,6 +2,7 @@ import type { Difficulty, Problem, TopicId, TopicInfo } from '../../types/math';
 import { GAME_ASSETS } from '../gameAssets';
 import { generateAnglesProblem } from './angles';
 import { generateAveragesProblem } from './averages';
+import { generateBarGraphsProblem } from './barGraphs';
 import { generateBigNumbersProblem } from './bigNumbers';
 import { generateBlocksProblem } from './blocks';
 import { generateCircleProblem } from './circle';
@@ -69,6 +70,17 @@ export const TOPICS: TopicInfo[] = [
       '각의 크기와 변의 길이에 따라 삼각형을 분류하고 이등변삼각형과 정삼각형의 성질을 알아봐요.',
     color: 'from-emerald-700 to-green-800',
     accentColor: '#047857',
+  },
+  {
+    id: 'barGraphs',
+    title: '막대그래프',
+    grade: '4학년 1학기',
+    image: GAME_ASSETS.topicBarGraphs,
+    badge: '막대그래프 기자',
+    description:
+      '조사한 자료를 막대그래프로 나타내고 눈금 한 칸의 크기를 살펴 항목의 수와 차이를 읽어요.',
+    color: 'from-blue-600 to-blue-800',
+    accentColor: '#2563eb',
   },
   {
     id: 'mixedOps',
@@ -328,6 +340,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateMulDivProblem(difficulty);
     case 'triangles':
       return generateTrianglesProblem(difficulty);
+    case 'barGraphs':
+      return generateBarGraphsProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':

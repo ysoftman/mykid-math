@@ -3,6 +3,7 @@ export type TopicId =
   | 'angles'
   | 'mulDiv'
   | 'triangles'
+  | 'barGraphs'
   | 'mixedOps'
   | 'factors'
   | 'patterns'
