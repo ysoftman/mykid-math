@@ -288,6 +288,8 @@ const CongruentTrianglesDiagram: React.FC<
 const MIN_EDGE_RATIO = 0.4;
 // Depth recedes up and to the right at 45°, shortened to half like a textbook sketch
 const DEPTH_SLANT = 0.5 * Math.SQRT1_2;
+// Room kept beside the sketch for a label of up to four characters such as "20cm", more for each one beyond
+const labelRoom = (text = '') => 50 + Math.max(0, text.length - 4) * 12;
 
 const CuboidDiagram: React.FC<Extract<ProblemVisual, { kind: 'cuboid' }>> = ({
   size,
@@ -297,8 +299,10 @@ const CuboidDiagram: React.FC<Extract<ProblemVisual, { kind: 'cuboid' }>> = ({
   const longest = Math.max(...size);
   const [w, d, h] = size.map((edge) => Math.max(edge, longest * MIN_EDGE_RATIO));
   const slant = d * DEPTH_SLANT;
-  const scale = Math.min(140 / (w + slant), 130 / (h + slant));
-  const left = (240 - (w + slant) * scale) / 2;
+  const start = labelRoom(labels.height);
+  const room = 240 - start - labelRoom(labels.depth);
+  const scale = Math.min(room / (w + slant), 130 / (h + slant));
+  const left = start + (room - (w + slant) * scale) / 2;
   const bottom = 190 - (190 - (h + slant) * scale) / 2;
   // f = front face, b = back face; each bottom-left, bottom-right, top-right, top-left
   const corner = (x: number, y: number, back: boolean): Point => ({

@@ -21,6 +21,7 @@ import { RoundingLab } from './components/Lab/RoundingLab';
 import { RoundSolidsLab } from './components/Lab/RoundSolidsLab';
 import { SolidsLab } from './components/Lab/SolidsLab';
 import { SymmetryLab } from './components/Lab/SymmetryLab';
+import { VolumeLab } from './components/Lab/VolumeLab';
 import { Navbar, type Tab } from './components/Navbar';
 import { QuizRunner } from './components/Quiz/QuizRunner';
 import { ReviewNote } from './components/Review/ReviewNote';
@@ -175,6 +176,7 @@ export const App: React.FC = () => {
             {selectedTopicId === 'decimalDiv' && <DecimalDivLab />}
             {selectedTopicId === 'ratios' && <RatiosLab />}
             {selectedTopicId === 'graphs' && <GraphsLab />}
+            {selectedTopicId === 'volume' && <VolumeLab />}
             {selectedTopicId === 'blocks' && <BlocksLab />}
             {selectedTopicId === 'roundSolids' && <RoundSolidsLab />}
           </div>

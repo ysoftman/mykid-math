@@ -145,6 +145,7 @@ const defaultStats: UserStats = {
     decimalDiv: { solvedCount: 0, correctCount: 0, stars: 0 },
     ratios: { solvedCount: 0, correctCount: 0, stars: 0 },
     graphs: { solvedCount: 0, correctCount: 0, stars: 0 },
+    volume: { solvedCount: 0, correctCount: 0, stars: 0 },
     blocks: { solvedCount: 0, correctCount: 0, stars: 0 },
     roundSolids: { solvedCount: 0, correctCount: 0, stars: 0 },
   },
@@ -277,6 +278,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicDecimalDiv',
   },
   {
+    id: 'volume_master',
+    name: '부피 측정가',
+    desc: '직육면체의 부피와 겉넓이 문제를 5개 이상 맞혔어요!',
+    image: 'topicVolume',
+  },
+  {
     id: 'star_collector',
     name: '별자리 수집가',
     desc: '별을 20개 이상 모았어요!',
@@ -330,6 +337,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   fraction_div_master: (s) => s.topicProgress.fractionDiv.correctCount >= 5,
   prisms_master: (s) => s.topicProgress.prisms.correctCount >= 5,
   decimal_div_master: (s) => s.topicProgress.decimalDiv.correctCount >= 5,
+  volume_master: (s) => s.topicProgress.volume.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,
   combo_5: (s) => s.bestCombo >= 5,

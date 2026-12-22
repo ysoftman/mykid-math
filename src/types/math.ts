@@ -15,6 +15,7 @@ export type TopicId =
   | 'decimalDiv'
   | 'ratios'
   | 'graphs'
+  | 'volume'
   | 'blocks'
   | 'roundSolids';
 

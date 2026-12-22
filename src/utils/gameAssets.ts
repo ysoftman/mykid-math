@@ -238,6 +238,7 @@ export const GAME_ASSETS = {
   topicFractionDiv: labTiles,
   topicPrisms: soPrism,
   topicDecimalDiv: itemCalculator,
+  topicVolume: mxBrackets,
   rsCylinder,
   rsCone,
   rsSphere,

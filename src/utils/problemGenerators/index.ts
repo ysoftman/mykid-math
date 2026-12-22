@@ -18,6 +18,7 @@ import { generateRoundingProblem } from './rounding';
 import { generateRoundSolidsProblem } from './roundSolids';
 import { generateSolidsProblem } from './solids';
 import { generateSymmetryProblem } from './symmetry';
+import { generateVolumeProblem } from './volume';
 
 export const TOPICS: TopicInfo[] = [
   {
@@ -195,6 +196,17 @@ export const TOPICS: TopicInfo[] = [
     accentColor: '#6366f1',
   },
   {
+    id: 'volume',
+    title: '직육면체의 부피와 겉넓이',
+    grade: '6학년 1학기',
+    image: GAME_ASSETS.topicVolume,
+    badge: '부피 측정가',
+    description:
+      '한 모서리가 1cm인 쌓기나무를 세며 부피 공식을 알아보고 cm³와 m³의 관계, 직육면체와 정육면체의 부피와 겉넓이를 익혀요.',
+    color: 'from-amber-800 to-orange-900',
+    accentColor: '#92400e',
+  },
+  {
     id: 'blocks',
     title: '공간과 입체',
     grade: '6학년 2학기',
@@ -267,6 +279,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateRatioProblem(difficulty);
     case 'graphs':
       return generateGraphsProblem(difficulty);
+    case 'volume':
+      return generateVolumeProblem(difficulty);
     case 'blocks':
       return generateBlocksProblem(difficulty);
     case 'roundSolids':

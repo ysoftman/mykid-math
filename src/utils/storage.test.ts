@@ -223,6 +223,7 @@ const NEW_UNIT_BADGES: [TopicId, string][] = [
   ['fractionDiv', 'fraction_div_master'],
   ['prisms', 'prisms_master'],
   ['decimalDiv', 'decimal_div_master'],
+  ['volume', 'volume_master'],
 ];
 
 test.each(NEW_UNIT_BADGES)(

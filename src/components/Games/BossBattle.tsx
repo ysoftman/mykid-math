@@ -39,6 +39,7 @@ const BOSSES: Record<TopicId, { image: GameAssetKey; name: string }> = {
   decimalDiv: { image: 'bossZombie', name: '소수 나눗셈 좀비' },
   ratios: { image: 'bossDino', name: '비율 공룡' },
   graphs: { image: 'bossDragon', name: '그래프 드래곤' },
+  volume: { image: 'bossRobot', name: '부피 로봇' },
   blocks: { image: 'bossRobot', name: '쌓기나무 로봇' },
   roundSolids: { image: 'bossOni', name: '데굴데굴 도깨비' },
 };
