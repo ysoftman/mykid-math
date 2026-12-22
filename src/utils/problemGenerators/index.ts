@@ -1,6 +1,7 @@
 import type { Difficulty, Problem, TopicId, TopicInfo } from '../../types/math';
 import { GAME_ASSETS } from '../gameAssets';
 import { generateAveragesProblem } from './averages';
+import { generateBigNumbersProblem } from './bigNumbers';
 import { generateBlocksProblem } from './blocks';
 import { generateCircleProblem } from './circle';
 import { generateDecimalDivProblem } from './decimalDiv';
@@ -22,6 +23,17 @@ import { generateSymmetryProblem } from './symmetry';
 import { generateVolumeProblem } from './volume';
 
 export const TOPICS: TopicInfo[] = [
+  {
+    id: 'bigNumbers',
+    title: '큰 수',
+    grade: '4학년 1학기',
+    image: GAME_ASSETS.topicBigNumbers,
+    badge: '큰 수 은행장',
+    description:
+      '만, 억, 조 단위의 큰 수를 읽고 쓰며 자릿값을 알아보고 뛰어 세기와 크기 비교를 해요.',
+    color: 'from-yellow-700 to-amber-800',
+    accentColor: '#a16207',
+  },
   {
     id: 'mixedOps',
     title: '자연수의 혼합 계산',
@@ -244,7 +256,7 @@ export const TOPICS: TopicInfo[] = [
 ];
 
 // Every grade label starts with one of these, so each unit lands in exactly one group
-export const TOPIC_GROUPS = ['5학년', '6학년'].map((title) => ({
+export const TOPIC_GROUPS = ['4학년', '5학년', '6학년'].map((title) => ({
   title,
   topics: TOPICS.filter((t) => t.grade.startsWith(title)),
 }));
@@ -272,6 +284,8 @@ export function generateProblem(topicId: TopicId, difficulty: Difficulty = 'medi
 
 function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem {
   switch (topicId) {
+    case 'bigNumbers':
+      return generateBigNumbersProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':

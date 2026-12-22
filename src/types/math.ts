@@ -1,4 +1,5 @@
 export type TopicId =
+  | 'bigNumbers'
   | 'mixedOps'
   | 'factors'
   | 'patterns'
@@ -244,6 +245,11 @@ export type ProblemVisual =
         // Points on the grid lines, such as ㄱ
         dots?: { at: [number, number]; name: string }[];
       }[];
+    }
+  | {
+      kind: 'place-value';
+      // Digits under their places, "?" for a hidden one
+      digits: string;
     }
   | {
       kind: 'fraction-bars';

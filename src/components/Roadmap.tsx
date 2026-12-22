@@ -72,6 +72,8 @@ function badgeProgress(id: string, s: UserStats): [number, number] | null {
       return [s.topicProgress.volume.correctCount, 5];
     case 'circle_master':
       return [s.topicProgress.circle.correctCount, 5];
+    case 'big_numbers_master':
+      return [s.topicProgress.bigNumbers.correctCount, 5];
     case 'star_collector':
       return [s.stars, 20];
     case 'math_hero':
@@ -152,7 +154,7 @@ export const Roadmap: React.FC<RoadmapProps> = ({
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 bg-white/20 px-3 py-1 rounded-full text-xs font-bold tracking-wide">
-              <GameIcon name="iconRocket" /> 초등 5~6학년 수학 마스터 로드맵
+              <GameIcon name="iconRocket" /> 초등 4~6학년 수학 마스터 로드맵
             </div>
             <div className="flex items-center gap-3 pt-2">
               <CharacterAvatar stats={stats} size="sm" />

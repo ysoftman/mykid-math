@@ -216,7 +216,9 @@ test('does not repeat a recent question', () => {
 
 test('numbers stay small enough for mental math', () => {
   // Money stays in round thousands, a few place-value types read 3-digit numbers,
-  // and converting km² or m³ cannot avoid the zeros of the unit itself
+  // and converting km² or m³ cannot avoid the zeros of the unit itself.
+  // Grade 4 reads numbers up to 조 and multiplies three digits by two. Each limit is the largest
+  // number its type can make, so a wider range in the generator fails here.
   const limits: Record<string, number> = {
     할인율: 10000,
     '비례 관계와 가격': 10000,
@@ -231,6 +233,27 @@ test('numbers stay small enough for mental math', () => {
     '어림하기 전의 수': 399,
     '범위에 따른 요금': 10000,
     '어림의 활용 (돈)': 10000,
+    // bigNumbers
+    '10000 알아보기': 10000,
+    '다섯 자리 수 쓰기': 10000,
+    '각 자리 숫자가 나타내는 값의 합': 98765,
+    '다섯 자리 수 읽고 쓰기': 98760,
+    '다섯 자리 수의 뛰어 세기': 98800,
+    '다섯 자리 수의 크기 비교': 89900,
+    '만, 십만, 백만이 몇 개인 수': 98_000_000,
+    '숫자가 나타내는 값 고르기': 98_760_000,
+    '천만까지의 수 읽고 쓰기': 98_090_000,
+    '천만까지의 수의 크기 비교': 89_900_000,
+    '몇만씩 뛰어 세기': 9900,
+    '수표와 지폐로 나타낸 금액': 659,
+    '더 큰 수와 더 작은 수': 9876,
+    '억과 조 알아보기': 1000,
+    '숫자가 나타내는 값이 몇 배인지 구하기': 9_987_600_000,
+    '억과 조까지의 수 읽고 쓰기': 99_800_000_000_000,
+    '억과 조까지의 수의 크기 비교': 8_990_000_000_000,
+    '몇억씩 뛰어 세기': 9980,
+    '뛰어 세기 전의 수 구하기': 9650,
+    '□ 안에 들어갈 수 있는 숫자의 개수': 7900,
   };
   const seen = new Set<string>();
   for (const topic of TOPICS) {
@@ -549,6 +572,13 @@ test('only numbered choices are split over lines', () => {
     '밑면과 옆면의 모양': 3,
     '알맞은 그래프 고르기': 4,
     '원주율에 대한 설명': 3,
+    '다섯 자리 수 읽고 쓰기': 3,
+    '다섯 자리 수의 크기 비교': 3,
+    '천만까지의 수 읽고 쓰기': 3,
+    '천만까지의 수의 크기 비교': 3,
+    '억과 조까지의 수 읽고 쓰기': 3,
+    '억과 조까지의 수의 크기 비교': 3,
+    '숫자가 나타내는 값 고르기': 3,
   };
   const seen = new Set<string>();
   for (const topic of TOPICS) {

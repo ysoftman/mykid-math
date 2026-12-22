@@ -4,6 +4,7 @@ import { GameIcon } from './components/GameIcon';
 import { GameHub } from './components/Games/GameHub';
 import { GradeButtons } from './components/GradeButtons';
 import { AveragesLab } from './components/Lab/AveragesLab';
+import { BigNumbersLab } from './components/Lab/BigNumbersLab';
 import { BlocksLab } from './components/Lab/BlocksLab';
 import { CircleLab } from './components/Lab/CircleLab';
 import { DecimalDivLab } from './components/Lab/DecimalDivLab';
@@ -177,6 +178,7 @@ export const App: React.FC = () => {
             </div>
 
             {/* Interactive Labs per Topic */}
+            {selectedTopicId === 'bigNumbers' && <BigNumbersLab />}
             {selectedTopicId === 'mixedOps' && <MixedOpsLab />}
             {selectedTopicId === 'factors' && <FactorsLab />}
             {selectedTopicId === 'patterns' && <PatternsLab />}

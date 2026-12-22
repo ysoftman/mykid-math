@@ -219,6 +219,8 @@ export const GAME_ASSETS = {
   xpBooster,
   gameTime,
   gameBoss,
+  // Stand-ins until the grade 4 unit images are drawn
+  topicBigNumbers: coinChest,
   topicFactors,
   topicFractions,
   topicDecimals,

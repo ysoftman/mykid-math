@@ -129,6 +129,7 @@ const defaultStats: UserStats = {
   level: 1,
   badges: [],
   topicProgress: {
+    bigNumbers: { solvedCount: 0, correctCount: 0, stars: 0 },
     mixedOps: { solvedCount: 0, correctCount: 0, stars: 0 },
     factors: { solvedCount: 0, correctCount: 0, stars: 0 },
     patterns: { solvedCount: 0, correctCount: 0, stars: 0 },
@@ -291,6 +292,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicCircle',
   },
   {
+    id: 'big_numbers_master',
+    name: '큰 수 은행장',
+    desc: '큰 수 문제를 5개 이상 맞혔어요!',
+    image: 'topicBigNumbers',
+  },
+  {
     id: 'star_collector',
     name: '별자리 수집가',
     desc: '별을 20개 이상 모았어요!',
@@ -346,6 +353,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   decimal_div_master: (s) => s.topicProgress.decimalDiv.correctCount >= 5,
   volume_master: (s) => s.topicProgress.volume.correctCount >= 5,
   circle_master: (s) => s.topicProgress.circle.correctCount >= 5,
+  big_numbers_master: (s) => s.topicProgress.bigNumbers.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,
   combo_5: (s) => s.bestCombo >= 5,

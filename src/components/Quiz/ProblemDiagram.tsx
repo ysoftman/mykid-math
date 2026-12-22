@@ -15,6 +15,7 @@ import { FractionBarsDiagram } from './FractionBarsDiagram';
 import { GraphDiagram } from './GraphDiagram';
 import { GridMoveDiagram } from './GridMoveDiagram';
 import { NumberLineDiagram } from './NumberLineDiagram';
+import { PlaceValueDiagram } from './PlaceValueDiagram';
 import { PrismDiagram } from './PrismDiagram';
 import { RoundSolidDiagram } from './RoundSolidDiagram';
 
@@ -420,6 +421,7 @@ export const ProblemDiagram: React.FC<{ visual: ProblemVisual }> = ({ visual }) 
   if (visual.kind === 'figure') return <FigureDiagram {...visual} />;
   if (visual.kind === 'axis-graph') return <AxisGraphDiagram {...visual} />;
   if (visual.kind === 'grid-move') return <GridMoveDiagram {...visual} />;
+  if (visual.kind === 'place-value') return <PlaceValueDiagram {...visual} />;
   if (visual.kind === 'fraction-bars') return <FractionBarsDiagram {...visual} />;
   if (visual.kind === 'decimal-grid') return <DecimalGridDiagram {...visual} />;
   return <CongruentTrianglesDiagram {...visual} />;
