@@ -2,6 +2,7 @@ import type { Difficulty, Problem, TopicId, TopicInfo } from '../../types/math';
 import { GAME_ASSETS } from '../gameAssets';
 import { generateAveragesProblem } from './averages';
 import { generateBlocksProblem } from './blocks';
+import { generateDecimalDivProblem } from './decimalDiv';
 import { generateDecimalMulProblem } from './decimalMul';
 import { generateDecimalProblem } from './decimals';
 import { generateFactorProblem } from './factors';
@@ -64,12 +65,12 @@ export const TOPICS: TopicInfo[] = [
   },
   {
     id: 'decimals',
-    title: '소수의 연산',
-    grade: '5~6학년',
+    title: '소수의 기초 · 분수와 소수',
+    grade: '5학년 1학기',
     image: GAME_ASSETS.topicDecimals,
     badge: '소수 마법사',
     description:
-      '소수의 크기 비교, 분수와 소수의 관계, 덧셈·뺄셈, 소수점 이동과 나눗셈, 수의 범위와 올림·버림·반올림 어림까지 마스터해요.',
+      '소수의 크기를 비교하고 분수와 소수의 관계를 알아보며 소수의 덧셈·뺄셈과 소수점의 이동을 익혀요.',
     color: 'from-emerald-500 to-teal-600',
     accentColor: '#10b981',
   },
@@ -147,6 +148,17 @@ export const TOPICS: TopicInfo[] = [
       '자연수와 분수를 똑같이 나누고 덜어 내며 분수의 나눗셈을 분수의 곱셈으로 바꾸어 계산하는 까닭을 알아봐요.',
     color: 'from-red-500 to-rose-600',
     accentColor: '#ef4444',
+  },
+  {
+    id: 'decimalDiv',
+    title: '소수의 나눗셈',
+    grade: '6학년 1~2학기',
+    image: GAME_ASSETS.topicDecimalDiv,
+    badge: '소수 나눗셈 선수',
+    description:
+      '나누는 수와 나누어지는 수의 소수점을 똑같이 옮겨 몫을 구하고 몫의 어림과 나누어 주고 남는 양을 알아봐요.',
+    color: 'from-teal-700 to-emerald-800',
+    accentColor: '#0f766e',
   },
   {
     id: 'ratios',
@@ -235,6 +247,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateAveragesProblem(difficulty);
     case 'fractionDiv':
       return generateFractionDivProblem(difficulty);
+    case 'decimalDiv':
+      return generateDecimalDivProblem(difficulty);
     case 'ratios':
       return generateRatioProblem(difficulty);
     case 'graphs':

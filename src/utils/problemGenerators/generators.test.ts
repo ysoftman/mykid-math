@@ -148,7 +148,7 @@ test('wording follows the elementary textbook', () => {
           if (e.title.includes('약분')) expect(e.content).not.toMatch(/(\d+\/\d+) = \1(?![\d/])/);
         }
         // Textbooks write 0.5, not 0.50
-        if (/소수의 (덧셈|뺄셈)|어림하기 \(반올림\)/.test(p.subtopic)) {
+        if (/소수의 (덧셈|뺄셈)/.test(p.subtopic)) {
           expect(p.question).not.toMatch(/\d\.\d*0(?!\d)/);
         }
       }
@@ -197,27 +197,13 @@ test('chance problems answer 0, 1/2 and 1', () => {
   }
 });
 
-test('rounded and percent answers are exact', () => {
-  for (const topicId of ['decimals', 'ratios'] as TopicId[]) {
-    for (const difficulty of DIFFICULTIES) {
-      for (let i = 0; i < 5000; i++) {
-        const p = generateProblem(topicId, difficulty);
-        const nums = (p.question.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-        const places = p.question.includes('첫째') ? 1 : 2;
-        const answer = Number(p.correctAnswer);
-        if (p.subtopic === '백분율 (%)') {
-          const [total, part] = nums;
-          expect(answer * total).toBe(part * 100);
-        } else if (p.subtopic === '어림하기 (반올림)') {
-          const thousandths = Math.round(nums[0] * 1000);
-          const div = 10 ** (3 - places);
-          expect(answer).toBe(Math.floor((thousandths + div / 2) / div) / 10 ** places);
-        } else if (p.subtopic === '몫을 반올림하여 나타내기') {
-          const [a, b] = nums;
-          const cut = Math.floor((a * 10 ** (places + 1)) / b);
-          expect(answer).toBe(Math.floor((cut + 5) / 10) / 10 ** places);
-        }
-      }
+test('percent answers are exact', () => {
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < 5000; i++) {
+      const p = generateProblem('ratios', difficulty);
+      if (p.subtopic !== '백분율 (%)') continue;
+      const [total, part] = (p.question.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+      expect(Number(p.correctAnswer) * total).toBe(part * 100);
     }
   }
 });
@@ -233,7 +219,6 @@ test('numbers stay small enough for mental math', () => {
   const limits: Record<string, number> = {
     할인율: 10000,
     '비례 관계와 가격': 10000,
-    '어림하기 (버림)': 10000,
     '소수점의 이동': 1000, // "× 1000" itself
     '길이·무게·들이 단위 바꾸기': 999,
     '소수의 크기 (0.1, 0.01의 개수)': 399,
@@ -490,17 +475,17 @@ test('decimal, product and mean answers follow from the numbers in the question'
     for (let i = 0; i < 2000; i++) {
       const d = generateProblem('decimals', difficulty);
       const dAnswer = Number(d.correctAnswer);
-      if (d.subtopic === '수의 범위') {
-        const [, low, lowWord, high, highWord] =
-          d.question.match(/([\d.]+) (이상|초과) ([\d.]+) (이하|미만)/) ?? [];
-        const first = lowWord === '이상' ? Math.ceil(Number(low)) : Math.floor(Number(low)) + 1;
-        const last = highWord === '이하' ? Math.floor(Number(high)) : Math.ceil(Number(high)) - 1;
-        expect(dAnswer).toBe(last - first + 1);
-      } else if (d.subtopic === '분수를 소수로' || d.subtopic === '몫을 소수로 나타내기') {
+      if (d.subtopic === '분수를 소수로') {
         const [a, b] = (d.question.match(/\d+/g) ?? []).map(Number);
         expect(dAnswer * b).toBeCloseTo(a, 9);
         // A fraction to convert is below 1, as in 3/4
-        if (d.subtopic === '분수를 소수로') expect(a).toBeLessThan(b);
+        expect(a).toBeLessThan(b);
+      } else if (d.subtopic === '분수와 소수의 크기 비교') {
+        const [, n, den] = (d.question.match(/(\d+)\/(\d+)/) ?? []).map(Number);
+        const values = [n / den, Number(d.question.match(/\d+\.\d+/)?.[0])];
+        expect(values[0]).not.toBe(values[1]);
+        const pick = d.question.includes('큰') ? Math.max(...values) : Math.min(...values);
+        expect(dAnswer).toBeCloseTo(pick, 9);
       }
       const m = generateProblem('decimalMul', difficulty);
       if (m.subtopic === '곱의 소수점 위치') {

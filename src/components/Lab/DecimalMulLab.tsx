@@ -2,7 +2,10 @@ import type React from 'react';
 import { useState } from 'react';
 import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
+import { copula } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
+import { Fraction } from '../MathText';
+import { HundredGrid } from './DecimalsLab';
 import { LabGuide } from './LabGuide';
 
 const LEFT = ['0.3', '0.7', '1.2', '2.5', '0.25'];
@@ -13,6 +16,9 @@ const digitsOf = (text: string) => Number(text.replace('.', ''));
 export const DecimalMulLab: React.FC = () => {
   const [left, setLeft] = useState('0.3');
   const [right, setRight] = useState('0.7');
+  // Sides of the colored rectangle on the grid, in tenths
+  const [width, setWidth] = useState(6);
+  const [height, setHeight] = useState(4);
 
   const product = digitsOf(left) * digitsOf(right);
   const places = placesOf(left) + placesOf(right);
@@ -26,6 +32,35 @@ export const DecimalMulLab: React.FC = () => {
     const p = placesOf(left) - k;
     return String(p > 0 ? digitsOf(left) / 10 ** p : digitsOf(left) * 10 ** -p);
   };
+
+  const overlap = width * height;
+  const overlapFull = (overlap / 100).toFixed(2);
+  const overlapText = String(overlap / 100);
+
+  const slider = (
+    label: string,
+    value: number,
+    set: (tenths: number) => void,
+    style: { box: string; text: string; accent: string },
+  ) => (
+    <label className={`block rounded-xl border p-3 ${style.box}`}>
+      <span className={`flex justify-between text-sm font-bold ${style.text}`}>
+        {label}: {value / 10}
+        <span>{value}칸</span>
+      </span>
+      <input
+        type="range"
+        min="1"
+        max="9"
+        value={value}
+        onChange={(e) => {
+          sound.playPop();
+          set(Number(e.target.value));
+        }}
+        className={`mt-1 w-full cursor-pointer ${style.accent}`}
+      />
+    </label>
+  );
 
   const chips = (
     values: string[],
@@ -151,14 +186,61 @@ export const DecimalMulLab: React.FC = () => {
         </p>
       </div>
 
+      <div className="space-y-3 border-t border-slate-100 pt-5">
+        <h4 className="font-extrabold text-slate-800">모눈종이에서 곱 확인하기</h4>
+        <p className="text-sm text-slate-600">
+          한 변이 1인 정사각형을 100칸으로 나누면 작은 칸 한 개의 넓이는{' '}
+          <span className="whitespace-nowrap">0.1 × 0.1 = 0.01이에요.</span> 가로와 세로가 겹친 칸을
+          세면 곱을 알 수 있어요.
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {slider('가로', width, setWidth, {
+            box: 'border-orange-100 bg-orange-50',
+            text: 'text-orange-900',
+            accent: 'accent-orange-600',
+          })}
+          {slider('세로', height, setHeight, {
+            box: 'border-sky-100 bg-sky-50',
+            text: 'text-sky-900',
+            accent: 'accent-sky-600',
+          })}
+        </div>
+        <div className="rounded-2xl bg-slate-900 p-5 text-center text-white">
+          <HundredGrid
+            label={`가로 ${width}칸, 세로 ${height}칸이 겹쳐 ${overlap}칸이 색칠된 모눈`}
+            fill={(row, col) =>
+              row < height && col < width
+                ? '#fb923c'
+                : col < width
+                  ? '#7c4a2d'
+                  : row < height
+                    ? '#2b5876'
+                    : '#1e293b'
+            }
+          />
+          <p className="mt-4 text-sm text-slate-200">
+            겹친 칸은{' '}
+            <span className="whitespace-nowrap">
+              {width} × {height} = {overlap}칸
+            </span>
+            이므로{' '}
+            <span className="whitespace-nowrap">
+              <Fraction num={overlap} den={100} /> = {overlapFull}
+            </span>
+            {copula(overlapFull)}.
+          </p>
+          <p className="mt-1 text-xl font-black text-orange-300 sm:text-2xl">
+            {width / 10} × {height / 10} = {overlapText}
+          </p>
+        </div>
+      </div>
+
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <GameIcon name="dmCubes" className="mt-0.5 h-8 w-8 shrink-0" />
         <p>
-          <strong>기억해요:</strong> 0.3은 0.1이 3개, 0.7은 0.1이 7개이고{' '}
-          <span className="whitespace-nowrap">0.1 × 0.1 = 0.01이므로</span>{' '}
-          <span className="whitespace-nowrap">0.3 × 0.7은</span> 0.01이{' '}
-          <span className="whitespace-nowrap">3 × 7 = 21개,</span> 즉 0.21이에요. 곱의 소수 끝자리에
-          0이 남으면 생략해서 써요.
+          <strong>기억해요:</strong> 소수 한 자리 수끼리 곱하면 0.01이 몇 개인지 세는 것과 같아서
+          소수 두 자리 수가 돼요. 곱의 소수 끝자리에 0이 남으면{' '}
+          <span className="whitespace-nowrap">0.5 × 0.4 = 0.20 = 0.2처럼</span> 0을 생략해서 써요.
         </p>
       </div>
     </section>

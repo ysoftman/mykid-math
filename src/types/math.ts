@@ -11,6 +11,7 @@ export type TopicId =
   | 'solids'
   | 'averages'
   | 'fractionDiv'
+  | 'decimalDiv'
   | 'ratios'
   | 'graphs'
   | 'blocks'
