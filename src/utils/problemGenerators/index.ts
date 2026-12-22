@@ -137,7 +137,8 @@ export const TOPICS: TopicInfo[] = [
     grade: '5학년 2학기',
     image: GAME_ASSETS.topicAverages,
     badge: '평균 예측가',
-    description: '자료의 평균을 구하고 비교·활용하며 일이 일어날 가능성을 말과 수로 나타내요.',
+    description:
+      '자료의 평균을 구하고 비교·활용하며 일이 일어날 가능성을 말과 수로 나타내고 비교해요.',
     color: 'from-green-500 to-lime-600',
     accentColor: '#22c55e',
   },

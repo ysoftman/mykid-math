@@ -32,14 +32,45 @@ const chanceNumber = (red: number) =>
           ? '0과 1/2 사이'
           : '1/2과 1 사이';
 
+// Point on a circle of radius 46 around (50, 50), clockwise from the top
+const rim = (section: number) => {
+  const angle = (section / SECTIONS) * 2 * Math.PI;
+  return `${(50 + 46 * Math.sin(angle)).toFixed(2)} ${(50 - 46 * Math.cos(angle)).toFixed(2)}`;
+};
+
+const Spinner: React.FC<{ name: string; red: number }> = ({ name, red }) => (
+  <svg
+    viewBox="0 0 100 100"
+    role="img"
+    aria-label={`${name} 회전판: ${SECTIONS}칸 중 ${red}칸이 빨간색`}
+    className="mx-auto w-full max-w-36"
+  >
+    {Array.from({ length: SECTIONS }, (_, i) => (
+      <path
+        key={i}
+        d={`M50 50 L${rim(i)} A46 46 0 0 1 ${rim(i + 1)} Z`}
+        fill={i < red ? '#f43f5e' : '#38bdf8'}
+        stroke="#ffffff"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    ))}
+    <circle cx="50" cy="50" r="5" fill="#ffffff" />
+  </svg>
+);
+
 export const AveragesLab: React.FC = () => {
   const [scores, setScores] = useState([80, 90, 70, 100]);
   const [red, setRed] = useState(4);
+  const [pair, setPair] = useState([5, 3]);
 
   const sum = scores.reduce((a, b) => a + b, 0);
   const mean = sum / scores.length;
   const meanText = Number.isInteger(mean) ? String(mean) : mean.toFixed(1);
   const above = scores.filter((s) => s > mean).length;
+
+  const [first, second] = pair;
+  const sign = first > second ? '>' : first < second ? '<' : '=';
 
   const changeScore = (index: number, delta: number) => {
     sound.playPop();
@@ -177,6 +208,65 @@ export const AveragesLab: React.FC = () => {
             <p className="text-sm text-slate-300">화살이 빨간색에 멈출 가능성은</p>
             <p className="text-2xl font-black text-rose-300">{chanceWord(red)}</p>
             <p className="text-lg font-bold text-amber-300">수로 나타내면 {chanceNumber(red)}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="flex items-start gap-3 rounded-xl border border-sky-100 bg-sky-50 p-4">
+          <GameIcon name="avSpinner" className="h-12 w-12 shrink-0" />
+          <div>
+            <h4 className="font-extrabold text-sky-950">두 회전판의 가능성을 비교해요</h4>
+            <p className="mt-1 text-sm leading-relaxed text-sky-900">
+              똑같은 크기의 {SECTIONS}칸으로 나눈 회전판이에요. 전체 칸 수가 같으면 빨간 칸이
+              많을수록 화살이 빨간색에 멈출 가능성이 높아요.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-slate-900 p-4 sm:p-6">
+          <div className="grid grid-cols-2 gap-4">
+            {pair.map((count, index) => {
+              const name = '가나'[index];
+              return (
+                <div key={name} className="min-w-0 space-y-2 text-center">
+                  <p className="text-sm font-black text-white">{name} 회전판</p>
+                  <Spinner name={name} red={count} />
+                  <label className="block text-sm font-bold text-slate-200">
+                    빨간 칸: {count}칸
+                    <input
+                      type="range"
+                      min="0"
+                      max={SECTIONS}
+                      value={count}
+                      aria-label={`${name} 회전판의 빨간 칸 수`}
+                      onChange={(e) => {
+                        sound.playPop();
+                        const next = Number(e.target.value);
+                        setPair((prev) => prev.map((n, i) => (i === index ? next : n)));
+                      }}
+                      className="mt-2 w-full cursor-pointer accent-rose-500"
+                    />
+                  </label>
+                  <p className="text-sm font-black text-rose-300">{chanceWord(count)}</p>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-4 border-t border-slate-700 pt-4 text-center" aria-live="polite">
+            <p className="text-lg font-black text-amber-300">
+              가 {first}칸 {sign} 나 {second}칸
+            </p>
+            <p className="mt-1 text-sm font-bold text-white">
+              {sign === '='
+                ? '빨간 칸 수가 같으니 빨간색에 멈출 가능성도 같아요.'
+                : `빨간색에 멈출 가능성은 ${sign === '>' ? '가' : '나'} 회전판이 더 높아요.`}
+            </p>
+            <p className="mt-1 text-sm text-slate-300">
+              {sign === '='
+                ? '두 사람이 회전판을 하나씩 골라 놀이를 하면 공정해요.'
+                : `${sign === '>' ? '나' : '가'} 회전판에 빨간색을 ${Math.abs(first - second)}칸 더 칠하면 두 가능성이 같아져요.`}
+            </p>
           </div>
         </div>
       </div>

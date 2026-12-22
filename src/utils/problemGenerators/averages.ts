@@ -1,5 +1,5 @@
 import type { Difficulty, Problem } from '../../types/math';
-import { pickOne, randomInt, shuffle } from '../mathHelpers';
+import { copula, josa, pickOne, randomInt, shuffle } from '../mathHelpers';
 import { KID_CALL } from '../profile';
 
 const DAYS = ['월요일', '화요일', '수요일', '목요일', '금요일'];
@@ -125,32 +125,600 @@ const GROUP_RECORDS = [
   { thing: '제기차기 기록은', unit: '개', measure: '기록', measureIs: '기록이' },
 ];
 
+type Draft = Pick<
+  Problem,
+  'subtopic' | 'question' | 'hint' | 'correctAnswer' | 'explanations' | 'answerType'
+>;
+
+const MEAN_TYPES: Record<Difficulty, string[]> = {
+  easy: ['mean', 'total', 'above_mean'],
+  medium: ['mean', 'missing', 'total', 'compare_groups', 'above_mean'],
+  hard: ['mean', 'missing', 'raise_mean', 'compare_groups', 'above_mean'],
+};
+
+const CHANCE_TYPES: Record<Difficulty, string[]> = {
+  easy: [
+    'half_chance',
+    'chance_fraction',
+    'chance_word',
+    'chance_compare',
+    'chance_equal',
+    'chance_predict',
+  ],
+  medium: [
+    'half_chance',
+    'chance_fraction',
+    'chance_word',
+    'chance_compare',
+    'chance_rank',
+    'chance_equal',
+    'chance_fair',
+    'chance_predict',
+    'chance_decide',
+  ],
+  hard: [
+    'chance_fraction',
+    'chance_word',
+    'chance_compare',
+    'chance_rank',
+    'chance_equal',
+    'chance_fair',
+    'chance_predict',
+    'chance_decide',
+  ],
+};
+
+// One choice per line; MathText turns each "\n" into a line break
+const choiceLines = (lines: string[]) => lines.map((l, i) => `${'①②③'[i]} ${l}`).join('\n');
+
+const DEVICES = [
+  {
+    name: '회전판',
+    topic: '회전판은',
+    unit: '칸',
+    red: '빨간색',
+    blue: '파란색',
+    same: (total: number) => `똑같은 크기의 ${total}칸으로 나눈 회전판이`,
+    mixed: '각각 똑같은 크기의 칸으로 나눈 회전판이',
+    rest: '빨간색이 아닌 칸은 모두 파란색입니다. ',
+    event: (color: string) => `화살이 ${color}에 멈출`,
+    part: (total: number, red: number) => `${total}칸 중 빨간색이 ${red}칸인 회전판`,
+  },
+  {
+    name: '주머니',
+    topic: '주머니는',
+    unit: '개',
+    red: '빨간 구슬',
+    blue: '파란 구슬',
+    same: (total: number) => `구슬이 ${total}개씩 들어 있는 주머니가`,
+    mixed: '구슬이 들어 있는 주머니가',
+    rest: '빨간 구슬이 아닌 것은 모두 파란 구슬입니다. ',
+    event: (color: string) => `${color}을 꺼낼`,
+    part: (total: number, red: number) =>
+      `빨간 구슬 ${red}개와 파란 구슬 ${total - red}개가 든 주머니`,
+  },
+];
+
+// Every kind takes '을' and is counted in '개'
+const MIXES = [
+  { box: '주머니', kinds: ['빨간 구슬', '파란 구슬', '노란 구슬'] },
+  { box: '봉지', kinds: ['딸기 맛 사탕', '포도 맛 사탕', '레몬 맛 사탕'] },
+  { box: '상자', kinds: ['빨간 공', '파란 공', '노란 공'] },
+];
+
+const OUTCOME_RECORDS = [
+  {
+    names: ['맑음', '흐림', '비'],
+    unit: '일',
+    data: (list: string, total: number) => `지난 ${total}일 동안의 날씨는 ${list}입니다.`,
+    next: '내일의 날씨로',
+    thing: '날씨는',
+  },
+  {
+    names: ['빨간 구슬', '파란 구슬', '노란 구슬'],
+    unit: '번',
+    data: (list: string) =>
+      `속이 보이지 않는 주머니에서 구슬을 한 개 꺼내 보고 다시 넣기를 되풀이했더니 ${list}이 나왔습니다.`,
+    next: '다음에 꺼낼 때 나올',
+    thing: '구슬은',
+  },
+  {
+    names: ['딸기 맛', '초콜릿 맛', '바닐라 맛'],
+    unit: '개',
+    data: (list: string) => `어느 가게에서 오늘 팔린 아이스크림은 ${list}입니다.`,
+    next: '다음 손님이 고를',
+    thing: '아이스크림은',
+  },
+];
+
+const PLAYER_RECORDS = [
+  { game: '자유투', next: '다음 자유투를 넣을', hit: '성공', miss: '실패', missed: '실패한' },
+  {
+    game: '활쏘기',
+    next: '다음 화살을 과녁에 맞힐',
+    hit: '명중',
+    miss: '빗나감',
+    missed: '빗나간',
+  },
+  { game: '고리 던지기', next: '다음 고리를 걸', hit: '성공', miss: '실패', missed: '실패한' },
+];
+
+// good: the choice is best when the event is likely; otherwise when it is unlikely
+const DECISIONS = [
+  {
+    intro: '체험 학습을 갈 때를 정하려고 지난해의 날씨를 조사했습니다.',
+    ask: '비를 맞지 않으려면 체험 학습을 가기에 가장 알맞다고 판단할 수 있는 때는',
+    names: ['봄', '여름', '가을'],
+    unit: '일',
+    count: '비 온 날',
+    amount: '비 온 날의 수',
+    event: '비가 올',
+    good: false,
+  },
+  {
+    intro: '버스 세 대가 최근에 늦게 온 횟수를 조사했습니다.',
+    ask: '약속 시간에 늦지 않으려면 타기에 가장 알맞다고 판단할 수 있는 버스는',
+    names: ['초록 버스', '파란 버스', '빨간 버스'],
+    unit: '번',
+    count: '늦게 온 횟수',
+    amount: '늦게 온 횟수',
+    event: '버스가 늦게 올',
+    good: false,
+  },
+  {
+    intro: '제비가 들어 있는 상자가 세 개 있습니다.',
+    ask: '당첨 제비를 뽑으려면 고르기에 가장 알맞다고 판단할 수 있는 상자는',
+    names: ['가 상자', '나 상자', '다 상자'],
+    unit: '개',
+    count: '당첨 제비',
+    amount: '당첨 제비의 수',
+    event: '당첨 제비를 뽑을',
+    good: true,
+  },
+  {
+    intro: '세 종류의 씨앗을 심어 싹이 튼 씨앗의 수를 조사했습니다.',
+    ask: '싹이 잘 트는 씨앗을 심으려면 고르기에 가장 알맞다고 판단할 수 있는 씨앗은',
+    names: ['가 씨앗', '나 씨앗', '다 씨앗'],
+    unit: '개',
+    count: '싹이 튼 씨앗',
+    amount: '싹이 튼 씨앗의 수',
+    event: '싹이 틀',
+    good: true,
+  },
+];
+
+// n numbers in [min, max] that are at least gap apart
+function spread(n: number, min: number, max: number, gap = 1): number[] {
+  const all = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+  for (;;) {
+    const picked = shuffle(all).slice(0, n);
+    const sorted = [...picked].sort((a, b) => a - b);
+    if (sorted.every((v, i) => i === 0 || v - sorted[i - 1] >= gap)) return picked;
+  }
+}
+
+const extreme = (values: number[], most: boolean) =>
+  values.indexOf((most ? Math.max : Math.min)(...values));
+
+// Different totals are only compared through the half: one part above it, one equal, one below
+function aroundHalf(totals: number[], margin: number, most: boolean) {
+  for (;;) {
+    const [a, b, c] = shuffle(totals);
+    const parts = [randomInt(a / 2 + margin, a - 1), b / 2, randomInt(1, c / 2 - margin)];
+    // Mostly keep the ones where the biggest or smallest count is not the answer
+    if (extreme(parts, most) === (most ? 0 : 2) && Math.random() < 0.9) continue;
+    return shuffle([a, b, c].map((total, i) => ({ total, part: parts[i] })));
+  }
+}
+
+const NUMBERS = ['1번', '2번', '3번'];
+
+const ORDINALS = ['첫', '두', '세', '네'];
+
+// "1번은 절반인 5개보다 많고, 2번은 딱 절반이고, 3번은 절반인 4개보다 적어요"
+function besideHalf(names: string[], items: { total: number; part: number }[], unit: string) {
+  return items
+    .map(({ total, part }, i) => {
+      const last = i === items.length - 1;
+      const half = total / 2;
+      if (part === half) return `${josa(names[i], '은')} 딱 절반${last ? '이에요' : '이고'}`;
+      const [and, end] = part > half ? ['많고', '많아요'] : ['적고', '적어요'];
+      return `${josa(names[i], '은')} 절반인 ${half}${unit}보다 ${last ? end : and}`;
+    })
+    .join(', ');
+}
+
+function chanceCompare(difficulty: Difficulty): Draft {
+  const device = pickOne(DEVICES);
+  const most = Math.random() < 0.5;
+  const [size, amount, end] = most ? ['높은', '많은', '높아요'] : ['낮은', '적은', '낮아요'];
+  const ask = (color: string) =>
+    `${device.event(color)} 가능성이 가장 ${size} ${device.topic} 몇 번인가요?`;
+  const base = { subtopic: '가능성 비교하기', answerType: 'number' } as const;
+
+  if (difficulty === 'hard') {
+    const items = aroundHalf([4, 6, 8, 10, 12], 1, most);
+    const answer = extreme(
+      items.map(({ total, part }) => part / total),
+      most,
+    );
+    return {
+      ...base,
+      question: `${device.mixed} 세 개 있습니다. ${ask(device.red)}\n${choiceLines(items.map(({ total, part }) => device.part(total, part)))}`,
+      hint: `전체 수가 서로 다르니 ${device.red}의 수만 보면 안 돼요. ${device.red}이 전체의 절반보다 많은지 적은지 살펴보세요.`,
+      correctAnswer: answer + 1,
+      explanations: [
+        {
+          title: '1단계: 전체의 절반과 비교하기',
+          content: `${device.red}의 수를 보면 ${besideHalf(NUMBERS, items, device.unit)}.`,
+        },
+        {
+          title: '2단계: 가능성 비교하기',
+          content: `절반보다 많으면 가능성이 반반보다 높고, 절반보다 적으면 반반보다 낮아요. 그래서 가능성이 가장 ${size} 것은 ${answer + 1}번이에요.`,
+        },
+      ],
+    };
+  }
+
+  // easy asks about red, whose number is given; medium asks about blue, the rest
+  const easy = difficulty === 'easy';
+  const total = pickOne(easy ? [6, 8, 10] : [8, 10, 12]);
+  const reds = spread(3, 1, total - 1);
+  const color = easy ? device.red : device.blue;
+  const counts = easy ? reds : reds.map((r) => total - r);
+  const answer = extreme(counts, most);
+  const result = `전체 수가 같으므로 ${color}이 가장 ${amount} ${answer + 1}번이 가능성이 가장 ${end}.`;
+  return {
+    ...base,
+    question: `${device.same(total)} 세 개 있습니다. ${easy ? '' : device.rest}${ask(color)}\n${choiceLines(reds.map((r) => `${device.red}이 ${r}${device.unit}인 ${device.name}`))}`,
+    hint: easy
+      ? `전체 수가 모두 같으니 ${color}의 수를 비교해 보세요.`
+      : `먼저 전체에서 ${device.red}의 수를 빼서 ${color}의 수를 구해 보세요.`,
+    correctAnswer: answer + 1,
+    explanations: easy
+      ? [
+          {
+            title: `${device.red}의 수 비교하기`,
+            content: `${device.red}은 ${reds.map((r, i) => `${i + 1}번이 ${r}${device.unit}`).join(', ')} 있어요. ${result}`,
+          },
+        ]
+      : [
+          {
+            title: `1단계: ${color}의 수 구하기`,
+            content: reds
+              .map((r, i) => `${i + 1}번은 ${total} - ${r} = ${total - r}${device.unit}`)
+              .join(', '),
+          },
+          { title: `2단계: ${color}의 수 비교하기`, content: result },
+        ],
+  };
+}
+
+function chanceRank(difficulty: Difficulty): Draft {
+  const device = pickOne(DEVICES);
+  const most = Math.random() < 0.5;
+  // hard gives red but asks about blue, which turns the order around
+  const hard = difficulty === 'hard';
+  const total = pickOne([8, 10, 12]);
+  const reds = spread(4, 1, total - 1);
+  const names = ['가', '나', '다', '라'].map((n) => `${n} ${device.name}`);
+  const color = hard ? device.blue : device.red;
+  const items = reds.map((r, i) => ({ name: names[i], red: r, count: hard ? total - r : r }));
+  const sorted = [...items].sort((a, b) => (most ? b.count - a.count : a.count - b.count));
+  const target = pickOne(items);
+  const place = sorted.indexOf(target) + 1;
+  const size = most ? '높은' : '낮은';
+  const line = sorted.map((s) => `${s.name}(${s.count}${device.unit})`).join(', ');
+
+  return {
+    subtopic: '가능성의 순서 알아보기',
+    answerType: 'number',
+    question: `${device.same(total)} 네 개 있습니다. ${device.red}은 ${items.map((s) => `${s.name}에 ${s.red}${device.unit}`).join(', ')}입니다. ${hard ? device.rest : ''}${device.event(color)} 가능성이 ${size} 순서대로 놓으면 ${target.name.split(' ')[0]} ${device.topic} 몇 번째인가요?`,
+    hint: hard
+      ? `전체 수가 같을 때 ${device.red}이 많을수록 ${color}은 적어져요. ${color}의 수를 먼저 구해 보세요.`
+      : `전체 수가 같으니 ${color}이 많을수록 가능성이 높아요. ${color}의 수를 순서대로 놓아 보세요.`,
+    correctAnswer: place,
+    explanations: [
+      ...(hard
+        ? [
+            {
+              title: `1단계: ${color}의 수 구하기`,
+              content: items
+                .map((s) => `${s.name}: ${total} - ${s.red} = ${s.count}${device.unit}`)
+                .join(', '),
+            },
+          ]
+        : []),
+      {
+        title: `${hard ? 2 : 1}단계: ${color}이 ${most ? '많은' : '적은'} 순서대로 놓기`,
+        content: line,
+      },
+      {
+        title: `${hard ? 3 : 2}단계: 순서 찾기`,
+        content: `가능성이 ${size} 순서대로 놓으면 ${target.name.split(' ')[0]} ${device.topic} ${ORDINALS[place - 1]} 번째(${place})예요.`,
+      },
+    ],
+  };
+}
+
+function chanceEqual(difficulty: Difficulty): Draft {
+  const { box, kinds } = pickOne(MIXES);
+  const [many, few, other] = shuffle(kinds);
+  const base = { subtopic: '가능성이 같아지게 하기', answerType: 'number' } as const;
+
+  if (difficulty === 'medium') {
+    // Two other kinds together must match the first; the answer never repeats a given number
+    let [a, b, c] = [0, 0, 0];
+    while (a - b - c < 2 || [b, c].includes(a - b - c)) {
+      [a, b, c] = [randomInt(6, 12), randomInt(1, 5), randomInt(1, 5)];
+    }
+    const add = a - b - c;
+    return {
+      ...base,
+      question: `${box}에 ${many} ${a}개, ${few} ${b}개, ${other} ${c}개가 들어 있습니다. 한 개를 꺼낼 때 ${many}을 꺼낼 가능성이 '반반이다'가 되려면 ${few}을 몇 개 더 넣어야 하나요?`,
+      hint: `반반이 되려면 ${many}의 수와 나머지를 모두 더한 수가 같아야 해요.`,
+      correctAnswer: add,
+      explanations: [
+        { title: `1단계: ${many}이 아닌 것의 수 구하기`, content: `${b} + ${c} = ${b + c}개` },
+        {
+          title: `2단계: ${many}의 수와 같아지게 하기`,
+          content: `${a} - ${b + c} = ${add}이므로 ${few}을 ${add}개 더 넣으면 반반(1/2)이 돼요.`,
+        },
+      ],
+    };
+  }
+
+  if (difficulty === 'hard' && Math.random() < 0.5) {
+    // Same total, some turned into the other kind: only the part above the half moves
+    const half = randomInt(4, 8);
+    const move = pickOne(
+      Array.from({ length: half - 2 }, (_, i) => i + 2).filter((d) => d !== half - d && d < half),
+    );
+    const total = half * 2;
+    return {
+      ...base,
+      question: `${box}에 ${many} ${half + move}개와 ${few} ${half - move}개가 들어 있습니다. 한 개를 꺼낼 때 ${many}을 꺼낼 가능성이 '반반이다'가 되려면 ${many} 몇 개를 ${josa(few, '으로')} 바꾸어 넣어야 하나요?`,
+      hint: '바꾸어 넣으면 전체 수는 그대로예요. 전체의 절반이 몇 개인지 먼저 구해 보세요.',
+      correctAnswer: move,
+      explanations: [
+        {
+          title: '1단계: 전체의 수 구하기',
+          content: `${half + move} + ${half - move} = ${total}개`,
+        },
+        { title: '2단계: 전체의 절반 구하기', content: `${total} ÷ 2 = ${half}개` },
+        {
+          title: '3단계: 바꿀 개수 구하기',
+          content: `${half + move} - ${half} = ${move}이므로 ${many} ${move}개를 ${josa(few, '으로')} 바꾸어 넣으면 두 가지가 ${half}개씩으로 같아져요.`,
+        },
+      ],
+    };
+  }
+
+  let [a, b] = [0, 0];
+  while (a - b < 2 || a === b * 2) {
+    [a, b] =
+      difficulty === 'easy'
+        ? [randomInt(4, 9), randomInt(1, 7)]
+        : [randomInt(6, 12), randomInt(1, 10)];
+  }
+  const add = a - b;
+  if (difficulty === 'easy') {
+    return {
+      ...base,
+      question: `${box}에 ${many} ${a}개와 ${few} ${b}개가 들어 있습니다. 한 개를 꺼낼 때 ${many}을 꺼낼 가능성과 ${few}을 꺼낼 가능성이 같아지려면 ${few}을 몇 개 더 넣어야 하나요?`,
+      hint: '두 가지의 수가 같으면 꺼낼 가능성도 같아요.',
+      correctAnswer: add,
+      explanations: [
+        {
+          title: '두 가지의 수를 같게 하기',
+          content: `${a} - ${b} = ${add}이므로 ${few}을 ${add}개 더 넣으면 두 가지가 ${a}개씩으로 같아져요.`,
+        },
+      ],
+    };
+  }
+
+  // The first box is at the half, so the second one has to reach it too
+  const same = pickOne([2, 3, 4, 5].filter((n) => n !== add && n !== a && n !== b));
+  return {
+    ...base,
+    question: `가 ${box}에는 ${many} ${same}개와 ${few} ${same}개가, 나 ${box}에는 ${many} ${a}개와 ${few} ${b}개가 들어 있습니다. 두 ${box}에서 ${many}을 꺼낼 가능성이 같아지려면 나 ${box}에 ${few}을 몇 개 더 넣어야 하나요?`,
+    hint: `가 ${box}에서 ${many}을 꺼낼 가능성을 먼저 말로 나타내 보세요.`,
+    correctAnswer: add,
+    explanations: [
+      {
+        title: `1단계: 가 ${box}의 가능성`,
+        content: `두 가지가 ${same}개씩으로 같으므로 ${many}을 꺼낼 가능성은 '반반이다'예요.`,
+      },
+      {
+        title: `2단계: 나 ${box}도 반반이 되게 하기`,
+        content: `두 가지의 수가 같아야 하므로 ${a} - ${b} = ${add}, ${few}을 ${add}개 더 넣어야 해요.`,
+      },
+    ],
+  };
+}
+
+function chanceFair(difficulty: Difficulty): Draft {
+  const base = { subtopic: '공정한 놀이 만들기', answerType: 'number' } as const;
+
+  if (difficulty === 'hard') {
+    // One color is already at the fair share, so only the other two have to change
+    const share = randomInt(3, 6);
+    const move = pickOne([1, 2, 3, 4, 5].filter((d) => d < share && d !== share - d));
+    const total = share * 3;
+    const [many, middle, few] = shuffle(['빨간색', '파란색', '노란색']);
+    const parts = shuffle([
+      `${many} ${share + move}칸`,
+      `${middle} ${share}칸`,
+      `${few} ${share - move}칸`,
+    ]);
+    return {
+      ...base,
+      question: `똑같은 크기의 ${total}칸으로 나눈 회전판에 ${parts.join(', ')}이 칠해져 있습니다. ${KID_CALL}와 친구 두 명이 색을 하나씩 골라 화살이 자기 색에 멈추면 이깁니다. 세 명이 이길 가능성이 모두 같은 공정한 놀이가 되려면 ${many} 몇 칸을 ${few}으로 바꾸어 칠해야 하나요?`,
+      hint: '세 가지 색의 칸 수가 모두 같아야 공정해요. 한 가지 색이 몇 칸이어야 하는지 먼저 구해 보세요.',
+      correctAnswer: move,
+      explanations: [
+        { title: '1단계: 한 가지 색의 칸 수 구하기', content: `${total} ÷ 3 = ${share}칸` },
+        {
+          title: '2단계: 바꾸어 칠할 칸 수 구하기',
+          content: `${share + move} - ${share} = ${move}이므로 ${many} ${move}칸을 ${few}으로 바꾸어 칠하면 세 가지 색이 모두 ${share}칸이 돼요.`,
+        },
+      ],
+    };
+  }
+
+  const { word, people, total } = pickOne([
+    ...[6, 9, 12, 15].map((n) => ({ word: '세', people: 3, total: n })),
+    ...[8, 12, 16].map((n) => ({ word: '네', people: 4, total: n })),
+  ]);
+  const colors = ['빨간색', '파란색', '노란색', '초록색'].slice(0, people);
+  const color = pickOne(colors);
+  const share = total / people;
+  return {
+    ...base,
+    question: `똑같은 크기의 ${total}칸으로 나눈 회전판을 ${colors.join(', ')}으로 모두 칠하려고 합니다. ${word} 명이 색을 하나씩 골라 화살이 자기 색에 멈추면 이깁니다. ${word} 명이 이길 가능성이 모두 같은 공정한 놀이가 되려면 ${color}은 몇 칸을 칠해야 하나요?`,
+    hint: '이길 가능성이 모두 같으려면 색마다 칸 수가 같아야 해요.',
+    correctAnswer: share,
+    explanations: [
+      {
+        title: '칸 수를 똑같이 나누기',
+        content: `${total} ÷ ${people} = ${share}이므로 ${color}은 ${share}칸을 칠해야 해요.`,
+      },
+    ],
+  };
+}
+
+function chancePredict(difficulty: Difficulty): Draft {
+  const most = Math.random() < 0.5;
+  const [size, amount] = most ? ['높다고', '많은'] : ['낮다고', '적은'];
+  const base = { subtopic: '자료로 가능성 예상하기', answerType: 'number' } as const;
+
+  if (difficulty === 'easy') {
+    const record = pickOne(OUTCOME_RECORDS);
+    const counts = spread(3, 1, 12, 2);
+    const total = counts.reduce((a, b) => a + b, 0);
+    const list = record.names.map((n, i) => `${n} ${counts[i]}${record.unit}`).join(', ');
+    const choices = shuffle(record.names);
+    const target = record.names[extreme(counts, most)];
+    const answer = choices.indexOf(target) + 1;
+    return {
+      ...base,
+      question: `${record.data(list, total)} 이 자료를 보고 ${record.next} 가능성이 가장 ${size} 예상할 수 있는 ${record.thing} 몇 번인가요?\n${choiceLines(choices)}`,
+      hint: '지금까지 많이 일어난 일일수록 다음에도 일어날 가능성이 높다고 예상할 수 있어요.',
+      correctAnswer: answer,
+      explanations: [
+        {
+          title: '자료의 수 비교하기',
+          content: `${list} 중에서 가장 ${amount} 것은 '${target}'${copula(target)}. 실제로는 다를 수도 있지만 자료를 보면 ${answer}번의 가능성이 가장 ${size} 예상할 수 있어요.`,
+        },
+      ],
+    };
+  }
+
+  const record = pickOne(PLAYER_RECORDS);
+  const names = ['가 선수', '나 선수', '다 선수'];
+  const intro = `세 선수의 최근 ${record.game} 기록입니다. 이 기록을 보고 ${record.next} 가능성이 가장 ${size} 예상할 수 있는 선수는 몇 번인가요?`;
+
+  if (difficulty === 'hard') {
+    const items = aroundHalf([10, 12, 14, 16, 20], 2, most);
+    const answer = extreme(
+      items.map(({ total, part }) => part / total),
+      most,
+    );
+    return {
+      ...base,
+      question: `${intro}\n${choiceLines(items.map(({ total, part }, i) => `${names[i]}: ${total}번 중 ${part}번 ${record.hit}`))}`,
+      hint: `던지거나 쏜 횟수가 서로 다르니 ${record.hit}한 횟수가 전체의 절반보다 많은지 적은지 살펴보세요.`,
+      correctAnswer: answer + 1,
+      explanations: [
+        {
+          title: '1단계: 전체의 절반과 비교하기',
+          content: `${record.hit}한 횟수를 보면 ${besideHalf(names, items, '번')}.`,
+        },
+        {
+          title: '2단계: 가능성 예상하기',
+          content: `절반보다 많으면 가능성이 반반보다 높고, 절반보다 적으면 반반보다 낮다고 예상할 수 있어요. 그래서 가능성이 가장 ${size} 예상할 수 있는 것은 ${names[answer]}이므로 답은 ${answer + 1}번이에요.`,
+        },
+      ],
+    };
+  }
+
+  // One line tells the misses instead, which must be turned into hits before comparing
+  const hits = spread(3, 1, 9, 2);
+  const odd = randomInt(0, 2);
+  const answer = extreme(hits, most);
+  return {
+    ...base,
+    question: `${intro}\n${choiceLines(hits.map((h, i) => `${names[i]}: 10번 중 ${i === odd ? `${10 - h}번 ${record.miss}` : `${h}번 ${record.hit}`}`))}`,
+    hint: `한 선수는 ${record.missed} 횟수가 적혀 있어요. ${record.hit}한 횟수로 바꾸어 비교해 보세요.`,
+    correctAnswer: answer + 1,
+    explanations: [
+      {
+        title: `1단계: ${record.hit}한 횟수로 바꾸기`,
+        content: `${names[odd]}가 ${record.hit}한 횟수는 10 - ${10 - hits[odd]} = ${hits[odd]}번이에요.`,
+      },
+      {
+        title: '2단계: 가능성 예상하기',
+        content: `${record.hit}한 횟수는 ${hits.map((h, i) => `${names[i]} ${h}번`).join(', ')}이에요. 그래서 가능성이 가장 ${size} 예상할 수 있는 것은 ${names[answer]}이므로 답은 ${answer + 1}번이에요.`,
+      },
+    ],
+  };
+}
+
+function chanceDecide(difficulty: Difficulty): Draft {
+  const { intro, ask, names, unit, count, amount, event, good } = pickOne(DECISIONS);
+  const hard = difficulty === 'hard';
+  const items = hard
+    ? aroundHalf([10, 12, 14, 16, 20], 2, good)
+    : spread(3, 1, 9, 2).map((part) => ({ total: 10, part }));
+  const answer = extreme(
+    items.map(({ total, part }) => part / total),
+    good,
+  );
+  const lines = items.map(
+    ({ total, part }, i) => `${names[i]}: ${total}${unit} 중 ${count} ${part}${unit}`,
+  );
+
+  return {
+    subtopic: '가능성에 근거하여 판단하기',
+    answerType: 'number',
+    question: `${intro} ${ask} 몇 번인가요?\n${choiceLines(lines)}`,
+    hint: `${event} 가능성이 높아야 좋은지 낮아야 좋은지 먼저 생각해 보세요.${hard ? ' 전체 수가 서로 다르니 전체의 절반과 비교해 보세요.' : ''}`,
+    correctAnswer: answer + 1,
+    explanations: [
+      {
+        title: '1단계: 어떤 가능성이 필요한지 생각하기',
+        content: `${event} 가능성이 ${good ? '높을수록' : '낮을수록'} 알맞아요.`,
+      },
+      {
+        title: '2단계: 가능성 비교하기',
+        content: hard
+          ? `${amount}를 보면 ${besideHalf(names, items, unit)}.`
+          : `전체 수가 모두 같으므로 ${amount}를 그대로 비교하면 ${items.map(({ part }, i) => `${josa(names[i], '은')} ${part}${unit}`).join(', ')}${copula(unit)}.`,
+      },
+      {
+        title: '3단계: 판단하기',
+        content: `${event} 가능성이 가장 ${good ? '높다고' : '낮다고'} 예상할 수 있는 것은 ${names[answer]}이므로 답은 ${answer + 1}번이에요.`,
+      },
+    ],
+  };
+}
+
+const CHANCE_DRAFTS: Record<string, (difficulty: Difficulty) => Draft> = {
+  chance_compare: chanceCompare,
+  chance_rank: chanceRank,
+  chance_equal: chanceEqual,
+  chance_fair: chanceFair,
+  chance_predict: chancePredict,
+  chance_decide: chanceDecide,
+};
+
 export function generateAveragesProblem(difficulty: Difficulty): Problem {
   const id = `avg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-  const type = pickOne(
-    difficulty === 'easy'
-      ? ['mean', 'total', 'above_mean', 'half_chance', 'chance_fraction', 'chance_word']
-      : difficulty === 'medium'
-        ? [
-            'mean',
-            'missing',
-            'total',
-            'compare_groups',
-            'above_mean',
-            'half_chance',
-            'chance_fraction',
-            'chance_word',
-          ]
-        : [
-            'mean',
-            'missing',
-            'raise_mean',
-            'compare_groups',
-            'above_mean',
-            'chance_fraction',
-            'chance_word',
-          ],
-  );
+  // Half the problems are about the mean, however many chance types there are
+  const type = pickOne((Math.random() < 0.5 ? MEAN_TYPES : CHANCE_TYPES)[difficulty]);
+
+  const draft = CHANCE_DRAFTS[type]?.(difficulty);
+  if (draft) return { id, topicId: 'averages', difficulty, ...draft };
 
   if (type === 'compare_groups') {
     // Groups of different sizes: the bigger group can have the bigger total but the smaller mean
@@ -194,7 +762,7 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
             }
           : {
               title: '3단계: 평균 비교하기',
-              content: `${highMean} > ${lowMean}이므로 평균이 더 높은 모둠은 ${high.name} 모둠이고, 그 평균은 ${highMean}${record.unit}이에요.`,
+              content: `${highMean} > ${lowMean}이므로 평균이 더 높은 모둠은 ${high.name} 모둠이고, 그 평균은 ${highMean}${record.unit}${copula(record.unit)}.`,
             },
       ],
     };
@@ -244,8 +812,7 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
     const target = order
       ? ranks.indexOf((order === '높은' ? Math.max : Math.min)(...ranks))
       : randomInt(0, 2);
-    // One choice per line; MathText turns each "\n" into a line break
-    const list = events.map((e, i) => `${'①②③'[i]} ${e} 가능성`).join('\n');
+    const list = choiceLines(events.map((e) => `${e} 가능성`));
 
     return {
       id,
