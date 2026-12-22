@@ -243,6 +243,12 @@ export const TOPICS: TopicInfo[] = [
   },
 ];
 
+// Every grade label starts with one of these, so each unit lands in exactly one group
+export const TOPIC_GROUPS = ['5학년', '6학년'].map((title) => ({
+  title,
+  topics: TOPICS.filter((t) => t.grade.startsWith(title)),
+}));
+
 const recentQuestions: string[] = [];
 
 // Picture problems can share one sentence, so the drawing is part of what makes a repeat
@@ -262,10 +268,10 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
   switch (topicId) {
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
-    case 'patterns':
-      return generatePatternsProblem(difficulty);
     case 'factors':
       return generateFactorProblem(difficulty);
+    case 'patterns':
+      return generatePatternsProblem(difficulty);
     case 'fractions':
       return generateFractionProblem(difficulty);
     case 'decimals':

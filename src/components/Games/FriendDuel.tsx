@@ -5,9 +5,10 @@ import { formatAnswer } from '../../utils/answer';
 import { sound } from '../../utils/audio';
 import confetti from '../../utils/confetti';
 import { GAME_ASSETS } from '../../utils/gameAssets';
-import { generateProblem, TOPICS } from '../../utils/problemGenerators';
+import { generateProblem, TOPIC_GROUPS } from '../../utils/problemGenerators';
 import { KID_NAME } from '../../utils/profile';
 import { GameIcon } from '../GameIcon';
+import { GradeButtons } from '../GradeButtons';
 import { MathText } from '../MathText';
 import { GameProblem } from './GameProblem';
 
@@ -33,6 +34,7 @@ export const FriendDuel: React.FC = () => {
   const [turnResult, setTurnResult] = useState<TurnResult | null>(null);
 
   const player = turn % 2;
+  const group = TOPIC_GROUPS.find((g) => g.topics.some((t) => t.id === topicId)) ?? TOPIC_GROUPS[0];
   const displayName = (i: number) => names[i].trim() || `플레이어 ${i + 1}`;
 
   const start = () => {
@@ -119,8 +121,10 @@ export const FriendDuel: React.FC = () => {
 
         <div className="space-y-2">
           <div className="text-xs font-bold text-slate-600">단원</div>
+          {/* Moves the choice along so a duel never starts on a unit that is out of sight */}
+          <GradeButtons group={group} onChange={(g) => setTopicId(g.topics[0].id)} />
           <div className="flex flex-wrap gap-2">
-            {TOPICS.map((t) => (
+            {group.topics.map((t) => (
               <button
                 key={t.id}
                 type="button"

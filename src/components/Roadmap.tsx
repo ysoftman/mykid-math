@@ -3,7 +3,7 @@ import type { TopicId, UserStats } from '../types/math';
 import { sound } from '../utils/audio';
 import { unlockEverything } from '../utils/devUnlock';
 import { GAME_ASSETS } from '../utils/gameAssets';
-import { TOPICS } from '../utils/problemGenerators';
+import { TOPIC_GROUPS } from '../utils/problemGenerators';
 import {
   BADGE_DEFINITIONS,
   exportData,
@@ -340,65 +340,71 @@ export const Roadmap: React.FC<RoadmapProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {TOPICS.map((topic, index) => {
-            const progress = stats.topicProgress[topic.id] || {
-              solvedCount: 0,
-              correctCount: 0,
-              stars: 0,
-            };
+        {TOPIC_GROUPS.map((group) => (
+          <section key={group.title} className="space-y-3">
+            <h4 className="text-base font-bold text-slate-700">{group.title}</h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {group.topics.map((topic, index) => {
+                const progress = stats.topicProgress[topic.id] || {
+                  solvedCount: 0,
+                  correctCount: 0,
+                  stars: 0,
+                };
 
-            return (
-              <button
-                type="button"
-                key={topic.id}
-                onClick={() => {
-                  sound.playPop();
-                  onSelectTopic(topic.id);
-                }}
-                className="bg-white rounded-2xl p-5 border border-slate-200 hover:border-indigo-400 hover:shadow-md transition-all text-left group flex flex-col justify-between"
-              >
-                <div className="space-y-3 w-full">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={topic.image}
-                        alt=""
-                        className="h-14 w-14 shrink-0 object-contain group-hover:scale-110 transition-transform"
-                        draggable={false}
-                      />
-                      <div>
-                        <span className="text-xs font-bold text-slate-500">
-                          단원 {index + 1} · {topic.grade}
-                        </span>
-                        <h4 className="font-extrabold text-slate-800 text-base group-hover:text-indigo-700 transition-colors">
-                          {topic.title}
-                        </h4>
+                return (
+                  <button
+                    type="button"
+                    key={topic.id}
+                    onClick={() => {
+                      sound.playPop();
+                      onSelectTopic(topic.id);
+                    }}
+                    className="bg-white rounded-2xl p-5 border border-slate-200 hover:border-indigo-400 hover:shadow-md transition-all text-left group flex flex-col justify-between"
+                  >
+                    <div className="space-y-3 w-full">
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={topic.image}
+                            alt=""
+                            className="h-14 w-14 shrink-0 object-contain group-hover:scale-110 transition-transform"
+                            draggable={false}
+                          />
+                          <div>
+                            <span className="text-xs font-bold text-slate-500">
+                              단원 {index + 1} · {topic.grade}
+                            </span>
+                            <h5 className="font-extrabold text-slate-800 text-base group-hover:text-indigo-700 transition-colors">
+                              {topic.title}
+                            </h5>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 text-amber-700 text-xs font-bold">
+                          <GameIcon name="star" className="h-4 w-4" />
+                          <span>{progress.stars}</span>
+                        </div>
                       </div>
+
+                      <p className="text-xs text-slate-500 leading-relaxed">{topic.description}</p>
                     </div>
 
-                    <div className="flex items-center gap-1 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 text-amber-700 text-xs font-bold">
-                      <GameIcon name="star" className="h-4 w-4" />
-                      <span>{progress.stars}</span>
+                    <div className="mt-4 pt-3 border-t border-slate-100 w-full flex items-center justify-between text-xs">
+                      <span className="text-slate-500">
+                        푼 문제:{' '}
+                        <strong className="text-slate-700">{progress.solvedCount}개</strong> (정답{' '}
+                        {progress.correctCount}개)
+                      </span>
+                      <span className="font-bold text-indigo-700 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                        학습 시작 ➔
+                      </span>
                     </div>
-                  </div>
-
-                  <p className="text-xs text-slate-500 leading-relaxed">{topic.description}</p>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 w-full flex items-center justify-between text-xs">
-                  <span className="text-slate-500">
-                    푼 문제: <strong className="text-slate-700">{progress.solvedCount}개</strong>{' '}
-                    (정답 {progress.correctCount}개)
-                  </span>
-                  <span className="font-bold text-indigo-700 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                    학습 시작 ➔
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
 
       {/* Backup */}

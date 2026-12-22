@@ -5,10 +5,11 @@ import { formatAnswer } from '../../utils/answer';
 import { sound } from '../../utils/audio';
 import confetti from '../../utils/confetti';
 import { GAME_ASSETS } from '../../utils/gameAssets';
-import { generateProblem, TOPICS } from '../../utils/problemGenerators';
+import { generateProblem, TOPIC_GROUPS } from '../../utils/problemGenerators';
 // Aliased: biome treats a `use`-prefixed call as a React hook (useHookAtTopLevel).
 import { consumePowerUp, type RewardResult, recordTimeAttack } from '../../utils/storage';
 import { GameIcon } from '../GameIcon';
+import { GradeButtons, type TopicGroup } from '../GradeButtons';
 import { MathText } from '../MathText';
 import { GameProblem } from './GameProblem';
 import { PowerUpButton } from './PowerUpButton';
@@ -16,8 +17,8 @@ import { PowerUpButton } from './PowerUpButton';
 const DURATION = 60;
 const TIME_CHARGE_SECONDS = 10;
 
-function randomProblem(): Problem {
-  const topic = TOPICS[Math.floor(Math.random() * TOPICS.length)];
+function randomProblem({ topics }: TopicGroup): Problem {
+  const topic = topics[Math.floor(Math.random() * topics.length)];
   const difficulty: Difficulty = Math.random() < 0.5 ? 'easy' : 'medium';
   return generateProblem(topic.id, difficulty);
 }
@@ -40,7 +41,8 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
 }) => {
   const [phase, setPhase] = useState<Phase>('ready');
   const [timeLeft, setTimeLeft] = useState(DURATION);
-  const [problem, setProblem] = useState<Problem>(randomProblem);
+  const [group, setGroup] = useState<TopicGroup>(TOPIC_GROUPS[0]);
+  const [problem, setProblem] = useState<Problem>(() => randomProblem(group));
   const [correctCount, setCorrectCount] = useState(0);
   const [solvedCount, setSolvedCount] = useState(0);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -70,7 +72,7 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
 
   const start = () => {
     sound.playPop();
-    setProblem(randomProblem());
+    setProblem(randomProblem(group));
     setCorrectCount(0);
     setSolvedCount(0);
     setFeedback(null);
@@ -98,7 +100,7 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
     }
     setSolvedCount((c) => c + 1);
     setFeedback({ correct, answer: formatAnswer(problem) });
-    setProblem(randomProblem());
+    setProblem(randomProblem(group));
   };
 
   if (phase === 'ready') {
@@ -112,12 +114,15 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
         />
         <h3 className="text-2xl font-black text-slate-800">60초 타임어택</h3>
         <p className="text-sm text-slate-600">
-          60초 동안 여러 단원의 문제를 최대한 많이 맞혀 보세요!
+          60초 동안 고른 학년의 여러 단원 문제를 최대한 많이 맞혀 보세요!
           <br />
           맞힌 문제 하나마다 <GameIcon name="uiStar" /> 1개를 받아요.
         </p>
         <div className="inline-block bg-amber-50 border border-amber-200 text-amber-800 font-bold px-4 py-2 rounded-full">
           <GameIcon name="iconBest" /> 최고 기록: {best}문제
+        </div>
+        <div className="flex justify-center">
+          <GradeButtons group={group} onChange={setGroup} />
         </div>
         <div>
           <button

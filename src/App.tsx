@@ -2,6 +2,7 @@ import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { GameIcon } from './components/GameIcon';
 import { GameHub } from './components/Games/GameHub';
+import { GradeButtons } from './components/GradeButtons';
 import { AveragesLab } from './components/Lab/AveragesLab';
 import { BlocksLab } from './components/Lab/BlocksLab';
 import { CircleLab } from './components/Lab/CircleLab';
@@ -32,8 +33,56 @@ import { ScratchPad } from './components/ScratchPad';
 import { Shop } from './components/Shop';
 import type { TopicId, UserStats } from './types/math';
 import { sound } from './utils/audio';
-import { TOPICS } from './utils/problemGenerators';
+import { TOPIC_GROUPS, TOPICS } from './utils/problemGenerators';
 import { getStats, getWrongNotes, type RewardResult } from './utils/storage';
+
+// Shows one grade at a time so 20 units stay short on a phone. The grade always follows the selected unit,
+// so changing it moves to that grade's first unit and never leaves the other grade's lab or quiz below.
+const TopicPicker: React.FC<{ selectedTopicId: TopicId; onSelect: (id: TopicId) => void }> = ({
+  selectedTopicId,
+  onSelect,
+}) => {
+  const group =
+    TOPIC_GROUPS.find((g) => g.topics.some((t) => t.id === selectedTopicId)) ?? TOPIC_GROUPS[0];
+
+  return (
+    <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">단원 선택</div>
+        <GradeButtons group={group} onChange={(g) => onSelect(g.topics[0].id)} />
+      </div>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {group.topics.map((topic) => {
+          const isSelected = topic.id === selectedTopicId;
+          return (
+            <button
+              key={topic.id}
+              type="button"
+              onClick={() => {
+                sound.playPop();
+                onSelect(topic.id);
+              }}
+              aria-pressed={isSelected}
+              className={`flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-bold leading-snug transition-all ${
+                isSelected
+                  ? 'bg-indigo-600 text-white shadow-sm scale-102'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              <img
+                src={topic.image}
+                alt=""
+                className="h-10 w-10 object-contain"
+                draggable={false}
+              />
+              <span>{topic.title}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 export const App: React.FC = () => {
   const [currentTab, switchTab] = useState<Tab>('roadmap');
@@ -81,38 +130,7 @@ export const App: React.FC = () => {
       <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
         {/* Topic Selector Chips when in Lab or Quiz tab */}
         {(currentTab === 'lab' || currentTab === 'quiz') && (
-          <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
-            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider px-1">
-              단원 선택
-            </div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-              {TOPICS.map((topic) => {
-                const isSelected = topic.id === selectedTopicId;
-                return (
-                  <button
-                    key={topic.id}
-                    onClick={() => {
-                      sound.playPop();
-                      setSelectedTopicId(topic.id);
-                    }}
-                    className={`flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 text-center text-xs font-bold leading-snug transition-all ${
-                      isSelected
-                        ? 'bg-indigo-600 text-white shadow-sm scale-102'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    <img
-                      src={topic.image}
-                      alt=""
-                      className="h-10 w-10 object-contain"
-                      draggable={false}
-                    />
-                    <span>{topic.title}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <TopicPicker selectedTopicId={selectedTopicId} onSelect={setSelectedTopicId} />
         )}
 
         {/* View Router */}

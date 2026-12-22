@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
 import type { TopicId } from '../types/math';
 import { unlockEverything } from './devUnlock';
+import { GAME_ASSETS } from './gameAssets';
+import { TOPIC_GROUPS, TOPICS } from './problemGenerators';
 import {
   BADGE_DEFINITIONS,
   BOSS_CLEAR_STARS,
@@ -260,6 +262,23 @@ test.each(NEW_UNIT_BADGES)(
     expect(getStats().topicProgress[id]).toEqual({ solvedCount: 5, correctCount: 5, stars: 10 });
   },
 );
+
+test('every unit has progress, one grade group, its own image and its own badge', () => {
+  expect(Object.keys(getStats().topicProgress)).toEqual(TOPICS.map((t) => t.id));
+  expect(TOPIC_GROUPS.map((g) => [g.title, g.topics.length])).toEqual([
+    ['5학년', 11],
+    ['6학년', 9],
+  ]);
+  expect(TOPIC_GROUPS.flatMap((g) => g.topics)).toEqual(TOPICS);
+  expect(new Set(TOPICS.map((t) => t.image)).size).toBe(TOPICS.length);
+  expect(new Set(TOPICS.map((t) => t.color)).size).toBe(TOPICS.length);
+  for (const topic of TOPICS) {
+    const badge = BADGE_DEFINITIONS.find((b) => b.name === topic.badge);
+    // 합동과 대칭 has a separate badge picture
+    const image = topic.id === 'symmetry' ? GAME_ASSETS.badgeSymmetry : topic.image;
+    expect(badge && GAME_ASSETS[badge.image], topic.id).toBe(image);
+  }
+});
 
 test('old saves with equipped items still get the default character', () => {
   store.set(
