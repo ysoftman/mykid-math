@@ -23,6 +23,12 @@ test('mixed numbers keep their whole part and a decimal before a fraction stays 
   expect(visible('두 분수 1/2과 1/3')).toBe('두 분수 [1/2]과 [1/3]');
 });
 
+test('a symbol stays on the same line as the Hangul after it', () => {
+  expect(visible('네 각이 모두 90°입니다')).toBe('네 각이 모두 90°\u2060입니다');
+  expect(visible('□에 알맞은 수는 50%를')).toBe('□\u2060에 알맞은 수는 50%\u2060를');
+  expect(visible('90° 각도, 30% 할인')).toBe('90° 각도, 30% 할인');
+});
+
 test('no generated text loses the particle after a decimal', () => {
   for (const topic of TOPICS) {
     for (const difficulty of DIFFICULTIES) {

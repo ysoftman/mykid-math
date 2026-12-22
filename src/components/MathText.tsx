@@ -5,6 +5,11 @@ import type React from 'react';
 const FRACTION =
   /(?<![\d.])(\d+)[와과] (\d+)\/(\d+)|(\d+|□)\/(\d+|□)|\((\d+ [-+×] \d+)\) ?\/ ?(?:\((\d+ [-+×] \d+)\)|(\d+))/g;
 
+// Chromium breaks a line between one of these and the Hangul after it, which would leave "90°입니다" as
+// "90°" and "입니다". A word joiner (U+2060) has no width and forbids that break.
+const SYMBOL_BEFORE_HANGUL = /[°℃%□?△▲○㉠-㉣×…)](?=[가-힣])/g;
+const keepTogether = (line: string) => line.replace(SYMBOL_BEFORE_HANGUL, '$&\u2060');
+
 export const Fraction: React.FC<{ num: React.ReactNode; den: React.ReactNode }> = ({
   num,
   den,
@@ -32,7 +37,7 @@ export const MathText: React.FC<{ text: string }> = ({ text }) => {
       .split('\n')
       .forEach((line, i) => {
         if (i > 0) parts.push(<br key={`br${from}-${i}`} />);
-        parts.push(line);
+        parts.push(keepTogether(line));
       });
   let last = 0;
   const found = [...text.matchAll(FRACTION)];
