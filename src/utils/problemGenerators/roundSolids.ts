@@ -561,7 +561,7 @@ export function generateRoundSolidsProblem(difficulty: Difficulty): Problem {
         kind: 'round-solid',
         solid: 'cylinder-net',
         size: [radius, height],
-        labels: { radius: cm(radius), height: cm(height), width: '?' },
+        labels: { radius: cm(radius), height: cm(height) },
       },
       hint: '옆면을 펼치면 직사각형이에요. 가로는 밑면의 둘레(지름 × 원주율), 세로는 원기둥의 높이예요.',
       correctAnswer: sideArea(),
@@ -586,7 +586,7 @@ export function generateRoundSolidsProblem(difficulty: Difficulty): Problem {
         kind: 'round-solid',
         solid: 'cylinder-net',
         size: [radius, height],
-        labels: { diameter: cm(diameter()), height: cm(height), width: '?' },
+        labels: { diameter: cm(diameter()), height: cm(height) },
       },
       hint: whole
         ? '전개도의 둘레에는 밑면의 둘레와 길이가 같은 곳이 4군데(두 원의 둘레, 옆면의 가로 2개), 높이와 길이가 같은 곳이 2군데 있어요.'

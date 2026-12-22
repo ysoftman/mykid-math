@@ -52,6 +52,8 @@ const SOLIDS = [
 ] as const;
 
 const PIS = [3, 3.1, 3.14];
+const MAX_RADIUS = 5;
+const MAX_HEIGHT = 10;
 const round = (n: number) => Math.round(n * 100) / 100;
 
 function ViewShape({ view }: { view: View }) {
@@ -127,8 +129,8 @@ export function RoundSolidsLab() {
           원기둥의 반지름과 높이를 바꿔 보세요
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {slider('밑면의 반지름', radius, 5, setRadius)}
-          {slider('높이', height, 10, setHeight)}
+          {slider('밑면의 반지름', radius, MAX_RADIUS, setRadius)}
+          {slider('높이', height, MAX_HEIGHT, setHeight)}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
           원주율
@@ -164,6 +166,7 @@ export function RoundSolidsLab() {
               kind="round-solid"
               solid="cylinder"
               size={[radius, height]}
+              fit={[MAX_RADIUS, MAX_HEIGHT]}
               labels={{ radius: `${radius}cm`, height: `${height}cm` }}
             />
             <figcaption className="mt-1 text-center text-xs font-bold text-slate-600">
@@ -175,6 +178,7 @@ export function RoundSolidsLab() {
               kind="round-solid"
               solid="cylinder-net"
               size={[radius, height]}
+              fit={[MAX_RADIUS, MAX_HEIGHT]}
               labels={{ radius: `${radius}cm`, height: `${height}cm`, width: `${around}cm` }}
             />
             <figcaption className="mt-1 text-center text-xs font-bold text-slate-600">
@@ -182,6 +186,9 @@ export function RoundSolidsLab() {
             </figcaption>
           </figure>
         </div>
+        <p className="text-center text-xs text-slate-600">
+          두 그림은 줄인 정도가 달라서 같은 길이도 겨냥도에서 더 길게 보여요.
+        </p>
 
         <div className="rounded-2xl bg-slate-900 p-5 text-center text-white">
           <div className="text-xs text-slate-300">

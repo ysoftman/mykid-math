@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createElement } from 'react';
+import { type ComponentProps, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RoundSolidDiagram } from '../../components/Quiz/RoundSolidDiagram';
 import type { Difficulty, ProblemVisual } from '../../types/math';
@@ -60,6 +60,12 @@ const TRUE_FOR: Record<string, string[]> = {
 };
 
 const PI_NOTE = / \(단, 원주율은 (3|3\.1|3\.14)으?로 계산합니다\)$/;
+const ASKED: Record<string, RegExp> = {
+  radius: /반지름은 몇 cm인가요/,
+  diameter: /지름은 몇 cm인가요/,
+  height: /높이는 몇 cm인가요/,
+  width: /옆면의 가로는 몇 cm인가요/,
+};
 const numbers = (text: string) => (text.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const length = (label?: string) => Number(label?.replace('cm', ''));
 
@@ -184,6 +190,10 @@ test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficu
     // Every other problem shows a picture whose lengths are the ones in the question
     expect(visual?.kind).toBe('round-solid');
     if (!visual) continue;
+    // A "?" in the picture stands on the very length the question asks for
+    for (const [key, label] of Object.entries(visual.labels ?? {})) {
+      if (label === '?') expect(p.question).toMatch(ASKED[key]);
+    }
     for (const label of Object.values(visual.labels ?? {})) {
       expect(label).toMatch(/^(\?|\d+(\.\d+)?cm)$/);
       if (label !== '?' && p.subtopic !== '원뿔의 모선과 높이') expect(p.question).toContain(label);
@@ -217,6 +227,87 @@ test('compare clues cover every solid and both question forms', () => {
 });
 
 const pickDifficulty = (i: number): Difficulty => (i % 2 ? 'easy' : 'medium');
+
+type Attrs = Record<string, string>;
+const draw = (props: Partial<ComponentProps<typeof RoundSolidDiagram>>) => {
+  const html = renderToStaticMarkup(
+    createElement(RoundSolidDiagram, { kind: 'round-solid', solid: 'cylinder', ...props }),
+  );
+  const all = (tag: string): Attrs[] =>
+    [...html.matchAll(new RegExp(`<${tag} ([^>]*?)/?>(?:([^<]*)</${tag}>)?`, 'g'))].map(
+      ([, attrs, text]) => ({
+        text,
+        ...Object.fromEntries([...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]])),
+      }),
+    );
+  const text = (label: string) => all('text').find((t) => t.text === label) as Attrs;
+  return { all, text };
+};
+
+test('the width of the side in a net is a dimension line as long as the side', () => {
+  for (const size of [
+    [1, 12],
+    [2, 5],
+    [10, 3],
+  ] as [number, number][]) {
+    for (const width of ['?', '6.28cm']) {
+      const net = draw({ solid: 'cylinder-net', size, labels: { height: '5cm', width } });
+      const [side] = net.all('rect');
+      const [left, right] = [Number(side.x), Number(side.x) + Number(side.width)];
+      const span = net
+        .all('line')
+        .find((l) => Math.abs(+l.x1 - left) < 0.01 && Math.abs(+l.x2 - right) < 0.01);
+      const lowest = Math.max(...net.all('circle').map((c) => Number(c.cy) + Number(c.r)));
+      expect(Number(span?.y1)).toBeGreaterThan(lowest);
+      expect(Number(net.text(width).x)).toBeCloseTo((left + right) / 2, 6);
+      expect(net.text(width)['text-anchor']).toBe('middle');
+      expect(Number(net.text(width).y)).toBeGreaterThanOrEqual(Number(span?.y1));
+      // The side is as tall as the height says, next to its real 밑면의 둘레
+      expect(Number(side.height) / Number(side.width)).toBeCloseTo(
+        size[1] / (size[0] * 2 * Math.PI),
+        6,
+      );
+    }
+  }
+});
+
+test('the height of a cone is written outside its slanted sides', () => {
+  for (const size of [
+    [2, 12],
+    [5, 12],
+    [8, 6],
+  ] as [number, number][]) {
+    for (const height of ['?', '12cm']) {
+      const cone = draw({ solid: 'cone', size, labels: { radius: '5cm', height } });
+      const [center] = cone.all('circle');
+      const radius = cone.all('line').find((l) => l.x1 === center.cx && l.y1 === l.y2) as Attrs;
+      const leftmost = Number(center.cx) - (Number(radius.x2) - Number(center.cx));
+      expect(cone.text(height)['text-anchor']).toBe('end');
+      expect(Number(cone.text(height).x)).toBeLessThan(leftmost - 5);
+    }
+  }
+});
+
+test('one scale fits every size the lab can show', () => {
+  const fit: [number, number] = [5, 10];
+  const unit = { net: new Set<string>(), height: new Set<string>(), radius: new Set<string>() };
+  for (let radius = 1; radius <= 5; radius++) {
+    for (let height = 1; height <= 10; height++) {
+      const size: [number, number] = [radius, height];
+      const labels = { radius: `${radius}cm`, height: `${height}cm`, width: `${radius * 6}cm` };
+      const [side] = draw({ solid: 'cylinder-net', size, fit, labels }).all('rect');
+      unit.net.add((Number(side.height) / height).toFixed(3));
+      unit.net.add((Number(side.width) / (radius * 2 * Math.PI)).toFixed(3));
+      const cylinder = draw({ size, fit, labels });
+      const edge = cylinder.all('line').find((l) => l.x1 === l.x2) as Attrs;
+      unit.height.add(((Number(edge.y2) - Number(edge.y1)) / height).toFixed(3));
+      unit.radius.add((Number(cylinder.all('ellipse')[0].rx) / radius).toFixed(3));
+    }
+  }
+  expect(unit.net.size).toBe(1);
+  expect(unit.height.size).toBe(1);
+  expect([...unit.radius]).toEqual([...unit.height]);
+});
 
 test('the diagram and the lab render without throwing', async () => {
   const solids = ['cylinder', 'cone', 'sphere', 'cylinder-net'] as const;
@@ -254,4 +345,5 @@ test('the diagram and the lab render without throwing', async () => {
   expect(lab).not.toMatch(/NaN|undefined|Infinity/);
   expect(lab).toContain('원기둥의 전개도');
   expect(lab).toContain('4 × 3 = 12cm');
+  expect(lab).toContain('줄인 정도가 달라');
 });
