@@ -2,35 +2,734 @@ import type React from 'react';
 import { useState } from 'react';
 import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
+import { josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
-import { Fraction } from '../MathText';
 import { LabGuide } from './LabGuide';
 
-// Pizza slices of a circle laid out tip-up / tip-down in turn: chord c apart, arcs bulging out
-function unfoldCircle(r: number, slices: number) {
-  const c = 2 * r * Math.sin(Math.PI / slices);
-  const sag = r * (1 - Math.cos(Math.PI / slices));
-  const paths: string[] = [];
-  for (let i = 0; i < slices / 2; i++) {
-    const x = i * c;
-    paths.push(`M ${x + c / 2} ${sag} L ${x} ${r} Q ${x + c / 2} ${r + 2 * sag} ${x + c} ${r} Z`);
-    paths.push(`M ${x + c} ${r} L ${x + c / 2} ${sag} Q ${x + c} ${-sag} ${x + 1.5 * c} ${sag} Z`);
-  }
-  return { paths, width: (slices / 2 + 0.5) * c, height: r + sag };
+const TABS = [
+  {
+    id: 'perimeter',
+    name: '둘레',
+    icon: <rect x="2" y="5" width="16" height="10" fill="none" stroke="#7c3aed" strokeWidth="3" />,
+  },
+  {
+    id: 'unit',
+    name: '넓이 단위',
+    icon: (
+      <>
+        <rect x="2" y="2" width="16" height="16" fill="#ede9fe" stroke="#6d28d9" />
+        <path d="M 7.3 2 V 18 M 12.7 2 V 18 M 2 7.3 H 18 M 2 12.7 H 18" stroke="#6d28d9" />
+      </>
+    ),
+  },
+  {
+    id: 'parallelogram',
+    name: '평행사변형',
+    icon: <polygon points="6,4 19,4 14,16 1,16" fill="#a855f7" stroke="#6d28d9" />,
+  },
+  { id: 'triangle', name: '삼각형', asset: 'labTriangle' },
+  { id: 'trapezoid', name: '사다리꼴', asset: 'labTrapezoid' },
+  {
+    id: 'rhombus',
+    name: '마름모',
+    icon: <polygon points="10,1 19,10 10,19 1,10" fill="#a855f7" stroke="#6d28d9" />,
+  },
+] as const;
+
+const PANEL = 'bg-slate-900 rounded-2xl p-4 sm:p-6 flex flex-col items-center text-white';
+const ACTION =
+  'px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all';
+
+const Range: React.FC<{
+  label: string;
+  // The value as shown next to the label
+  text: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (value: number) => void;
+}> = ({ label, text, value, min, max, step = 1, onChange }) => (
+  <label className="block bg-purple-50/50 p-4 rounded-xl border border-purple-100">
+    <span className="text-xs font-bold text-purple-900 block mb-1">
+      {label}: {text}
+    </span>
+    <input
+      type="range"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onChange={(e) => {
+        sound.playPop();
+        onChange(Number(e.target.value));
+      }}
+      className="w-full accent-purple-600 cursor-pointer"
+    />
+  </label>
+);
+
+function Choices<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { id: T; name: string }[];
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map(({ id, name }) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={value === id}
+          onClick={() => {
+            sound.playPop();
+            onChange(id);
+          }}
+          className={`rounded-xl border px-3 py-1.5 text-sm font-bold ${
+            value === id
+              ? 'border-purple-600 bg-purple-600 text-white'
+              : 'border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
 }
 
+// Sides of a polygon walked counterclockwise from its base, y pointing up. turns[i] is the angle in degrees
+// from side i to the next one. Every turn shrinks as `open` goes from 0 (closed) to 1 (one straight line),
+// with one half of the sides swinging out to the right and the other half to the left.
+export function unrollSides(lengths: number[], turns: number[], open: number) {
+  const bend = (i: number) => (turns[i] * (1 - open) * Math.PI) / 180;
+  const half = Math.floor(lengths.length / 2);
+  const sides = [{ index: 0, x: 0, y: 0, heading: 0, length: lengths[0] }];
+  let [x, y, heading] = [lengths[0], 0, 0];
+  for (let i = 1; i <= half; i++) {
+    heading += bend(i - 1);
+    sides.push({ index: i, x, y, heading, length: lengths[i] });
+    x += Math.cos(heading) * lengths[i];
+    y += Math.sin(heading) * lengths[i];
+  }
+  [x, y, heading] = [0, 0, 0];
+  for (let i = lengths.length - 1; i > half; i--) {
+    heading -= bend(i);
+    x -= Math.cos(heading) * lengths[i];
+    y -= Math.sin(heading) * lengths[i];
+    sides.unshift({ index: i, x, y, heading, length: lengths[i] });
+  }
+  return sides;
+}
+
+const PERIMETER_SHAPES = [
+  { id: 'rectangle', name: '직사각형' },
+  { id: 'parallelogram', name: '평행사변형' },
+  { id: 'rhombus', name: '마름모' },
+  { id: 'regular', name: '정다각형' },
+] as const;
+const REGULAR_NAMES = ['정삼각형', '정사각형', '정오각형', '정육각형', '정칠각형', '정팔각형'];
+
+export const PerimeterPanel: React.FC = () => {
+  const [shape, setShape] = useState<(typeof PERIMETER_SHAPES)[number]['id']>('rectangle');
+  const [first, setFirst] = useState(6);
+  const [second, setSecond] = useState(4);
+  const [sideCount, setSideCount] = useState(5);
+  const [open, setOpen] = useState(0);
+
+  const twoLengths = shape === 'rectangle' || shape === 'parallelogram';
+  const count = shape === 'regular' ? sideCount : 4;
+  const lengths = Array.from({ length: count }, (_, i) => (twoLengths && i % 2 ? second : first));
+  const turns = Array.from({ length: count }, (_, i) =>
+    shape === 'regular' ? 360 / count : shape === 'rectangle' ? 90 : i % 2 ? 120 : 60,
+  );
+  const perimeter = lengths.reduce((sum, length) => sum + length, 0);
+  const name =
+    shape === 'regular'
+      ? REGULAR_NAMES[count - 3]
+      : PERIMETER_SHAPES.find((s) => s.id === shape)?.name;
+  const sum = lengths.join(' + ');
+  const formula = twoLengths ? `(${first} + ${second}) × 2` : `${first} × ${count}`;
+  const flat = open === 100;
+
+  // One scale for every step of the unrolling, so the sides keep their length on screen
+  const scale = 290 / perimeter;
+  const sides = unrollSides(lengths, turns, open / 100).map((side) => {
+    const [cos, sin] = [Math.cos(side.heading), Math.sin(side.heading)];
+    const at = (d: number) => [(side.x + cos * d) * scale, (side.y + sin * d) * scale];
+    return { ...side, cos, sin, at };
+  });
+  const xs = sides.flatMap((side) => [side.at(0)[0], side.at(side.length)[0]]);
+  const shift = 160 - (Math.min(...xs) + Math.max(...xs)) / 2;
+  const px = (x: number) => Math.round((x + shift) * 100) / 100;
+  const py = (y: number) => Math.round((168 - y) * 100) / 100;
+
+  return (
+    <div className="space-y-6">
+      <Choices label="도형 선택" options={PERIMETER_SHAPES} value={shape} onChange={setShape} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Range
+          label={shape === 'rectangle' ? '가로' : '한 변의 길이'}
+          text={`${first}cm`}
+          value={first}
+          min={3}
+          max={9}
+          onChange={setFirst}
+        />
+        {twoLengths && (
+          <Range
+            label={shape === 'rectangle' ? '세로' : '이웃한 변의 길이'}
+            text={`${second}cm`}
+            value={second}
+            min={3}
+            max={9}
+            onChange={setSecond}
+          />
+        )}
+        {shape === 'regular' && (
+          <Range
+            label="변의 수"
+            text={`${sideCount}개`}
+            value={sideCount}
+            min={3}
+            max={8}
+            onChange={setSideCount}
+          />
+        )}
+      </div>
+
+      <div className={PANEL}>
+        <svg
+          viewBox="0 0 320 200"
+          role="img"
+          aria-label={
+            flat
+              ? `${name}의 변을 한 줄로 펼친 모습, 전체 길이 ${perimeter}cm`
+              : `${name}, 변의 길이는 차례로 ${lengths.join(', ')}cm`
+          }
+          className="w-full max-w-md"
+        >
+          {sides.map(({ index, length, cos, sin, at }) => {
+            const [x1, y1] = at(0);
+            const [x2, y2] = at(length);
+            const [mx, my] = at(length / 2);
+            // Labels sit on the outer side; a vertical side needs more room for the width of the text
+            const gap = 15 + 8 * Math.abs(sin);
+            return (
+              <g key={index}>
+                <line
+                  x1={px(x1)}
+                  y1={py(y1)}
+                  x2={px(x2)}
+                  y2={py(y2)}
+                  stroke={twoLengths && index % 2 ? '#ec4899' : '#a855f7'}
+                  strokeWidth="6"
+                />
+                {Array.from({ length: length - 1 }, (_, i) => {
+                  const [tx, ty] = at(i + 1);
+                  return (
+                    <line
+                      key={i}
+                      x1={px(tx - sin * 3)}
+                      y1={py(ty + cos * 3)}
+                      x2={px(tx + sin * 3)}
+                      y2={py(ty - cos * 3)}
+                      stroke="#f8fafc"
+                      strokeWidth="1"
+                    />
+                  );
+                })}
+                <circle cx={px(x1)} cy={py(y1)} r="3.5" fill="#fbbf24" />
+                <circle cx={px(x2)} cy={py(y2)} r="3.5" fill="#fbbf24" />
+                <text
+                  x={px(mx + sin * gap)}
+                  y={py(my - cos * gap)}
+                  fill="#f8fafc"
+                  fontSize="15"
+                  fontWeight="bold"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {length}cm
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+
+        <div className="mt-4 flex w-full max-w-md flex-col items-center gap-3">
+          <label className="block w-full text-center text-xs font-bold text-slate-200">
+            변 펼치기
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={open}
+              onChange={(e) => setOpen(Number(e.target.value))}
+              className="mt-1 w-full cursor-pointer accent-amber-400"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              sound.playPop();
+              setOpen(flat ? 0 : 100);
+            }}
+            className={ACTION}
+          >
+            <GameIcon name={flat ? 'uiUndo' : 'uiSparkle'} className="h-4 w-4" />{' '}
+            {flat ? '다시 도형으로 접기' : '모든 변을 한 줄로 펼치기'}
+          </button>
+          <div className="text-center">
+            <p className="text-sm text-slate-200">
+              모든 변의 길이의 합: {sum} = {perimeter}cm
+            </p>
+            <div className="mt-1 text-lg font-bold text-purple-300">
+              둘레 = {formula} = <span className="text-white font-extrabold">{perimeter}</span> cm
+            </div>
+            <p className="text-xs text-slate-300 mt-1">
+              <GameIcon name="uiBulb" className="h-4 w-4" />{' '}
+              {twoLengths
+                ? `${name}은 마주 보는 변의 길이가 같아서 두 변의 길이를 더한 다음 2배 하면 돼요.`
+                : `${name}${shape === 'rhombus' ? '는' : '은'} 변 ${count}개의 길이가 모두 같아서 한 변의 길이에 ${josa(count, '을')} 곱하면 돼요.`}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const AREA_UNITS = [
+  { id: 'm', name: '1m² 살펴보기', big: 'm', small: 'cm', per: 100, step: 5 },
+  { id: 'km', name: '1km² 살펴보기', big: 'km', small: 'm', per: 1000, step: 50 },
+] as const;
+
+// Lines 2 units apart inside one 20 × 20 cell of the grid
+const FINE_LINES = Array.from({ length: 9 }, (_, i) => {
+  const at = (i + 1) * 2;
+  return `M ${at} 0 V 20 M 0 ${at} H 20`;
+}).join(' ');
+
+export const AreaUnitPanel: React.FC = () => {
+  const [unitId, setUnitId] = useState<(typeof AREA_UNITS)[number]['id']>('m');
+  // Share of the big square covered so far, kept as a fraction so that both units can use it
+  const [covered, setCovered] = useState(0.2);
+  const [amount, setAmount] = useState(3);
+
+  const { big, small, per, step } = AREA_UNITS.find((u) => u.id === unitId) ?? AREA_UNITS[0];
+  const rows = Math.round(covered * per);
+  const count = per * rows;
+  const rate = per * per;
+  const full = rows === per;
+
+  return (
+    <div className="space-y-6">
+      <Choices label="넓이의 단위 선택" options={AREA_UNITS} value={unitId} onChange={setUnitId} />
+      <Range
+        label={`한 줄에 1${small}²를 ${per}개씩 놓은 줄 수`}
+        text={`${rows}줄`}
+        value={rows}
+        min={step}
+        max={per}
+        step={step}
+        onChange={(value) => setCovered(value / per)}
+      />
+
+      <div className={PANEL}>
+        <svg
+          viewBox="0 0 300 236"
+          role="img"
+          aria-label={`한 변이 1${big}인 정사각형에 1${small}²를 한 줄에 ${per}개씩 ${rows}줄 놓은 모습`}
+          className="w-full max-w-sm"
+        >
+          <defs>
+            {/* 10 × 10 big cells; in the 1m² each one is split again into 10 × 10 cells of 1cm² */}
+            <pattern
+              id="areaUnitGrid"
+              x="70"
+              y="26"
+              width="20"
+              height="20"
+              patternUnits="userSpaceOnUse"
+            >
+              {per === 100 && (
+                <path d={FINE_LINES} stroke="#e9d5ff" strokeWidth="0.4" strokeOpacity="0.7" />
+              )}
+              <path d="M 20 0 H 0 V 20" fill="none" stroke="#f5f3ff" strokeWidth="1.2" />
+            </pattern>
+          </defs>
+          <rect x="70" y="26" width="200" height="200" fill="#1e293b" />
+          <rect x="70" y="26" width="200" height={(200 * rows) / per} fill="#9333ea" />
+          <rect
+            x="70"
+            y="26"
+            width="200"
+            height="200"
+            fill="url(#areaUnitGrid)"
+            stroke="#f8fafc"
+            strokeWidth="2"
+          />
+          <text x="170" y="17" fill="#fbbf24" fontSize="14" fontWeight="bold" textAnchor="middle">
+            1{big} = {per}
+            {small}
+          </text>
+          <text fill="#fbbf24" fontSize="14" fontWeight="bold" textAnchor="middle">
+            <tspan x="34" y="118">
+              1{big} =
+            </tspan>
+            <tspan x="34" y="136">
+              {per}
+              {small}
+            </tspan>
+          </text>
+        </svg>
+
+        <div className="mt-3 text-center">
+          <p className="text-xs text-slate-300">
+            {per === 100
+              ? '가장 작은 칸 하나가 1cm²예요. 굵은 선은 10칸마다 그었어요.'
+              : '작은 칸 하나는 가로 100m, 세로 100m예요. 그 안에도 1m²가 10000개나 들어 있어요.'}
+          </p>
+          <div className="mt-2 text-lg font-bold text-purple-300">
+            {per} × {rows} = <span className="text-white font-extrabold">{count}</span>개 → {count}
+            {small}²{full && ` = 1${big}²`}
+          </div>
+          <p className="mt-1 text-xs text-slate-300">
+            <GameIcon name="uiBulb" className="h-4 w-4" />{' '}
+            {full
+              ? `1${big}²를 가득 채웠어요! 한 변의 길이는 1${small}의 ${per}배이지만, 넓이는 1${small}²의 ${per} × ${per} = ${rate}배예요.`
+              : `${per}줄을 모두 채우면 1${big}²가 돼요. 줄 수를 끝까지 늘려 보세요.`}
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-purple-100 bg-purple-50 p-4">
+        <Range
+          label="넓이 바꾸어 나타내기"
+          text={`${amount}${big}²`}
+          value={amount}
+          min={1}
+          max={9}
+          onChange={setAmount}
+        />
+        <p className="text-center text-base font-extrabold text-purple-900 sm:text-lg">
+          {amount}
+          {big}² = {amount} × {rate} = {amount * rate}
+          {small}²
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export const ParallelogramPanel: React.FC = () => {
+  const [base, setBase] = useState(8);
+  const [height, setHeight] = useState(5);
+  const [moved, setMoved] = useState(false);
+
+  // The slanted side leans 3cm to the right; the piece cut off along the height is that triangle
+  const lean = 45;
+  const [width, tall] = [base * 15, height * 15];
+  const x = (300 - width - lean) / 2;
+  const [top, bottom] = [150 - tall, 150];
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Range label="밑변" text={`${base}cm`} value={base} min={5} max={12} onChange={setBase} />
+        <Range
+          label="높이"
+          text={`${height}cm`}
+          value={height}
+          min={3}
+          max={8}
+          onChange={setHeight}
+        />
+      </div>
+
+      <div className={PANEL}>
+        <svg
+          viewBox="0 0 300 180"
+          role="img"
+          aria-label={
+            moved
+              ? `잘라 옮겨 만든 가로 ${base}cm, 세로 ${height}cm인 직사각형`
+              : `밑변 ${base}cm, 높이 ${height}cm인 평행사변형`
+          }
+          className="w-full max-w-md"
+        >
+          <polygon
+            points={`${x + lean},${bottom} ${x + width},${bottom} ${x + width + lean},${top} ${x + lean},${top}`}
+            fill="#a855f7"
+            fillOpacity="0.8"
+            stroke="#d8b4fe"
+            strokeWidth="2"
+          />
+          <polygon
+            points={`${x},${bottom} ${x + lean},${bottom} ${x + lean},${top}`}
+            fill="#ec4899"
+            fillOpacity="0.8"
+            stroke="#fbcfe8"
+            strokeWidth="2"
+            style={{ transform: `translateX(${moved ? width : 0}px)` }}
+            className="transition-transform duration-700 motion-reduce:transition-none"
+          />
+          <line
+            x1={x + lean}
+            y1={top}
+            x2={x + lean}
+            y2={bottom}
+            stroke="#fbbf24"
+            strokeWidth="2"
+            strokeDasharray="4"
+          />
+          <text
+            x={x + lean}
+            y={top - 8}
+            fill="#fbbf24"
+            fontSize="15"
+            fontWeight="bold"
+            textAnchor="middle"
+          >
+            {moved ? '세로' : '높이'} {height}cm
+          </text>
+          <text
+            x={x + width / 2 + (moved ? lean : 0)}
+            y="170"
+            fill="#f8fafc"
+            fontSize="15"
+            fontWeight="bold"
+            textAnchor="middle"
+          >
+            {moved ? '가로' : '밑변'} {base}cm
+          </text>
+        </svg>
+
+        <div className="mt-4 flex flex-col items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              sound.playPop();
+              setMoved(!moved);
+            }}
+            className={ACTION}
+          >
+            <GameIcon name={moved ? 'uiUndo' : 'uiSparkle'} className="h-4 w-4" />{' '}
+            {moved ? '원래 평행사변형으로 되돌리기' : '높이를 따라 잘라 옮겨 붙이기'}
+          </button>
+          <div className="text-center">
+            <div className="text-lg font-bold text-purple-300">
+              넓이 = {base} × {height} ={' '}
+              <span className="text-white font-extrabold">{base * height}</span> cm²
+            </div>
+            <p className="text-xs text-slate-300 mt-1">
+              <GameIcon name="uiBulb" className="h-4 w-4" /> 잘라 낸 삼각형을 옮겨 붙여도 넓이는
+              그대로예요. 직사각형의 가로는 평행사변형의 <strong>밑변</strong>, 세로는{' '}
+              <strong>높이</strong>와 같아서 평행사변형의 넓이는 밑변 × 높이예요!
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Corners in cm, y pointing up, with the base from (0, 0) to (base, 0). The top corner may lie past either end
+// of the base. The twin is the same triangle turned half around, on the side that keeps the drawing narrow.
+export function triangleShape(base: number, height: number, apex: number) {
+  const right = apex <= base / 2;
+  return {
+    triangle: [
+      [0, 0],
+      [base, 0],
+      [apex, height],
+    ],
+    twin: [
+      [apex, height],
+      [right ? base : 0, 0],
+      [right ? apex + base : apex - base, height],
+    ],
+  };
+}
+
+// How far, in cm, the top corner can go past an end of the base
+const APEX_OUT = 4;
+
+export const TrianglePanel: React.FC = () => {
+  const [base, setBase] = useState(8);
+  const [height, setHeight] = useState(6);
+  const [apexChoice, setApexChoice] = useState(4);
+  const [showTwin, setShowTwin] = useState(false);
+
+  // A shorter base pulls the top corner back within reach
+  const apex = Math.min(apexChoice, base + APEX_OUT);
+  const outside = apex < 0 || apex > base;
+  const place = outside
+    ? `밑변의 ${apex < 0 ? '왼쪽' : '오른쪽'} 바깥`
+    : apex === 0 || apex === base
+      ? `밑변의 ${apex === 0 ? '왼쪽' : '오른쪽'} 끝 위`
+      : '밑변 위';
+  const { triangle, twin } = triangleShape(base, height, apex);
+  const px = (x: number) => 84 + x * 12;
+  const py = (y: number) => 150 - y * 12;
+  const points = (corners: number[][]) => corners.map(([x, y]) => `${px(x)},${py(y)}`).join(' ');
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Range label="밑변" text={`${base}cm`} value={base} min={4} max={12} onChange={setBase} />
+        <Range
+          label="높이"
+          text={`${height}cm`}
+          value={height}
+          min={3}
+          max={10}
+          onChange={setHeight}
+        />
+        <Range
+          label="꼭짓점 옮기기"
+          text={place}
+          value={apex}
+          min={-APEX_OUT}
+          max={base + APEX_OUT}
+          onChange={setApexChoice}
+        />
+      </div>
+
+      <div className={PANEL}>
+        <svg
+          viewBox="0 0 320 180"
+          role="img"
+          aria-label={`밑변 ${base}cm, 높이 ${height}cm인 삼각형${showTwin ? ' 두 개를 이어 붙인 평행사변형' : ''}, 꼭짓점은 ${place}`}
+          className="w-full max-w-md"
+        >
+          {/* One grid square is 1cm wide and 1cm high */}
+          <defs>
+            <pattern id="grid" y="6" width="12" height="12" patternUnits="userSpaceOnUse">
+              <path d="M 12 0 L 0 0 0 12" fill="none" stroke="#334155" strokeWidth="0.5" />
+            </pattern>
+          </defs>
+          <rect width="320" height="180" fill="url(#grid)" />
+
+          <polygon
+            points={points(triangle)}
+            fill="#a855f7"
+            fillOpacity="0.8"
+            stroke="#d8b4fe"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          {showTwin && (
+            <polygon
+              points={points(twin)}
+              fill="#ec4899"
+              fillOpacity="0.7"
+              stroke="#fbcfe8"
+              strokeWidth="2"
+              strokeDasharray="4"
+              strokeLinejoin="round"
+            />
+          )}
+
+          {/* The line of the base, drawn on to the foot of a height outside the triangle */}
+          {outside && (
+            <line
+              x1={px(apex < 0 ? 0 : base)}
+              y1={py(0)}
+              x2={px(apex)}
+              y2={py(0)}
+              stroke="#f8fafc"
+              strokeWidth="1.5"
+              strokeDasharray="3"
+            />
+          )}
+          <line
+            x1={px(apex)}
+            y1={py(height)}
+            x2={px(apex)}
+            y2={py(0)}
+            stroke="#fbbf24"
+            strokeWidth="2"
+            strokeDasharray="4"
+          />
+          {/* Right angle between the height and the base, on the side of the triangle */}
+          <path
+            d={`M ${px(apex) + (apex > base / 2 ? -8 : 8)} ${py(0)} v -8 H ${px(apex)}`}
+            fill="none"
+            stroke="#fbbf24"
+            strokeWidth="1.5"
+          />
+          <text
+            x={px(apex)}
+            y={py(height) - 8}
+            fill="#fbbf24"
+            fontSize="15"
+            fontWeight="bold"
+            textAnchor="middle"
+          >
+            높이 {height}cm
+          </text>
+          <text
+            x={px(base / 2)}
+            y="168"
+            fill="#f8fafc"
+            fontSize="15"
+            fontWeight="bold"
+            textAnchor="middle"
+          >
+            밑변 {base}cm
+          </text>
+        </svg>
+
+        <div className="mt-4 flex flex-col items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              sound.playPop();
+              setShowTwin(!showTwin);
+            }}
+            className={ACTION}
+          >
+            <GameIcon name={showTwin ? 'uiUndo' : 'uiSparkle'} className="h-4 w-4" />{' '}
+            {showTwin ? '원래 삼각형만 보기' : '똑같은 삼각형 1개 더 붙여보기 (평행사변형 완성!)'}
+          </button>
+          <div className="text-center">
+            <div className="text-lg font-bold text-purple-300">
+              넓이 = ({base} × {height}) ÷ 2 ={' '}
+              <span className="text-white font-extrabold">{(base * height) / 2}</span> cm²
+            </div>
+            <p className="text-xs text-slate-300 mt-1">
+              <GameIcon name="uiBulb" className="h-4 w-4" />{' '}
+              {outside
+                ? '높이가 삼각형 바깥에 있어요. 그래도 밑변과 높이가 그대로라서 넓이도 그대로예요!'
+                : '꼭짓점을 옆으로 옮겨 보세요. 모양이 달라져도 밑변과 높이가 같으면 넓이가 같아요.'}
+            </p>
+            <p className="text-xs text-slate-300 mt-1">
+              똑같은 삼각형 2개를 붙이면 평행사변형(밑변 × 높이)이 되기 때문에{' '}
+              <strong>반으로 나누는(÷ 2)</strong> 거예요.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const GeometryLab: React.FC = () => {
-  const [shape, setShape] = useState<'triangle' | 'trapezoid' | 'rhombus' | 'circle'>('triangle');
+  const [shape, setShape] = useState<(typeof TABS)[number]['id']>('perimeter');
 
   // Rhombus state: the two diagonals
   const [diagonal1, setDiagonal1] = useState<number>(8);
   const [diagonal2, setDiagonal2] = useState<number>(6);
   const [showRhombusBox, setShowRhombusBox] = useState<boolean>(false);
-
-  // Triangle state
-  const [base, setBase] = useState<number>(8);
-  const [height, setHeight] = useState<number>(6);
-  const [showTriTwin, setShowTriTwin] = useState<boolean>(false);
 
   // Trapezoid state
   const [topBase, setTopBase] = useState<number>(4);
@@ -38,16 +737,8 @@ export const GeometryLab: React.FC = () => {
   const [trapHeight, setTrapHeight] = useState<number>(5);
   const [showTrapTwin, setShowTrapTwin] = useState<boolean>(false);
 
-  // Circle state
-  const [radius, setRadius] = useState<number>(4);
-  const [slices, setSlices] = useState<number>(8); // 8, 16, 32
-
-  const triArea = (base * height) / 2;
   const trapArea = ((topBase + bottomBase) * trapHeight) / 2;
   const rhombusArea = (diagonal1 * diagonal2) / 2;
-  const circleArea = Math.round(radius * radius * 3.14 * 100) / 100;
-  const circumference = Math.round(2 * radius * 3.14 * 100) / 100;
-  const unfold = unfoldCircle(radius * 10, slices);
 
   return (
     <div className="bg-white rounded-2xl p-6 shadow-sm border border-purple-100 space-y-6">
@@ -60,214 +751,53 @@ export const GeometryLab: React.FC = () => {
               className="h-9 w-9 object-contain"
               draggable={false}
             />{' '}
-            도형과 원의 넓이 실험실
+            다각형의 둘레와 넓이 실험실
           </h3>
           <p className="text-sm text-slate-500 mt-1">
-            도형을 자르고 이어붙여 왜 이런 넓이 공식이 나왔는지 직접 체험해요.
+            변을 펼쳐 둘레를 재고, 도형을 자르고 이어 붙여 왜 이런 넓이 공식이 나왔는지 직접
+            체험해요.
           </p>
         </div>
 
-        <div className="flex flex-wrap bg-slate-100 p-1 rounded-2xl gap-1">
-          <button
-            onClick={() => {
-              sound.playPop();
-              setShape('triangle');
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
-              shape === 'triangle'
-                ? 'bg-white text-indigo-700 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <GameIcon name="labTriangle" />
-            삼각형
-          </button>
-          <button
-            onClick={() => {
-              sound.playPop();
-              setShape('trapezoid');
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
-              shape === 'trapezoid'
-                ? 'bg-white text-indigo-700 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <GameIcon name="labTrapezoid" />
-            사다리꼴
-          </button>
-          <button
-            onClick={() => {
-              sound.playPop();
-              setShape('rhombus');
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
-              shape === 'rhombus'
-                ? 'bg-white text-indigo-700 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <svg viewBox="0 0 20 20" aria-hidden="true" className="h-5 w-5 shrink-0">
-              <polygon points="10,1 19,10 10,19 1,10" fill="#a855f7" stroke="#6d28d9" />
-            </svg>
-            마름모
-          </button>
-          <button
-            onClick={() => {
-              sound.playPop();
-              setShape('circle');
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
-              shape === 'circle'
-                ? 'bg-white text-indigo-700 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <GameIcon name="labCircle" />
-            원의 변형
-          </button>
+        <div
+          role="group"
+          aria-label="실험 선택"
+          className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 sm:flex sm:w-auto sm:flex-wrap"
+        >
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={shape === tab.id}
+              onClick={() => {
+                sound.playPop();
+                setShape(tab.id);
+              }}
+              className={`flex flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold transition-all sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm ${
+                shape === tab.id
+                  ? 'bg-white text-indigo-700 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {'asset' in tab ? (
+                <GameIcon name={tab.asset} />
+              ) : (
+                <svg viewBox="0 0 20 20" aria-hidden="true" className="h-5 w-5 shrink-0">
+                  {tab.icon}
+                </svg>
+              )}
+              {tab.name}
+            </button>
+          ))}
         </div>
       </div>
 
       <LabGuide />
 
-      {shape === 'triangle' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-purple-50/50 p-4 rounded-xl border border-purple-100">
-              <label className="text-xs font-bold text-purple-900 block mb-1">
-                밑변: {base} cm
-              </label>
-              <input
-                type="range"
-                min="4"
-                max="12"
-                value={base}
-                aria-label="밑변"
-                onChange={(e) => {
-                  sound.playPop();
-                  setBase(Number(e.target.value));
-                }}
-                className="w-full accent-purple-600 cursor-pointer"
-              />
-            </div>
-            <div className="bg-purple-50/50 p-4 rounded-xl border border-purple-100">
-              <label className="text-xs font-bold text-purple-900 block mb-1">
-                높이: {height} cm
-              </label>
-              <input
-                type="range"
-                min="3"
-                max="10"
-                value={height}
-                aria-label="높이"
-                onChange={(e) => {
-                  sound.playPop();
-                  setHeight(Number(e.target.value));
-                }}
-                className="w-full accent-purple-600 cursor-pointer"
-              />
-            </div>
-          </div>
-
-          <div className="bg-slate-900 rounded-2xl p-6 flex flex-col items-center justify-center text-white">
-            <svg viewBox="0 0 320 180" className="w-full max-w-sm h-48">
-              {/* Grid background */}
-              <defs>
-                <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-                  <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#334155" strokeWidth="0.5" />
-                </pattern>
-              </defs>
-              <rect width="320" height="180" fill="url(#grid)" />
-
-              {/* Original Triangle */}
-              <polygon
-                points={`40,${150} ${40 + base * 15},${150} ${40 + (base * 15) / 2},${150 - height * 12}`}
-                fill="#a855f7"
-                fillOpacity="0.8"
-                stroke="#d8b4fe"
-                strokeWidth="2"
-              />
-
-              {/* Twin Triangle to form parallelogram */}
-              {showTriTwin && (
-                <polygon
-                  points={`${40 + (base * 15) / 2},${150 - height * 12} ${40 + base * 15},${150} ${40 + base * 15 + (base * 15) / 2},${150 - height * 12}`}
-                  fill="#ec4899"
-                  fillOpacity="0.7"
-                  stroke="#fbcfe8"
-                  strokeWidth="2"
-                  strokeDasharray="4"
-                />
-              )}
-
-              {/* Labels */}
-              <text
-                x={40 + (base * 15) / 2}
-                y="165"
-                fill="#f8fafc"
-                fontSize="16"
-                textAnchor="middle"
-                fontWeight="bold"
-              >
-                밑변 {base}cm
-              </text>
-              <line
-                x1={40 + (base * 15) / 2}
-                y1={150 - height * 12}
-                x2={40 + (base * 15) / 2}
-                y2={150}
-                stroke="#fbbf24"
-                strokeWidth="1.5"
-                strokeDasharray="3"
-              />
-              {/* Above the top of the height line, clear of the slanted sides */}
-              <text
-                x={40 + (base * 15) / 2}
-                y={142 - height * 12}
-                fill="#fbbf24"
-                fontSize="15"
-                fontWeight="bold"
-                textAnchor="middle"
-              >
-                높이 {height}cm
-              </text>
-            </svg>
-
-            <div className="mt-4 flex flex-col items-center gap-3">
-              <button
-                onClick={() => {
-                  sound.playPop();
-                  setShowTriTwin(!showTriTwin);
-                }}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all"
-              >
-                {showTriTwin ? (
-                  <>
-                    <GameIcon name="uiUndo" className="h-4 w-4" /> 원래 삼각형만 보기
-                  </>
-                ) : (
-                  <>
-                    <GameIcon name="uiSparkle" className="h-4 w-4" /> 똑같은 삼각형 1개 더 붙여보기
-                    (평행사변형 완성!)
-                  </>
-                )}
-              </button>
-
-              <div className="text-center">
-                <div className="text-lg font-bold text-purple-300">
-                  넓이 = ({base} × {height}) ÷ 2 ={' '}
-                  <span className="text-white font-extrabold">{triArea}</span> cm²
-                </div>
-                <p className="text-xs text-slate-300 mt-1">
-                  <GameIcon name="uiBulb" className="h-4 w-4" /> 똑같은 삼각형 2개를 붙이면
-                  평행사변형(밑변×높이)이 되기 때문에 <strong>반으로 나누는(÷2)</strong> 것입니다!
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {shape === 'perimeter' && <PerimeterPanel />}
+      {shape === 'unit' && <AreaUnitPanel />}
+      {shape === 'parallelogram' && <ParallelogramPanel />}
+      {shape === 'triangle' && <TrianglePanel />}
 
       {shape === 'trapezoid' && (
         <div className="space-y-6">
@@ -326,7 +856,12 @@ export const GeometryLab: React.FC = () => {
           </div>
 
           <div className="bg-slate-900 rounded-2xl p-6 flex flex-col items-center justify-center text-white">
-            <svg viewBox="0 0 340 180" className="w-full max-w-sm h-48">
+            <svg
+              viewBox="0 0 340 180"
+              role="img"
+              aria-label={`윗변 ${topBase}cm, 아랫변 ${bottomBase}cm, 높이 ${trapHeight}cm인 사다리꼴${showTrapTwin ? ' 두 개를 이어 붙인 평행사변형' : ''}`}
+              className="w-full max-w-sm h-48"
+            >
               <defs>
                 <pattern id="trapGrid" width="20" height="20" patternUnits="userSpaceOnUse">
                   <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#334155" strokeWidth="0.5" />
@@ -471,7 +1006,12 @@ export const GeometryLab: React.FC = () => {
           </div>
 
           <div className="bg-slate-900 rounded-2xl p-6 flex flex-col items-center justify-center text-white">
-            <svg viewBox="0 0 400 180" className="w-full max-w-sm h-48">
+            <svg
+              viewBox="0 0 400 180"
+              role="img"
+              aria-label={`두 대각선이 ${diagonal1}cm, ${diagonal2}cm인 마름모${showRhombusBox ? '와 이를 둘러싼 직사각형' : ''}`}
+              className="w-full max-w-sm h-48"
+            >
               <defs>
                 <pattern id="rhombusGrid" width="20" height="20" patternUnits="userSpaceOnUse">
                   <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#334155" strokeWidth="0.5" />
@@ -577,146 +1117,13 @@ export const GeometryLab: React.FC = () => {
         </div>
       )}
 
-      {shape === 'circle' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-purple-50/50 p-4 rounded-xl border border-purple-100">
-              <label className="text-xs font-bold text-purple-900 block mb-1">
-                반지름: {radius} cm
-              </label>
-              <input
-                type="range"
-                min="2"
-                max="6"
-                value={radius}
-                aria-label="반지름"
-                onChange={(e) => {
-                  sound.playPop();
-                  setRadius(Number(e.target.value));
-                }}
-                className="w-full accent-purple-600 cursor-pointer"
-              />
-            </div>
-            <div className="bg-purple-50/50 p-4 rounded-xl border border-purple-100">
-              <label className="text-xs font-bold text-purple-900 block mb-1">
-                자르는 조각 수 (잘게 쪼갤수록 직사각형에 가까워져요!): {slices}등분
-              </label>
-              <div className="flex gap-2 mt-2">
-                {[8, 16, 32].map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => {
-                      sound.playPop();
-                      setSlices(s);
-                    }}
-                    className={`flex-1 py-1.5 rounded-xl text-xs font-bold ${
-                      slices === s
-                        ? 'bg-purple-600 border border-purple-600 text-white'
-                        : 'bg-white border border-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {s}등분
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-slate-900 rounded-2xl p-6 flex flex-col items-center justify-center text-white">
-            <div className="flex flex-col sm:flex-row items-center justify-around w-full gap-6">
-              {/* Circle representation */}
-              <div className="flex flex-col items-center">
-                <svg width="150" height="150" viewBox="-75 -75 150 150">
-                  <circle
-                    cx="0"
-                    cy="0"
-                    r={radius * 10}
-                    fill="#a855f7"
-                    stroke="#e9d5ff"
-                    strokeWidth="2"
-                  />
-                  {/* Slices lines */}
-                  {Array.from({ length: slices / 2 }).map((_, i) => {
-                    const angle = (i * 360) / slices;
-                    const rad = (angle * Math.PI) / 180;
-                    return (
-                      <line
-                        key={i}
-                        x1={-Math.cos(rad) * radius * 10}
-                        y1={-Math.sin(rad) * radius * 10}
-                        x2={Math.cos(rad) * radius * 10}
-                        y2={Math.sin(rad) * radius * 10}
-                        stroke="#ffffff"
-                        strokeWidth="1"
-                        strokeOpacity="0.6"
-                      />
-                    );
-                  })}
-                  {/* Radius line */}
-                  <line x1="0" y1="0" x2={radius * 10} y2="0" stroke="#facc15" strokeWidth="2" />
-                  <text
-                    x={radius * 5}
-                    y="-5"
-                    fill="#facc15"
-                    fontSize="14"
-                    textAnchor="middle"
-                    fontWeight="bold"
-                  >
-                    반지름 {radius}cm
-                  </text>
-                </svg>
-                <div className="text-xs text-slate-300 mt-2">원 (피자 모양 조각내기)</div>
-              </div>
-
-              <GameIcon name="arrowRight" className="h-8 w-8" />
-
-              {/* Unfolded teeth representation */}
-              <div className="flex flex-col items-center">
-                <svg
-                  width={unfold.width + 4}
-                  height={unfold.height + 4}
-                  viewBox={`-2 -2 ${unfold.width + 4} ${unfold.height + 4}`}
-                  role="img"
-                  aria-label={`${slices}조각을 엇갈려 이어붙인 모양`}
-                >
-                  {unfold.paths.map((d, i) => (
-                    <path
-                      key={d}
-                      d={d}
-                      fill={i % 2 === 0 ? '#a855f7' : '#ec4899'}
-                      stroke="#f5f3ff"
-                      strokeWidth="1"
-                      strokeLinejoin="round"
-                    />
-                  ))}
-                </svg>
-                <div className="text-xs text-slate-300 mt-2">
-                  엇갈려 이어붙인 모습 (가로 = 원주의 <Fraction num={1} den={2} />, 세로 = 반지름)
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 text-center space-y-1">
-              <div className="text-lg font-bold text-purple-300">
-                원의 넓이 = 반지름({radius}) × 반지름({radius}) × 3.14 ={' '}
-                <span className="text-white font-extrabold">{circleArea}</span> cm²
-              </div>
-              <p className="text-xs text-slate-300">
-                (원주 = 지름 × 원주율 = {radius * 2} × 3.14 = {circumference}cm, 직사각형 가로 ={' '}
-                {circumference / 2}cm, 세로 = {radius}cm)
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
-          <strong>기억해요:</strong> 직사각형의 넓이 = 가로 × 세로, 평행사변형의 넓이 = 밑변 × 높이,
-          삼각형의 넓이 = (밑변 × 높이) ÷ 2, 사다리꼴의 넓이 = (윗변 + 아랫변) × 높이 ÷ 2, 마름모의
-          넓이 = (한 대각선 × 다른 대각선) ÷ 2, 원주 = 지름 × 원주율, 원의 넓이 = 반지름 × 반지름 ×
-          원주율이에요. 원주율은 3.14로 계산해요.
+          <strong>기억해요:</strong> 둘레는 모든 변의 길이의 합이에요. 직사각형의 넓이 = 가로 ×
+          세로, 평행사변형의 넓이 = 밑변 × 높이, 삼각형의 넓이 = (밑변 × 높이) ÷ 2, 사다리꼴의 넓이
+          = (윗변 + 아랫변) × 높이 ÷ 2, 마름모의 넓이 = (한 대각선 × 다른 대각선) ÷ 2예요. 1m² =
+          10000cm², 1km² = 1000000m²예요.
         </p>
       </div>
     </div>

@@ -191,7 +191,7 @@ export const BADGE_DEFINITIONS: {
   {
     id: 'geometry_architect',
     name: '도형 건축가',
-    desc: '도형 넓이 문제를 5개 이상 맞혔어요!',
+    desc: '다각형의 둘레와 넓이 문제를 5개 이상 맞혔어요!',
     image: 'topicGeometry',
   },
   {

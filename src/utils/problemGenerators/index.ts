@@ -79,12 +79,12 @@ export const TOPICS: TopicInfo[] = [
   },
   {
     id: 'geometry',
-    title: '다각형·원의 넓이와 부피',
-    grade: '5~6학년',
+    title: '다각형의 둘레와 넓이',
+    grade: '5학년 1학기',
     image: GAME_ASSETS.topicGeometry,
     badge: '도형 건축가',
     description:
-      '다각형의 둘레와 넓이, 원주와 원의 넓이 공식이 왜 나오는지 알아보고 각기둥·각뿔의 구성 요소와 직육면체의 부피·겉넓이까지 구해요.',
+      '직사각형·평행사변형·삼각형·마름모·사다리꼴의 넓이 공식이 왜 나오는지 알아보고 넓이의 단위를 익히며 다각형의 둘레와 넓이를 구해요.',
     color: 'from-purple-500 to-pink-600',
     accentColor: '#a855f7',
   },

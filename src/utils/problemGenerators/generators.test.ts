@@ -215,14 +215,16 @@ test('does not repeat a recent question', () => {
 });
 
 test('numbers stay small enough for mental math', () => {
-  // Money stays in round thousands, a few place-value types read 3-digit numbers
+  // Money stays in round thousands, a few place-value types read 3-digit numbers,
+  // and converting km² or m³ cannot avoid the zeros of the unit itself
   const limits: Record<string, number> = {
     할인율: 10000,
     '비례 관계와 가격': 10000,
     '소수점의 이동': 1000, // "× 1000" itself
     '길이·무게·들이 단위 바꾸기': 999,
     '소수의 크기 (0.1, 0.01의 개수)': 399,
-    '원의 넓이': 201, // 8 × 8 × 3.14 = 200.96
+    '넓이의 단위 사이의 관계': 9_000_000,
+    '단위를 바꾸어 넓이 구하기': 9000,
     'm³와 cm³의 관계': 9_000_000,
     '자연수 어림하기': 900,
     '어림한 값의 차': 500,
@@ -404,30 +406,13 @@ test('congruent angle labels match the question and hide the asked angle', () =>
   }
 });
 
-test('semicircle, prism base and folded paper answers follow from the question', () => {
-  const names = ['', '', '', '삼', '사', '오', '육', '칠', '팔', '구', '십'];
+test('folded paper answers follow from the question', () => {
   for (const difficulty of DIFFICULTIES) {
     for (let i = 0; i < 1000; i++) {
-      const g = generateProblem('geometry', difficulty);
-      const nums = (g.question.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-      if (g.subtopic === '반원의 넓이') {
-        const r = g.question.startsWith('지름') ? nums[0] / 2 : nums[0];
-        expect(Number(g.correctAnswer)).toBeCloseTo((r * r * 3.14) / 2, 9);
-      }
-      const base = g.question.match(/밑면이 (.)각형인 (각기둥|각뿔)의 (면|모서리|꼭짓점)/);
-      if (base) {
-        const n = names.indexOf(base[1]);
-        const counts =
-          base[2] === '각기둥'
-            ? { 면: n + 2, 모서리: n * 3, 꼭짓점: n * 2 }
-            : { 면: n + 1, 모서리: n * 2, 꼭짓점: n + 1 };
-        expect(g.correctAnswer).toBe(counts[base[3] as keyof typeof counts]);
-      }
-      const s = generateProblem('symmetry', difficulty);
-      if (s.subtopic === '선대칭 도형의 둘레') {
-        const [n] = (s.question.match(/\d+/g) ?? []).map(Number);
-        expect(s.correctAnswer).toBe(s.question.includes('오려 낸 선의 길이는') ? n / 2 : n * 2);
-      }
+      const p = generateProblem('symmetry', difficulty);
+      if (p.subtopic !== '선대칭 도형의 둘레') continue;
+      const [n] = (p.question.match(/\d+/g) ?? []).map(Number);
+      expect(p.correctAnswer).toBe(p.question.includes('오려 낸 선의 길이는') ? n / 2 : n * 2);
     }
   }
 });
@@ -534,6 +519,7 @@ test('no shape subtopic takes over a run of back-to-back questions', () => {
 test('only numbered choices are split over lines', () => {
   // How many numbered lines follow the question
   const choices: Record<string, number> = {
+    '알맞은 넓이의 단위': 3,
     '수직선을 보고 범위 말하기': 3,
     '알맞은 어림 방법 고르기': 3,
     '전개도에서 평행한 면': 4,

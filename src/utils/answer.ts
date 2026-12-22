@@ -2,7 +2,7 @@ import type { Problem } from '../types/math';
 
 export type AnswerResult = 'empty' | 'correct' | 'unreduced' | 'wrong';
 
-// Longest answer box entry. Real answers have at most 6 digits, and the cap keeps fraction checks within exact integers.
+// Longest answer box entry. Real answers have at most 7 digits (9km² = 9000000m²), and the cap keeps fraction checks within exact integers.
 export const MAX_ANSWER_LENGTH = 10;
 
 // Answer boxes keep only digits plus at most one separator: '.' for decimals, '/' for a typed fraction.
