@@ -34,6 +34,7 @@ const BOSSES: Record<TopicId, { image: GameAssetKey; name: string }> = {
   quads: { image: 'bossBox', name: '네모네모 상자 괴물' },
   decimalAdd: { image: 'bossOni', name: '소수점 먹보 도깨비' },
   polygons: { image: 'bossRobot', name: '다각형 조립 로봇' },
+  lineGraphs: { image: 'bossDragon', name: '꺾은선 드래곤' },
   mixedOps: { image: 'bossOni', name: '뒤죽박죽 계산 도깨비' },
   factors: { image: 'bossDragon', name: '약수 드래곤' },
   patterns: { image: 'bossRobot', name: '규칙 로봇' },

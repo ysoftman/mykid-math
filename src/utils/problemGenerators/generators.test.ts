@@ -603,6 +603,10 @@ test('only numbered choices are split over lines', () => {
     '원주율에 대한 설명': 3,
     '막대그래프의 가로와 세로': 3,
     '막대그래프를 보고 알 수 있는 사실': 3,
+    '꺾은선그래프의 특징': 3,
+    '꺾은선그래프의 가로와 세로': 3,
+    '막대그래프와 꺾은선그래프 고르기': 3,
+    '물결선으로 줄일 부분 찾기': 3,
     '다섯 자리 수 읽고 쓰기': 3,
     '다섯 자리 수의 크기 비교': 3,
     '천만까지의 수 읽고 쓰기': 3,
@@ -629,6 +633,7 @@ test('only numbered choices are split over lines', () => {
     '평행한 직선 찾기': 3,
     '사각형의 성질': 3,
     '정다각형이 아닌 까닭': 3,
+    '변화가 가장 큰 때와 없는 때': 4,
   };
   const seen = new Set<string>();
   for (const topic of TOPICS) {

@@ -9,6 +9,7 @@ export type TopicId =
   | 'quads'
   | 'decimalAdd'
   | 'polygons'
+  | 'lineGraphs'
   | 'mixedOps'
   | 'factors'
   | 'patterns'

@@ -139,6 +139,7 @@ const defaultStats: UserStats = {
     quads: { solvedCount: 0, correctCount: 0, stars: 0 },
     decimalAdd: { solvedCount: 0, correctCount: 0, stars: 0 },
     polygons: { solvedCount: 0, correctCount: 0, stars: 0 },
+    lineGraphs: { solvedCount: 0, correctCount: 0, stars: 0 },
     mixedOps: { solvedCount: 0, correctCount: 0, stars: 0 },
     factors: { solvedCount: 0, correctCount: 0, stars: 0 },
     patterns: { solvedCount: 0, correctCount: 0, stars: 0 },
@@ -361,6 +362,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicPolygons',
   },
   {
+    id: 'line_graphs_master',
+    name: '변화 관찰자',
+    desc: '꺾은선그래프 문제를 5개 이상 맞혔어요!',
+    image: 'topicLineGraphs',
+  },
+  {
     id: 'star_collector',
     name: '별자리 수집가',
     desc: '별을 20개 이상 모았어요!',
@@ -426,6 +433,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   quads_master: (s) => s.topicProgress.quads.correctCount >= 5,
   decimal_add_master: (s) => s.topicProgress.decimalAdd.correctCount >= 5,
   polygons_master: (s) => s.topicProgress.polygons.correctCount >= 5,
+  line_graphs_master: (s) => s.topicProgress.lineGraphs.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,
   combo_5: (s) => s.bestCombo >= 5,

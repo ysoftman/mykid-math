@@ -16,6 +16,7 @@ import { generateFractionDivProblem } from './fractionDiv';
 import { generateFractionProblem } from './fractions';
 import { generateGeometryProblem } from './geometry';
 import { generateGraphsProblem } from './graphs';
+import { generateLineGraphsProblem } from './lineGraphs';
 import { generateMixedOpsProblem } from './mixedOps';
 import { generateMulDivProblem } from './mulDiv';
 import { generatePatternsProblem } from './patterns';
@@ -141,6 +142,17 @@ export const TOPICS: TopicInfo[] = [
       '다각형과 정다각형의 이름과 대각선을 알아보고 모양 조각으로 여러 가지 모양을 만들고 채워요.',
     color: 'from-orange-700 to-red-800',
     accentColor: '#c2410c',
+  },
+  {
+    id: 'lineGraphs',
+    title: '꺾은선그래프',
+    grade: '4학년 2학기',
+    image: GAME_ASSETS.topicLineGraphs,
+    badge: '변화 관찰자',
+    description:
+      '시간에 따라 변하는 자료를 꺾은선그래프로 나타내고 변화가 큰 때와 작은 때를 찾으며 조사하지 않은 값을 짐작해요.',
+    color: 'from-lime-700 to-green-800',
+    accentColor: '#4d7c0f',
   },
   {
     id: 'mixedOps',
@@ -412,6 +424,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateDecimalAddProblem(difficulty);
     case 'polygons':
       return generatePolygonsProblem(difficulty);
+    case 'lineGraphs':
+      return generateLineGraphsProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':
