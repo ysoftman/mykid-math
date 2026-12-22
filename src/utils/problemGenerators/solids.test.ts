@@ -701,8 +701,21 @@ test('the lab shows a net that follows the sliders and leaves grade 6 content ou
   expect(lab).not.toContain('긴 변');
   expect(lab).not.toContain('짧은 변');
   // 가 starts out chosen: one face in its color, one parallel, four perpendicular
-  const fills = tags(lab, 'rect').map(({ attrs }) => attrs.fill);
-  expect(fills).toEqual(['#a78bfa', ...Array(4).fill('#a7f3d0'), '#fcd34d']);
+  const net = lab.split('aria-label="직육면체의 전개도"')[1].split('</svg>')[0];
+  const fills = tags(net, 'rect').map(({ attrs }) => attrs.fill);
+  expect(fills).toEqual(['#c4b5fd', ...Array(4).fill('#a7f3d0'), '#fcd34d']);
   expect(lab).toContain('평행한 면 1개');
   expect(lab).toContain('수직인 면 4개');
+  // The two example nets fold into a cube and are not the same net turned or flipped
+  const examples = lab
+    .split('<figure')
+    .slice(1)
+    .map((figure) =>
+      tags(figure, 'rect').map(({ attrs }): Cell => {
+        const size = Number(attrs.width);
+        return [Math.floor(Number(attrs.y) / size), Math.floor(Number(attrs.x) / size)];
+      }),
+    );
+  expect(examples.map(foldsToCube)).toEqual([true, true]);
+  expect(new Set(examples.map(shapeKey)).size).toBe(2);
 });

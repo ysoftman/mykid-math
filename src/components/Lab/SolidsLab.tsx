@@ -9,7 +9,7 @@ import {
   type NetFace,
 } from '../../utils/problemGenerators/solids';
 import { GameIcon } from '../GameIcon';
-import { CuboidNetDiagram, ShortEdgeNote } from '../Quiz/CuboidNetDiagram';
+import { CubeNetsDiagram, CuboidNetDiagram, ShortEdgeNote } from '../Quiz/CuboidNetDiagram';
 import { ProblemDiagram } from '../Quiz/ProblemDiagram';
 import { LabGuide } from './LabGuide';
 
@@ -31,12 +31,70 @@ const FACE_NAMES: Record<NetFace, string> = {
   bottom: '아랫면',
 };
 const ROLES = {
-  chosen: { label: '고른 면', fill: '#a78bfa' },
+  chosen: { label: '고른 면', fill: '#c4b5fd' },
   parallel: { label: '평행한 면', fill: '#fcd34d' },
   perpendicular: { label: '수직인 면', fill: '#a7f3d0' },
 };
 
+// Two of the 11 nets of a cube as [row, col] cells, neither one shaped like the net drawn above them
+const CUBE_NET_EXAMPLES: [number, number][][] = [
+  [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [1, 2],
+    [1, 3],
+    [2, 3],
+  ],
+  [
+    [0, 0],
+    [0, 1],
+    [1, 1],
+    [1, 2],
+    [2, 2],
+    [2, 3],
+  ],
+];
+
 const letterOf = (face: NetFace) => NET_LETTERS[NET_FACES.indexOf(face)];
+
+// A sketch that points at one vertex, the middle of one edge, and one face
+const PartsDiagram = () => (
+  <svg
+    viewBox="0 0 128 112"
+    role="img"
+    aria-label="상자의 꼭짓점, 모서리, 면을 하나씩 가리킨 그림"
+    className="h-28 w-32 shrink-0"
+    fontSize="13"
+    fontWeight="700"
+    textAnchor="middle"
+  >
+    <polygon points="10,50 60,50 78,32 28,32" fill="#f5f3ff" />
+    <polygon points="60,50 78,32 78,82 60,100" fill="#ddd6fe" />
+    <polygon points="10,50 60,50 60,100 10,100" fill="#bfdbfe" />
+    <path d="M28 82V32M28 82H78M28 82L10 100" stroke="#7c3aed" strokeDasharray="4 3" />
+    <path
+      d="M10 50H60V100H10ZM10 50L28 32H78V82L60 100M60 50L78 32"
+      fill="none"
+      stroke="#7c3aed"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    />
+    <path d="M78 34V80" stroke="#15803d" strokeWidth="4" />
+    <path d="M80 57H88" stroke="#15803d" strokeWidth="1.5" />
+    <text x="107" y="62" fill="#15803d">
+      모서리
+    </text>
+    <path d="M28 18V28" stroke="#b91c1c" strokeWidth="1.5" />
+    <circle cx="28" cy="32" r="4" fill="#b91c1c" />
+    <text x="28" y="14" fill="#b91c1c">
+      꼭짓점
+    </text>
+    <text x="44" y="71" fill="#1e40af">
+      면
+    </text>
+  </svg>
+);
 
 export const SolidsLab: React.FC = () => {
   const [solid, setSolid] = useState<Solid>('cuboid');
@@ -129,7 +187,7 @@ export const SolidsLab: React.FC = () => {
       <LabGuide />
 
       <div className="flex flex-col items-center gap-4 rounded-xl border border-violet-100 bg-violet-50 p-4 sm:flex-row">
-        <GameIcon name="soLabeled" className="h-28 w-32" />
+        <PartsDiagram />
         <div className="flex-1 space-y-2">
           <h4 className="font-extrabold text-violet-950">
             {isCube
@@ -167,6 +225,9 @@ export const SolidsLab: React.FC = () => {
             : [slider('a', '가로'), slider('b', '세로'), slider('c', '높이')]}
         </div>
         <ProblemDiagram visual={{ kind: 'cuboid', size: [a, b, c], labels }} />
+        <p className="text-center text-xs text-slate-600">
+          그림은 크기에 맞춰 줄이거나 늘려 그렸어요.
+        </p>
         <ShortEdgeNote size={[a, b, c]} />
         <div className="rounded-2xl bg-slate-900 p-5 text-center text-white">
           <div className="text-xs text-slate-300">
@@ -251,13 +312,13 @@ export const SolidsLab: React.FC = () => {
           </div>
         </div>
         <div className="flex flex-col items-center gap-3 sm:flex-row">
-          <div className="flex gap-3">
-            <GameIcon name="soNet" className="h-20 w-20" />
-            <GameIcon name="soNetAlt" className="h-20 w-20" />
+          {/* The diagram leaves room for three pictures, and here there are two */}
+          <div className="w-full sm:w-72 [&>div]:grid-cols-2">
+            <CubeNetsDiagram kind="cube-nets" nets={CUBE_NET_EXAMPLES} />
           </div>
           <p className="flex-1 text-sm leading-relaxed text-violet-900">
-            같은 상자라도 자르는 모서리에 따라 전개도의 모양이 달라져요. 정육면체의 전개도는 모두
-            11가지예요. 접었을 때 맞닿는 두 변은 길이가 같아요.
+            같은 상자라도 자르는 모서리에 따라 전개도의 모양이 달라져요. ①과 ②는 둘 다 정육면체의
+            전개도예요. 정육면체의 전개도는 모두 11가지예요. 접었을 때 맞닿는 두 변은 길이가 같아요.
           </p>
         </div>
       </div>
