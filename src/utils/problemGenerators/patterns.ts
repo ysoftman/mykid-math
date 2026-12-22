@@ -67,20 +67,26 @@ function counting(): Scenario {
   };
 }
 
-function buying(): Scenario {
-  const item = pickOne(['지우개', '사탕', '풍선', '구슬']);
+// Prices in round hundreds would pass 200 from the third item on, so tens come from packs instead
+function packing(): Scenario {
+  const [item, pack] = pickOne([
+    ['지우개', '상자'],
+    ['사탕', '봉지'],
+    ['풍선', '봉지'],
+    ['구슬', '봉지'],
+  ]);
   const k = pickOne([10, 20]);
   return {
-    x: `${item} 수`,
-    xUnit: '개',
-    y: '값',
-    yUnit: '원',
+    x: `${pack} 수`,
+    xUnit: pack,
+    y: `${item} 수`,
+    yUnit: '개',
     rule: { m: k, c: 0 },
     start: 1,
     range: [2, 9],
-    fact: `${item} 한 개의 값은 ${k}원입니다.`,
-    forward: (x) => `${josa(item, '을')} ${x}개 사면 값은 모두 몇 원인가요?`,
-    backward: (y) => `${item} 값으로 모두 ${y}원을 냈다면 ${josa(item, '을')} 몇 개 샀나요?`,
+    fact: `${josa(item, '이')} 한 ${pack}에 ${k}개씩 들어 있습니다.`,
+    forward: (x) => `${x}${pack}에 들어 있는 ${josa(item, '은')} 모두 몇 개인가요?`,
+    backward: (y) => `${josa(item, '이')} 모두 ${y}개이면 몇 ${pack}인가요?`,
   };
 }
 
@@ -176,7 +182,7 @@ function logs(): Scenario {
       };
 }
 
-const ONE_STEP = [counting, counting, buying, moving, ages, cities, logs];
+const ONE_STEP = [counting, counting, packing, moving, ages, cities, logs];
 
 // Shapes joined in a row share one matchstick, so each new shape adds one fewer than its sides
 function sticks(): Scenario {

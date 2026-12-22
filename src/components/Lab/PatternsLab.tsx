@@ -95,7 +95,7 @@ function picture(id: SceneId, x: number, y: number) {
         {Array.from({ length: y }, (_, i) => (
           <div
             key={i}
-            className="h-9 flex-1 rounded bg-amber-600 text-center text-xs font-bold leading-9 text-amber-100"
+            className="h-9 flex-1 rounded bg-amber-600 text-center text-xs font-bold leading-9 text-amber-950"
           >
             {i + 1}
           </div>
@@ -217,21 +217,22 @@ export function PatternsLab() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="mx-auto border-separate border-spacing-1 text-center text-sm font-bold">
+          {/* On a phone the eight columns share the width, so the chosen one is always in view */}
+          <table className="mx-auto w-full table-fixed border-separate border-spacing-x-0.5 border-spacing-y-1 text-center text-xs font-bold sm:w-auto sm:table-auto sm:border-spacing-1 sm:text-sm">
             <tbody>
               {[
                 { name: `□ ${scene.x}`, value: (n: number) => n },
                 { name: `△ ${scene.y}`, value: (n: number) => applyRule(scene.rule, n) },
               ].map((line) => (
                 <tr key={line.name}>
-                  <th className="whitespace-nowrap pr-2 text-left text-xs text-slate-300">
+                  <th className="w-18 whitespace-nowrap text-left text-[12px] text-slate-300 sm:w-auto sm:pr-2 sm:text-xs">
                     {line.name}
                   </th>
                   {XS.map((n) => (
                     <td
                       key={n}
-                      className={`h-8 min-w-8 rounded-md px-1 ${
-                        n === x ? 'bg-teal-500 text-white' : 'bg-white/10 text-slate-200'
+                      className={`h-8 rounded-md sm:min-w-8 sm:px-1 ${
+                        n === x ? 'bg-teal-400 text-teal-950' : 'bg-white/10 text-slate-200'
                       }`}
                     >
                       {line.value(n)}
