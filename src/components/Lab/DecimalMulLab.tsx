@@ -212,10 +212,10 @@ export const DecimalMulLab: React.FC = () => {
               row < height && col < width
                 ? '#fb923c'
                 : col < width
-                  ? '#7c4a2d'
+                  ? '#fed7aa'
                   : row < height
-                    ? '#2b5876'
-                    : '#1e293b'
+                    ? '#bae6fd'
+                    : '#ffffff'
             }
           />
           <p className="mt-4 text-sm text-slate-200">

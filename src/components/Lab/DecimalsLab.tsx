@@ -6,13 +6,14 @@ import { josa, simplifyFraction } from '../../utils/mathHelpers';
 import { Fraction } from '../MathText';
 import { LabGuide } from './LabGuide';
 
-// 10 × 10 squares, each worth 0.01. fill gives the color of one square.
+// 10 × 10 squares, each worth 0.01. fill gives the color of one square; the lines between the
+// squares are dark, so use light or bright colors.
 export const HundredGrid: React.FC<{
   label: string;
   fill: (row: number, col: number) => string;
 }> = ({ label, fill }) => (
   <svg viewBox="0 0 104 104" role="img" aria-label={label} className="mx-auto w-full max-w-64">
-    <rect width="104" height="104" rx="3" fill="#cbd5e1" />
+    <rect width="104" height="104" rx="3" fill="#334155" />
     {Array.from({ length: 100 }, (_, i) => (
       <rect
         key={i}
@@ -27,7 +28,7 @@ export const HundredGrid: React.FC<{
   </svg>
 );
 
-const EMPTY = '#1e293b';
+const EMPTY = '#ffffff';
 const FRACTIONS = [
   [1, 2],
   [1, 4],
