@@ -2,7 +2,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
-import { gcd, getFactors, josa, lcm } from '../../utils/mathHelpers';
+import { copula, gcd, getFactors, josa, lcm } from '../../utils/mathHelpers';
 import { commonDivisions } from '../../utils/problemGenerators/factors';
 import { GameIcon } from '../GameIcon';
 import { LabGuide } from './LabGuide';
@@ -284,7 +284,8 @@ export const FactorsLab: React.FC = () => {
             ) : (
               <div>
                 {josa(numA, '과')} {josa(numB, '은')} 1 말고는 공약수가 없어요. 최대공약수는 1,
-                최소공배수는 {numA} × {numB} = {calculatedLCM}이에요.
+                최소공배수는 {numA} × {numB} = {calculatedLCM}
+                {copula(calculatedLCM)}.
               </div>
             )}
           </div>

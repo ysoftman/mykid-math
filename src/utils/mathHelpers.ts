@@ -54,14 +54,29 @@ export function shuffle<T>(array: T[]): T[] {
 
 const VOWEL_FORM = { 과: '와', 을: '를', 이: '가', 은: '는', 으로: '로' } as const;
 
-// Korean particle after a number, based on how its last digit is read (일, 삼, 육, 칠, 팔, 십/백/천/영 end in a consonant).
-// A fraction "a/b" is read "b분의 a", so its numerator decides. 일·칠·팔 end in ㄹ, which takes 로 instead of 으로.
+// Korean particle after a number or a word. A word goes by the final consonant of its last syllable,
+// a number by how its last digit is read (일, 삼, 육, 칠, 팔, 십/백/천/영 end in a consonant).
+// A fraction "a/b" is read "b분의 a", so its numerator decides. A final ㄹ, as in 일·칠·팔, takes 로 instead of 으로.
+// Anything else, such as "cm", "°" or "□", takes the vowel form.
 export function josa(n: number | string, particle: keyof typeof VOWEL_FORM): string {
-  const last = Number(String(n).split('/')[0].slice(-1));
-  const consonant =
-    [0, 1, 3, 6, 7, 8].includes(last) && !(particle === '으로' && [1, 7, 8].includes(last));
-  return `${n}${consonant ? particle : VOWEL_FORM[particle]}`;
+  const text = String(n);
+  const syllable = text.charCodeAt(text.length - 1) - 0xac00;
+  const isHangul = syllable >= 0 && syllable < 11172;
+  const digit = Number(text.split('/')[0].slice(-1));
+  const consonant = isHangul ? syllable % 28 > 0 : [0, 1, 3, 6, 7, 8].includes(digit);
+  const rieul = isHangul ? syllable % 28 === 8 : [1, 7, 8].includes(digit);
+  return `${n}${consonant && !(particle === '으로' && rieul) ? particle : VOWEL_FORM[particle]}`;
 }
+
+// "이에요" after 3 or 3명, "예요" after 4 or 4개. Only the ending, so a lab can style the number on its own.
+export const copula = (n: number | string) => (josa(n, '이').endsWith('이') ? '이에요' : '예요');
+
+export type Step = [title: string, content: string];
+// Numbers the titles of an explanation; a step that does not apply can be passed as false
+export const steps = (...list: (Step | false)[]) =>
+  list
+    .flatMap((step) => (step ? [step] : []))
+    .map(([title, content], i) => ({ title: `${i + 1}단계: ${title}`, content }));
 
 // Numerator in [min, den - 1] that is coprime with den, so the fraction is already in lowest terms
 export function randomNumerator(den: number, min = 1): number {

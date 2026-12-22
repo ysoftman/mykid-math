@@ -24,13 +24,6 @@ const undo = (r: Rule, y: number) =>
     .filter(Boolean)
     .join(', ');
 
-const VOWEL_FORM = { 과: '와', 을: '를', 이: '가', 은: '는' } as const;
-// Particle after a word or symbol; □ and △ are read 네모 and 세모, so they take the vowel form
-const p = (word: string, particle: keyof typeof VOWEL_FORM) => {
-  const code = word.charCodeAt(word.length - 1) - 0xac00;
-  return `${word}${code >= 0 && code % 28 ? particle : VOWEL_FORM[particle]}`;
-};
-
 // Two quantities where y = rule(x). forward asks for y from x, backward asks for x from y.
 interface Scenario {
   x: string;
@@ -66,10 +59,11 @@ function counting(): Scenario {
     rule: { m: k, c: 0 },
     start: 1,
     range: [2, 9],
-    fact: `${owner} 한 ${unit}에는 ${p(part, '이')} ${k}${partUnit} 있습니다.`,
-    forward: (x) => `${p(owner, '이')} ${x}${unit}이면 ${p(part, '은')} 모두 몇 ${partUnit}인가요?`,
+    fact: `${owner} 한 ${unit}에는 ${josa(part, '이')} ${k}${partUnit} 있습니다.`,
+    forward: (x) =>
+      `${josa(owner, '이')} ${x}${unit}이면 ${josa(part, '은')} 모두 몇 ${partUnit}인가요?`,
     backward: (y) =>
-      `${p(part, '이')} 모두 ${y}${partUnit}이면 ${p(owner, '은')} 몇 ${unit}인가요?`,
+      `${josa(part, '이')} 모두 ${y}${partUnit}이면 ${josa(owner, '은')} 몇 ${unit}인가요?`,
   };
 }
 
@@ -85,8 +79,8 @@ function buying(): Scenario {
     start: 1,
     range: [2, 9],
     fact: `${item} 한 개의 값은 ${k}원입니다.`,
-    forward: (x) => `${p(item, '을')} ${x}개 사면 값은 모두 몇 원인가요?`,
-    backward: (y) => `${item} 값으로 모두 ${y}원을 냈다면 ${p(item, '을')} 몇 개 샀나요?`,
+    forward: (x) => `${josa(item, '을')} ${x}개 사면 값은 모두 몇 원인가요?`,
+    backward: (y) => `${item} 값으로 모두 ${y}원을 냈다면 ${josa(item, '을')} 몇 개 샀나요?`,
   };
 }
 
@@ -103,7 +97,7 @@ function moving(): Scenario {
     rule: { m: k, c: 0 },
     start: 1,
     range: [2, 9],
-    fact: `${p(who, '이')} 한 시간에 ${k}km씩 일정한 빠르기로 갑니다.`,
+    fact: `${josa(who, '이')} 한 시간에 ${k}km씩 일정한 빠르기로 갑니다.`,
     forward: (x) => `${x}시간 동안 간 거리는 몇 km인가요?`,
     backward: (y) => `${y}km를 가는 데 걸린 시간은 몇 시간인가요?`,
   };
@@ -120,9 +114,9 @@ function ages(): Scenario {
     rule: { m: 1, c },
     start: randomInt(5, 8),
     range: [6, 12],
-    fact: `${p(older, '은')} 동생보다 ${c}살 많습니다.`,
-    forward: (x) => `동생이 ${x}살일 때 ${p(older, '은')} 몇 살인가요?`,
-    backward: (y) => `${p(older, '이')} ${y}살일 때 동생은 몇 살인가요?`,
+    fact: `${josa(older, '은')} 동생보다 ${c}살 많습니다.`,
+    forward: (x) => `동생이 ${x}살일 때 ${josa(older, '은')} 몇 살인가요?`,
+    backward: (y) => `${josa(older, '이')} ${y}살일 때 동생은 몇 살인가요?`,
   };
 }
 
@@ -144,8 +138,8 @@ function cities(): Scenario {
     start: randomInt(3, 4),
     range: [3, 9],
     fact: `${city}의 시각은 서울의 시각보다 ${Math.abs(c)}시간 ${c > 0 ? '빠릅니다' : '느립니다'}.`,
-    forward: (x) => `서울이 오후 ${x}시일 때 ${p(city, '은')} 오후 몇 시인가요?`,
-    backward: (y) => `${p(city, '이')} 오후 ${y}시일 때 서울은 오후 몇 시인가요?`,
+    forward: (x) => `서울이 오후 ${x}시일 때 ${josa(city, '은')} 오후 몇 시인가요?`,
+    backward: (y) => `${josa(city, '이')} 오후 ${y}시일 때 서울은 오후 몇 시인가요?`,
   };
 }
 
@@ -200,9 +194,9 @@ function sticks(): Scenario {
     rule: { m, c: 1 },
     start: 1,
     range: [8, 12],
-    fact: `성냥개비로 ${p(shape, '을')} 한 줄로 이어 붙여 만들고 있습니다.`,
-    forward: (x) => `${p(shape, '을')} ${x}개 만들려면 성냥개비는 몇 개 필요한가요?`,
-    backward: (y) => `성냥개비 ${y}개로 만들 수 있는 ${p(shape, '은')} 몇 개인가요?`,
+    fact: `성냥개비로 ${josa(shape, '을')} 한 줄로 이어 붙여 만들고 있습니다.`,
+    forward: (x) => `${josa(shape, '을')} ${x}개 만들려면 성냥개비는 몇 개 필요한가요?`,
+    backward: (y) => `성냥개비 ${y}개로 만들 수 있는 ${josa(shape, '은')} 몇 개인가요?`,
   };
 }
 
@@ -240,14 +234,14 @@ const TWO_STEP = [sticks, sticks, tables, sequence];
 
 // A table told in one sentence: "자동차 수가 1, 2, 3, 4대일 때 바퀴 수는 차례로 4, 8, 12, ?개입니다."
 const tableText = (s: Scenario, xs: (number | string)[], ys: (number | string)[]) =>
-  `${p(s.x, '이')} ${xs.join(', ')}${s.xUnit}일 때 ${p(s.y, '은')} 차례로 ${ys.join(', ')}${s.yUnit}입니다.`;
+  `${josa(s.x, '이')} ${xs.join(', ')}${s.xUnit}일 때 ${josa(s.y, '은')} 차례로 ${ys.join(', ')}${s.yUnit}입니다.`;
 
 const describe = (s: Scenario, r: Rule) =>
   r.c === 0
-    ? `${p(s.y, '은')} ${s.x}의 ${r.m}배예요.`
+    ? `${josa(s.y, '은')} ${s.x}의 ${r.m}배예요.`
     : r.m === 1
-      ? `${p(s.y, '은')} ${s.x}보다 항상 ${Math.abs(r.c)}만큼 ${r.c > 0 ? '커요' : '작아요'}.`
-      : `${p(s.x, '이')} 1씩 커질 때 ${p(s.y, '은')} ${r.m}씩 커지고, ${p(s.x, '이')} 1일 때 ${p(s.y, '은')} ${r.m + r.c}입니다. 그래서 ${s.x}에 ${josa(r.m, '을')} 곱하고 ${josa(r.c, '을')} 더하면 ${p(s.y, '이')} 돼요.`;
+      ? `${josa(s.y, '은')} ${s.x}보다 항상 ${Math.abs(r.c)}만큼 ${r.c > 0 ? '커요' : '작아요'}.`
+      : `${josa(s.x, '이')} 1씩 커질 때 ${josa(s.y, '은')} ${r.m}씩 커지고, ${josa(s.x, '이')} 1일 때 ${josa(s.y, '은')} ${r.m + r.c}입니다. 그래서 ${s.x}에 ${josa(r.m, '을')} 곱하고 ${josa(r.c, '을')} 더하면 ${josa(s.y, '이')} 돼요.`;
 
 // Steps from the rule to the answer; value is x when forward and y otherwise
 function solve(s: Scenario, value: number, forward: boolean): StepExplanation[] {
@@ -348,8 +342,8 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
       subtopic: '생활 속 대응 관계',
       question: `${s.fact} ${forward ? s.forward(x) : s.backward(applyRule(r, x))}`,
       hint: forward
-        ? `${p(s.x, '이')} 변할 때 ${p(s.y, '이')} 어떻게 변하는지 생각해 식을 세워 보세요.`
-        : `${p(s.x, '과')} ${s.y} 사이의 대응 관계를 식으로 나타낸 다음 거꾸로 계산해 보세요.`,
+        ? `${josa(s.x, '이')} 변할 때 ${josa(s.y, '이')} 어떻게 변하는지 생각해 식을 세워 보세요.`
+        : `${josa(s.x, '과')} ${s.y} 사이의 대응 관계를 식으로 나타낸 다음 거꾸로 계산해 보세요.`,
       correctAnswer: forward ? applyRule(r, x) : x,
       explanations: solve(s, forward ? x : applyRule(r, x), forward),
     };
@@ -367,7 +361,7 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
         xs,
         xs.map((v) => applyRule(r, v)),
       )} ${forward ? s.forward(x) : s.backward(applyRule(r, x))}`,
-      hint: `${p(s.x, '이')} 1씩 커질 때 ${p(s.y, '이')} 얼마씩 커지는지 먼저 찾고, ${p(s.x, '이')} 1일 때의 값과 비교해 식을 세워 보세요.`,
+      hint: `${josa(s.x, '이')} 1씩 커질 때 ${josa(s.y, '이')} 얼마씩 커지는지 먼저 찾고, ${josa(s.x, '이')} 1일 때의 값과 비교해 식을 세워 보세요.`,
       correctAnswer: forward ? applyRule(r, x) : x,
       explanations: solve(s, forward ? x : applyRule(r, x), forward),
     };
@@ -406,8 +400,8 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
       subtopic: '대응 관계 찾기',
       question: `${tableText(s, xs, ys)} ${
         times
-          ? `${p(s.y, '은')} ${s.x}의 몇 배인가요?`
-          : `${p(s.y, '과')} ${s.x}의 차는 항상 얼마인가요?`
+          ? `${josa(s.y, '은')} ${s.x}의 몇 배인가요?`
+          : `${josa(s.y, '과')} ${s.x}의 차는 항상 얼마인가요?`
       }`,
       hint: TABLE_HINT,
       correctAnswer: k,
@@ -442,7 +436,7 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
   return {
     ...base,
     subtopic: '대응 관계를 식으로 나타내기',
-    question: `${twoStep ? `${s.fact} ` : ''}${tableText(s, xs, ys)} ${p(s.x, '을')} □, ${p(s.y, '을')} △라고 할 때, 두 양 사이의 대응 관계를 식으로 바르게 나타낸 것은 몇 번인가요? ${options
+    question: `${twoStep ? `${s.fact} ` : ''}${tableText(s, xs, ys)} ${josa(s.x, '을')} □, ${josa(s.y, '을')} △라고 할 때, 두 양 사이의 대응 관계를 식으로 바르게 나타낸 것은 몇 번인가요? ${options
       .map((o, i) => `${'①②③④'[i]} ${o}`)
       .join(', ')}`,
     hint: '표의 수를 식의 □와 △ 자리에 넣어 보세요. 모든 짝에서 맞는 식이 정답이에요.',
@@ -451,7 +445,7 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
       { title: '1단계: 대응 관계 찾기', content: describe(s, r) },
       {
         title: '2단계: 식으로 나타내기',
-        content: `${p(s.x, '을')} □, ${p(s.y, '을')} △로 나타내면 △ = ${ruleExpr(r, '□')}${
+        content: `${josa(s.x, '을')} □, ${josa(s.y, '을')} △로 나타내면 △ = ${ruleExpr(r, '□')}${
           twoStep ? '' : ` 또는 □ = ${inverseExpr(r, '△')}`
         }입니다.`,
       },

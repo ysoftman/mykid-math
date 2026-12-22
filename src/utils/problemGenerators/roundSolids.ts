@@ -1,8 +1,7 @@
 import type { Difficulty, Problem, ProblemVisual } from '../../types/math';
-import { josa, pickOne, randomInt, shuffle } from '../mathHelpers';
+import { josa, pickOne, randomInt, type Step, shuffle, steps } from '../mathHelpers';
 
 type Visual = Extract<ProblemVisual, { kind: 'round-solid' }>;
-type Step = [title: string, content: string];
 
 const SOLID_NAMES = ['원기둥', '원뿔', '구'] as const;
 type SolidName = (typeof SOLID_NAMES)[number];
@@ -64,10 +63,6 @@ const CONES = [
 const cm = (n: number | string) => `${n}cm`;
 const piNote = (pi: number) => `(단, 원주율은 ${josa(pi, '으로')} 계산합니다)`;
 const times = (a: number, b: number) => Math.round(a * b * 100) / 100;
-const steps = (...list: (Step | false)[]) =>
-  list
-    .flatMap((step) => (step ? [step] : []))
-    .map(([title, content], i) => ({ title: `${i + 1}단계: ${title}`, content }));
 
 // A base circle whose circumference is easy to work out in your head
 function pickCircle(difficulty: Difficulty) {

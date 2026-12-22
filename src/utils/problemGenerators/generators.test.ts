@@ -49,6 +49,8 @@ test('particles match how the number or word before them is read', () => {
   const vowel = { 과: '와', 을: '를', 이: '가', 은: '는', 으로: '로' } as Record<string, string>;
   // "12와", "3/4을", "2.5는" before a space or punctuation; copulas such as "4이므로" are not checked
   const particle = /((?:\d+\/)?\d+(?:\.\d+)?)(과|와|을|를|이|가|은|는|으로|로)(?=[\s,.!?:)]|$)/g;
+  // "13이에요", "0.24예요", "9/10예요": the last digit, or that of the numerator, decides
+  const ending = /(\d)(?:\/\d+)?(이에요|예요)/g;
   // Shape words filled into templates, such as "모서리는" and "꼭짓점이"
   const words =
     '꼭짓점|모서리|밑면|옆면|겉넓이|넓이|높이|둘레|부피|원주|지름|반지름|대각선|밑변|윗변|아랫변|변|면';
@@ -63,6 +65,11 @@ test('particles match how the number or word before them is read', () => {
         for (const text of [p.question, p.hint, ...p.explanations.map((e) => e.content)]) {
           for (const [, n, word] of text.matchAll(particle)) {
             expect(`${n}${word}`).toBe(josa(n, (base[word] ?? word) as Parameters<typeof josa>[1]));
+          }
+          for (const [said, digit, word] of text.matchAll(ending)) {
+            if (word !== ('013678'.includes(digit) ? '이에요' : '예요')) {
+              throw new Error(`${topic.id}, ${p.subtopic}: "${said}" in "${text}"`);
+            }
           }
           for (const [, w, word] of text.matchAll(wordParticle)) {
             // Final consonant of the last syllable: 0 is none, 8 is ㄹ, which takes 로 like a vowel

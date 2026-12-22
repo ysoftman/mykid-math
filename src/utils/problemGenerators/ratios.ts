@@ -1,5 +1,5 @@
 import type { Difficulty, Problem } from '../../types/math';
-import { gcd, josa, lcm, pickOne, randomInt, randomNumerator } from '../mathHelpers';
+import { copula, gcd, josa, lcm, pickOne, randomInt, randomNumerator } from '../mathHelpers';
 import { KID_CALL } from '../profile';
 
 export function generateRatioProblem(difficulty: Difficulty): Problem {
@@ -846,7 +846,7 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         subtopic: '기준량 구하기',
         difficulty,
         question: `비교하는 양이 ${compared}이고 비율이 ${rate}일 때 기준량은 얼마인가요?`,
-        hint: `비율 ${josa(rate, '은')} ${d}/10이에요. 기준량을 10묶음으로 나누면 그중 ${d}묶음이 비교하는 양이에요.`,
+        hint: `비율 ${josa(rate, '은')} ${d}/10${copula(d)}. 기준량을 10묶음으로 나누면 그중 ${d}묶음이 비교하는 양이에요.`,
         answerType: 'number',
         correctAnswer: base,
         explanations: [

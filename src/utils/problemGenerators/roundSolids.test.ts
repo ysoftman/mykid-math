@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RoundSolidDiagram } from '../../components/Quiz/RoundSolidDiagram';
 import type { Difficulty, ProblemVisual } from '../../types/math';
+import { importLabs } from '../testHelpers';
 import { generateRoundSolidsProblem } from './roundSolids';
 
 type Visual = Extract<ProblemVisual, { kind: 'round-solid' }>;
@@ -248,11 +249,7 @@ test('the diagram and the lab render without throwing', async () => {
       ),
     ).toContain('8cm');
   }
-  // The lab pulls in the sound module, which reads its on/off setting from localStorage on import
-  const stubbed = !('localStorage' in globalThis);
-  if (stubbed) globalThis.localStorage = { getItem: () => null } as unknown as Storage;
-  const { RoundSolidsLab } = await import('../../components/Lab/RoundSolidsLab');
-  if (stubbed) delete (globalThis as { localStorage?: Storage }).localStorage;
+  const { RoundSolidsLab } = await importLabs(() => import('../../components/Lab/RoundSolidsLab'));
   const lab = renderToStaticMarkup(createElement(RoundSolidsLab));
   expect(lab).not.toMatch(/NaN|undefined|Infinity/);
   expect(lab).toContain('원기둥의 전개도');
