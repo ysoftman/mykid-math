@@ -1,10 +1,13 @@
 import type React from 'react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { sound } from '../utils/audio';
 import confetti from '../utils/confetti';
 import { GAME_ASSETS } from '../utils/gameAssets';
 import { BADGE_DEFINITIONS, DAILY_MISSION_BONUS, type RewardResult } from '../utils/storage';
 import { GameIcon } from './GameIcon';
+
+// A fast second press on the button that brought the reward lands on this modal, so ignore presses this early
+const IGNORE_PRESS_MS = 500;
 
 interface RewardModalProps {
   reward: RewardResult | null;
@@ -14,6 +17,13 @@ interface RewardModalProps {
 export const RewardModal: React.FC<RewardModalProps> = ({ reward, onClose }) => {
   const show =
     !!reward && (reward.leveledUp || reward.missionCompleted || reward.newBadges.length > 0);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const shownAtRef = useRef(0);
+
+  // Per reward, because a new one can replace the one on screen
+  useEffect(() => {
+    if (reward) shownAtRef.current = performance.now();
+  }, [reward]);
 
   useEffect(() => {
     if (!show) return;
@@ -25,6 +35,44 @@ export const RewardModal: React.FC<RewardModalProps> = ({ reward, onClose }) => 
     return () => clearTimeout(t);
   }, [show]);
 
+  useEffect(() => {
+    if (!show) return;
+    const opener = document.activeElement;
+    buttonRef.current?.focus();
+
+    // The Enter that submitted the answer may still be down, and its keypress or repeats would click
+    // the button that just got the focus. Block keys until a new press starts.
+    let pressed = false;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.type === 'keydown' && !e.repeat) pressed = true;
+      if (!pressed) {
+        e.preventDefault();
+      } else if (e.type === 'keydown' && e.key === 'Escape') {
+        e.stopPropagation(); // Closes only this modal, not what is open behind it
+        buttonRef.current?.click();
+      } else if (e.type === 'keydown' && e.key === 'Tab') {
+        e.preventDefault(); // The button is the only control in here
+        buttonRef.current?.focus();
+      }
+    };
+    // Capture phase: the keydown that opened the modal has already passed it
+    window.addEventListener('keydown', handleKey, true);
+    window.addEventListener('keypress', handleKey, true);
+
+    return () => {
+      window.removeEventListener('keydown', handleKey, true);
+      window.removeEventListener('keypress', handleKey, true);
+      if (opener instanceof HTMLElement && opener !== document.body) opener.focus();
+      if (document.activeElement !== document.body) return;
+      // The answer box is gone after a boss win or a finished game, so go on from the top of the screen
+      const main = document.querySelector('main');
+      if (!main) return;
+      main.tabIndex = -1;
+      main.style.outline = 'none';
+      main.focus({ preventScroll: true });
+    };
+  }, [show]);
+
   if (!reward || !show) return null;
 
   const badges = BADGE_DEFINITIONS.filter((b) => reward.newBadges.includes(b.id));
@@ -33,7 +81,9 @@ export const RewardModal: React.FC<RewardModalProps> = ({ reward, onClose }) => 
     : reward.missionCompleted
       ? GAME_ASSETS.coinChest
       : GAME_ASSETS.gemChest;
-  const close = () => {
+  const close = (e: React.MouseEvent) => {
+    // detail is 0 for Enter and Esc, which always close
+    if (e.detail !== 0 && e.timeStamp - shownAtRef.current < IGNORE_PRESS_MS) return;
     sound.playPop();
     onClose();
   };
@@ -92,6 +142,7 @@ export const RewardModal: React.FC<RewardModalProps> = ({ reward, onClose }) => 
         )}
 
         <button
+          ref={buttonRef}
           type="button"
           onClick={close}
           className="w-full rounded-xl bg-indigo-600 py-3 text-base font-bold text-white shadow-sm transition-all hover:bg-indigo-700 active:scale-95"

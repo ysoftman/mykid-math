@@ -27,11 +27,11 @@ export const DailyMission: React.FC<{ stats: UserStats }> = ({ stats }) => {
     <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-slate-700 flex items-center gap-2">
-          <GameIcon name="iconMission" /> 오늘의 미션: 도전 퀴즈 {DAILY_MISSION_GOAL}문제 풀기
+          <GameIcon name="uiTarget" /> 오늘의 미션: 도전 퀴즈 {DAILY_MISSION_GOAL}문제 풀기
         </h3>
         {streak > 0 && (
           <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
-            <GameIcon name="iconStreak" className="h-4 w-4" /> {streak}일 연속
+            <GameIcon name="uiFire" className="h-4 w-4" /> {streak}일 연속
           </span>
         )}
       </div>

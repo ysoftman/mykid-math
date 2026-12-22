@@ -1,5 +1,6 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { Difficulty, Problem, TopicId } from '../../types/math';
 import { checkAnswer, cleanAnswerInput, formatAnswer } from '../../utils/answer';
 import { sound } from '../../utils/audio';
@@ -37,6 +38,9 @@ const DIFFICULTY_BADGE_STYLES: Record<Difficulty, string> = {
   hard: 'bg-rose-100 text-rose-800',
 };
 
+// Presses closer together than this count as one, like a double click
+const DOUBLE_PRESS_MS = 500;
+
 interface QuizRunnerProps {
   topicId: TopicId;
   onStatsUpdated: () => void;
@@ -68,6 +72,14 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const [comboBonus, setComboBonus] = useState<boolean>(false);
   const [boost, setBoost] = useState(readBoost);
   const [boostBonus, setBoostBonus] = useState<boolean>(false);
+  const answerBoxRef = useRef<HTMLDivElement>(null);
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
+  const lastPressRef = useRef(0);
+
+  // Grading disables the answer box, which drops the keyboard focus, so hand it to the next step
+  useEffect(() => {
+    if (isAnswered) nextButtonRef.current?.focus();
+  }, [isAnswered]);
 
   const handleUseBooster = () => {
     sound.playPop();
@@ -159,6 +171,14 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
     onStatsUpdated();
     onReward(reward);
+  };
+
+  const handleAnswerKeyDown = (e: React.KeyboardEvent) => {
+    // An Enter that ends a Hangul composition is not a submit; Safari reports it only as keyCode 229
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    // Otherwise the same key press goes on to click the button that gets the focus after grading
+    e.preventDefault();
+    if (!e.repeat) handleCheckAnswer();
   };
 
   return (
@@ -266,7 +286,11 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
       {/* Answer Input Section */}
       <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-6">
-        <div className="flex flex-col items-start gap-2 w-full sm:w-auto">
+        <div
+          ref={answerBoxRef}
+          onKeyDown={handleAnswerKeyDown}
+          className="flex flex-col items-start gap-2 w-full sm:w-auto"
+        >
           <label className="text-xs font-bold text-slate-600">내 답안:</label>
 
           {problem.answerType === 'fraction' ? (
@@ -290,9 +314,6 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                 value={numAnswer}
                 disabled={isAnswered}
                 onChange={(e) => setNumAnswer(cleanAnswerInput(e.target.value, '.'))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleCheckAnswer();
-                }}
                 placeholder="정답 입력"
                 className="w-full sm:w-48 text-xl font-bold px-4 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
               />
@@ -305,16 +326,31 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
         <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
           {!isAnswered ? (
             <button
-              onClick={handleCheckAnswer}
+              onClick={(e) => {
+                lastPressRef.current = e.timeStamp;
+                handleCheckAnswer();
+              }}
               className="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all text-base"
             >
               정답 확인하기! <GameIcon name="uiTarget" />
             </button>
           ) : (
             <button
-              onClick={() => {
+              ref={nextButtonRef}
+              onKeyDown={(e) => {
+                // A held Enter must not skip past the result
+                if (e.repeat) e.preventDefault();
+              }}
+              onClick={(e) => {
+                // This button takes the place of the check button, so a double press there lands here
+                // and would skip the result. detail is 0 for a key press, which is never such a press.
+                const isDoublePress = e.timeStamp - lastPressRef.current < DOUBLE_PRESS_MS;
+                lastPressRef.current = e.timeStamp;
+                if (isDoublePress && e.detail !== 0) return;
                 sound.playPop();
-                loadNewProblem();
+                flushSync(loadNewProblem);
+                // A tap keeps the focus here so the phone keyboard stays closed
+                if (e.detail === 0) answerBoxRef.current?.querySelector('input')?.focus();
               }}
               className="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all text-base flex items-center justify-center gap-2"
             >
@@ -335,7 +371,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           }`}
         >
           <div className="flex items-center gap-3">
-            <GameIcon name={isCorrect ? 'quizCorrect' : 'quizHint'} className="h-10 w-10" />
+            <GameIcon name={isCorrect ? 'uiCheer' : 'uiBulb'} className="h-10 w-10" />
             <div>
               <div className="font-extrabold text-base">
                 {isCorrect ? (
@@ -348,7 +384,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               </div>
               {comboBonus && (
                 <div className="text-sm font-bold text-amber-800 mt-0.5">
-                  <GameIcon name="iconComboN" className="h-4 w-4" /> +1 콤보 보너스{' '}
+                  <GameIcon name="uiFire" className="h-4 w-4" /> +1 콤보 보너스{' '}
                   <GameIcon name="uiStar" className="h-4 w-4" />
                 </div>
               )}
