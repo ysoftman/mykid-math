@@ -19,6 +19,7 @@ import { generateGraphsProblem } from './graphs';
 import { generateMixedOpsProblem } from './mixedOps';
 import { generateMulDivProblem } from './mulDiv';
 import { generatePatternsProblem } from './patterns';
+import { generatePolygonsProblem } from './polygons';
 import { generatePrismsProblem } from './prisms';
 import { generateQuadsProblem } from './quads';
 import { generateRatioProblem } from './ratios';
@@ -129,6 +130,17 @@ export const TOPICS: TopicInfo[] = [
       '소수 두 자리 수와 세 자리 수를 읽고 크기를 비교하며 소수점의 자리를 맞추어 소수의 덧셈과 뺄셈을 해요.',
     color: 'from-sky-700 to-blue-800',
     accentColor: '#0369a1',
+  },
+  {
+    id: 'polygons',
+    title: '다각형',
+    grade: '4학년 2학기',
+    image: GAME_ASSETS.topicPolygons,
+    badge: '모양 조각 장인',
+    description:
+      '다각형과 정다각형의 이름과 대각선을 알아보고 모양 조각으로 여러 가지 모양을 만들고 채워요.',
+    color: 'from-orange-700 to-red-800',
+    accentColor: '#c2410c',
   },
   {
     id: 'mixedOps',
@@ -398,6 +410,8 @@ function generateFreshProblem(topicId: TopicId, difficulty: Difficulty): Problem
       return generateQuadsProblem(difficulty);
     case 'decimalAdd':
       return generateDecimalAddProblem(difficulty);
+    case 'polygons':
+      return generatePolygonsProblem(difficulty);
     case 'mixedOps':
       return generateMixedOpsProblem(difficulty);
     case 'factors':

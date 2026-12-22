@@ -90,6 +90,8 @@ function badgeProgress(id: string, s: UserStats): [number, number] | null {
       return [s.topicProgress.quads.correctCount, 5];
     case 'decimal_add_master':
       return [s.topicProgress.decimalAdd.correctCount, 5];
+    case 'polygons_master':
+      return [s.topicProgress.polygons.correctCount, 5];
     case 'star_collector':
       return [s.stars, 20];
     case 'math_hero':

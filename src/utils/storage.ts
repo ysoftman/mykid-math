@@ -138,6 +138,7 @@ const defaultStats: UserStats = {
     fractionAdd: { solvedCount: 0, correctCount: 0, stars: 0 },
     quads: { solvedCount: 0, correctCount: 0, stars: 0 },
     decimalAdd: { solvedCount: 0, correctCount: 0, stars: 0 },
+    polygons: { solvedCount: 0, correctCount: 0, stars: 0 },
     mixedOps: { solvedCount: 0, correctCount: 0, stars: 0 },
     factors: { solvedCount: 0, correctCount: 0, stars: 0 },
     patterns: { solvedCount: 0, correctCount: 0, stars: 0 },
@@ -354,6 +355,12 @@ export const BADGE_DEFINITIONS: {
     image: 'topicDecimalAdd',
   },
   {
+    id: 'polygons_master',
+    name: '모양 조각 장인',
+    desc: '다각형 문제를 5개 이상 맞혔어요!',
+    image: 'topicPolygons',
+  },
+  {
     id: 'star_collector',
     name: '별자리 수집가',
     desc: '별을 20개 이상 모았어요!',
@@ -418,6 +425,7 @@ const BADGE_CHECKS: Record<string, (s: UserStats) => boolean> = {
   fraction_add_master: (s) => s.topicProgress.fractionAdd.correctCount >= 5,
   quads_master: (s) => s.topicProgress.quads.correctCount >= 5,
   decimal_add_master: (s) => s.topicProgress.decimalAdd.correctCount >= 5,
+  polygons_master: (s) => s.topicProgress.polygons.correctCount >= 5,
   star_collector: (s) => s.stars >= 20,
   math_hero: (s) => s.level >= 5,
   combo_5: (s) => s.bestCombo >= 5,

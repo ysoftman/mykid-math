@@ -561,6 +561,7 @@ test('no shape subtopic takes over a run of back-to-back questions', () => {
     'angles',
     'triangles',
     'quads',
+    'polygons',
     'geometry',
     'symmetry',
     'solids',
@@ -627,6 +628,7 @@ test('only numbered choices are split over lines', () => {
     '수직인 직선 찾기': 3,
     '평행한 직선 찾기': 3,
     '사각형의 성질': 3,
+    '정다각형이 아닌 까닭': 3,
   };
   const seen = new Set<string>();
   for (const topic of TOPICS) {

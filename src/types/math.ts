@@ -8,6 +8,7 @@ export type TopicId =
   | 'fractionAdd'
   | 'quads'
   | 'decimalAdd'
+  | 'polygons'
   | 'mixedOps'
   | 'factors'
   | 'patterns'
