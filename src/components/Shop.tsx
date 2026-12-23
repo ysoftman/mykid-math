@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useRef } from 'react';
 import type { UserStats } from '../types/math';
 import { sound } from '../utils/audio';
 import confetti from '../utils/confetti';
@@ -13,6 +14,7 @@ import {
   POWER_UPS,
   type PowerUpId,
   SHOP_ITEMS,
+  type ShopItem,
   type ShopSlot,
 } from '../utils/storage';
 import { GameIcon } from './GameIcon';
@@ -97,11 +99,11 @@ const StarPrice: React.FC<{ price: number; affordable: boolean }> = ({ price, af
   </span>
 );
 
-const BuyButton: React.FC<{ lacking: number; full?: boolean; onBuy: () => void }> = ({
-  lacking,
-  full,
-  onBuy,
-}) => {
+const BuyButton: React.FC<{
+  lacking: number;
+  full?: boolean;
+  onBuy: (e: React.MouseEvent) => void;
+}> = ({ lacking, full, onBuy }) => {
   const disabled = lacking > 0 || !!full;
   return (
     <button
@@ -119,6 +121,9 @@ const BuyButton: React.FC<{ lacking: number; full?: boolean; onBuy: () => void }
   );
 };
 
+// Presses on one card closer together than this count as one, like a double click
+const DOUBLE_PRESS_MS = 500;
+
 interface ShopProps {
   stats: UserStats;
   onStatsChanged: () => void;
@@ -126,6 +131,15 @@ interface ShopProps {
 
 export const Shop: React.FC<ShopProps> = ({ stats, onStatsChanged }) => {
   const spendable = stats.stars - stats.spentStars;
+  const lastPressRef = useRef({ cardId: '', at: 0 });
+
+  // The second press of a double press would land on the button that took the place of the first one,
+  // or buy one more
+  const isDoublePress = (cardId: string, e: React.MouseEvent) => {
+    const last = lastPressRef.current;
+    lastPressRef.current = { cardId, at: e.timeStamp };
+    return last.cardId === cardId && e.timeStamp - last.at < DOUBLE_PRESS_MS;
+  };
 
   const celebrate = () => {
     sound.playBuy();
@@ -133,17 +147,18 @@ export const Shop: React.FC<ShopProps> = ({ stats, onStatsChanged }) => {
     onStatsChanged();
   };
 
-  const handleBuy = (itemId: string) => {
-    if (buyItem(itemId)) celebrate();
+  const handleBuy = (itemId: string, e: React.MouseEvent) => {
+    if (!isDoublePress(itemId, e) && buyItem(itemId)) celebrate();
   };
 
-  const handleBuyPowerUp = (id: PowerUpId) => {
-    if (buyPowerUp(id)) celebrate();
+  const handleBuyPowerUp = (id: PowerUpId, e: React.MouseEvent) => {
+    if (!isDoublePress(id, e) && buyPowerUp(id)) celebrate();
   };
 
-  const handleEquip = (itemId: string | null, slot: ShopSlot) => {
+  const handleEquip = (item: ShopItem, isOn: boolean, e: React.MouseEvent) => {
+    if (isDoublePress(item.id, e)) return;
     sound.playPop();
-    equipItem(itemId, slot);
+    equipItem(isOn ? item.id : null, item.slot);
     onStatsChanged();
   };
 
@@ -217,7 +232,7 @@ export const Shop: React.FC<ShopProps> = ({ stats, onStatsChanged }) => {
                       {slot !== 'character' && (
                         <button
                           type="button"
-                          onClick={() => handleEquip(null, slot)}
+                          onClick={(e) => handleEquip(item, false, e)}
                           className="w-full text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700"
                         >
                           {slot === 'theme' ? '기본으로' : slot === 'prop' ? '내려놓기' : '벗기'}
@@ -227,7 +242,7 @@ export const Shop: React.FC<ShopProps> = ({ stats, onStatsChanged }) => {
                   ) : owned ? (
                     <button
                       type="button"
-                      onClick={() => handleEquip(item.id, slot)}
+                      onClick={(e) => handleEquip(item, true, e)}
                       className="w-full text-xs font-bold px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200"
                     >
                       착용하기
@@ -235,7 +250,7 @@ export const Shop: React.FC<ShopProps> = ({ stats, onStatsChanged }) => {
                   ) : (
                     <>
                       <StarPrice price={item.price} affordable={lacking <= 0} />
-                      <BuyButton lacking={lacking} onBuy={() => handleBuy(item.id)} />
+                      <BuyButton lacking={lacking} onBuy={(e) => handleBuy(item.id, e)} />
                     </>
                   )}
                 </div>
@@ -276,7 +291,11 @@ export const Shop: React.FC<ShopProps> = ({ stats, onStatsChanged }) => {
                   <p className="text-xs text-slate-500">{p.desc}</p>
                   <div className="flex items-center gap-2">
                     <StarPrice price={p.price} affordable={lacking <= 0 && !full} />
-                    <BuyButton lacking={lacking} full={full} onBuy={() => handleBuyPowerUp(p.id)} />
+                    <BuyButton
+                      lacking={lacking}
+                      full={full}
+                      onBuy={(e) => handleBuyPowerUp(p.id, e)}
+                    />
                   </div>
                 </div>
               </div>
