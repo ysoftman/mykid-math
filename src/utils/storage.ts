@@ -473,24 +473,45 @@ export function getAttendanceStreak(stats: UserStats): number {
   return streak;
 }
 
+// Keeps a save that cannot be read under another key, because the next save writes over it.
+// Only the first one is kept, so a later one cannot replace it.
+function keepUnreadable(key: string): void {
+  try {
+    const raw = localStorage.getItem(key);
+    const copyKey = `${key}_unreadable`;
+    if (raw && localStorage.getItem(copyKey) === null) localStorage.setItem(copyKey, raw);
+  } catch {
+    // No storage or no room for a copy; the app still has to open
+  }
+}
+
+// The saved value with missing parts and parts of the wrong type filled in from the sample
+function mend<T>(value: unknown, sample: T): T {
+  if (Array.isArray(sample)) {
+    return (Array.isArray(value) ? value.filter((v) => typeof v === 'string') : sample) as T;
+  }
+  if (!isObject(sample)) return typeof value === typeof sample ? (value as T) : sample;
+  if (!isObject(value)) return sample;
+  const mended: Record<string, unknown> = { ...sample, ...value };
+  for (const key of Object.keys(sample)) mended[key] = mend(value[key], sample[key]);
+  return mended as T;
+}
+
 export function getStats(): UserStats {
   const base = structuredClone(defaultStats);
   try {
     const raw = localStorage.getItem(STATS_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw);
-    const stats: UserStats = {
-      ...base,
-      ...parsed,
-      topicProgress: {
-        ...base.topicProgress,
-        ...(parsed.topicProgress || {}),
-      },
-      equipped: { ...base.equipped, ...(parsed.equipped || {}) },
-    };
+    if (!isObject(parsed)) throw new Error('Not a save');
+    const stats = mend(parsed, base);
+    stats.inventory = Object.fromEntries(
+      Object.entries(stats.inventory).filter(([, count]) => typeof count === 'number'),
+    );
     if (!stats.ownedItems.includes(DEFAULT_CHARACTER)) stats.ownedItems.unshift(DEFAULT_CHARACTER);
     return stats;
   } catch {
+    keepUnreadable(STATS_KEY);
     return base;
   }
 }
@@ -641,8 +662,11 @@ export function consumePowerUp(id: PowerUpId): boolean {
 export function getWrongNotes(): WrongNoteItem[] {
   try {
     const raw = localStorage.getItem(WRONG_NOTES_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    // Only an array has filter, so anything else ends in catch
+    return JSON.parse(raw).filter(isWrongNote);
   } catch {
+    keepUnreadable(WRONG_NOTES_KEY);
     return [];
   }
 }

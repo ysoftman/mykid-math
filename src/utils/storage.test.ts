@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
+import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from 'bun:test';
 import type { TopicId } from '../types/math';
 import { unlockEverything } from './devUnlock';
 import { GAME_ASSETS } from './gameAssets';
@@ -25,6 +25,7 @@ import {
   recordShopping,
   recordTimeAttack,
   recordWrongConquered,
+  removeWrongNote,
   SHOP_ITEMS,
   SHOPPING_STARS,
   saveStats,
@@ -492,4 +493,140 @@ test.each([
   }
   expect(Object.keys(s.topicProgress)).toEqual(TOPICS.map((t) => t.id));
   expect(getWrongNotes()).toEqual([NOTE] as ReturnType<typeof getWrongNotes>);
+});
+
+const STATS_KEY = 'mykid_math_stats';
+const NOTES_KEY = 'mykid_math_wrong_notes';
+const PROGRESS = { solvedCount: 6, correctCount: 5, stars: 10 };
+
+test.each([
+  ['the first 5 units', FIRST_UNITS, {}],
+  ['14 units', FOURTEEN_UNITS, { spentStars: 5, equipped: { hat: 'hat_cap' }, inventory: {} }],
+  ['the 20 units from before grade 4', TWENTY_UNITS, { ownedItems: ['char_hero', 'pet_dog'] }],
+])('reading an old save with %s only adds what is new', (_, units, extra) => {
+  const old = {
+    totalSolved: 30,
+    totalCorrect: 25,
+    stars: 50,
+    level: 6,
+    badges: ['first_step'],
+    topicProgress: Object.fromEntries(units.map((id) => [id, PROGRESS])),
+    ...extra,
+  };
+  const fresh = getStats();
+  store.set(STATS_KEY, JSON.stringify(old));
+  saveStats(getStats());
+  const expected = {
+    ...fresh,
+    ...old,
+    topicProgress: { ...fresh.topicProgress, ...old.topicProgress },
+    equipped: { ...fresh.equipped, ...('equipped' in old ? old.equipped : {}) },
+  };
+  // As text, so a changed order counts too
+  expect(store.get(STATS_KEY)).toBe(JSON.stringify(expected));
+  expect([...store.keys()]).toEqual([STATS_KEY]);
+});
+
+test('reading and saving a current save changes nothing', () => {
+  saveStats({ ...getStats(), stars: 200 });
+  for (const { id } of TOPICS) recordProblemResult(id, true, 1);
+  recordTimeAttack(7);
+  recordBossClear('circle');
+  recordWrongConquered();
+  for (const id of ['hat_cap', 'pet_dog', 'theme_ocean', 'char_solver']) buyItem(id);
+  equipItem(null, 'hat');
+  for (const { id } of POWER_UPS) buyPowerUp(id);
+  consumePowerUp('xp_booster');
+  // A unit and a field of a newer version are kept as well
+  const newer = JSON.parse(store.get(STATS_KEY) ?? '');
+  newer.topicProgress.later = PROGRESS;
+  newer.later = [1, null];
+  store.set(STATS_KEY, JSON.stringify(newer));
+  store.set(NOTES_KEY, JSON.stringify([NOTE, { ...NOTE, id: 'wrong_2', later: 1 }]));
+  const before = [...store];
+
+  saveStats(getStats());
+  removeWrongNote('not there');
+  expect([...store]).toEqual(before);
+});
+
+test('a damaged part of a save goes back to its default and the rest stays', () => {
+  saveStats({ ...getStats(), stars: 90, attendance: ['2026-10-09'], inventory: { shield: 2 } });
+  recordProblemResult('fractions', true, 1);
+  const good = getStats();
+  const unit = good.topicProgress.fractions;
+  const withUnit = (fractions: unknown) => ({
+    topicProgress: { ...good.topicProgress, fractions },
+  });
+  const none = { solvedCount: 0, correctCount: 0, stars: 0 };
+  const cases: [damaged: object, read: object][] = [
+    [{ badges: null }, { badges: [] }],
+    [{ badges: ['first_step', null, {}] }, { badges: ['first_step'] }],
+    [{ ownedItems: null }, { ownedItems: ['char_hero'] }],
+    [{ equipped: null }, { equipped: { character: 'char_hero' } }],
+    [{ attendance: null }, { attendance: [] }],
+    [{ bossCleared: 3 }, { bossCleared: [] }],
+    [{ daily: null }, { daily: { date: '', solved: 0 } }],
+    [{ daily: { ...good.daily, solved: null } }, { daily: { ...good.daily, solved: 0 } }],
+    [{ stars: '91' }, { stars: 0 }],
+    [{ timeAttackBest: null }, { timeAttackBest: 0 }],
+    [{ inventory: null }, { inventory: {} }],
+    [{ inventory: { shield: 2, time_charge: {} } }, { inventory: { shield: 2 } }],
+    [{ topicProgress: null }, withUnit(none)],
+    [withUnit(null), withUnit(none)],
+    [withUnit({ ...unit, stars: null }), withUnit({ ...unit, stars: 0 })],
+  ];
+  for (const [damaged, read] of cases) {
+    const name = JSON.stringify(damaged).slice(0, 80);
+    store.set(STATS_KEY, JSON.stringify({ ...good, ...damaged }));
+    expect(getStats(), name).toEqual({ ...good, ...read } as typeof good);
+    expect(recordProblemResult('factors', true, 1).updatedStats.totalSolved, name).toBe(2);
+  }
+  expect([...store.keys()]).toEqual([STATS_KEY]);
+});
+
+test('damaged wrong notes are left out and the others stay', () => {
+  const other = { ...NOTE, id: 'wrong_2', problem: { ...NOTE.problem, id: 'fractions_2' } };
+  const damaged = [null, { foo: 1 }, { ...NOTE, problem: null }, { ...NOTE, userAnswer: 3 }];
+  store.set(NOTES_KEY, JSON.stringify([NOTE, ...damaged, other]));
+  expect(getWrongNotes()).toEqual([NOTE, other] as ReturnType<typeof getWrongNotes>);
+  removeWrongNote('fractions_1');
+  expect(getWrongNotes()).toEqual([other] as ReturnType<typeof getWrongNotes>);
+});
+
+test('a save that cannot be read is kept once under another key', () => {
+  const copyKey = (key: string) => `${key}_unreadable`;
+  const fresh = getStats();
+  for (const raw of ['{"stars": 1', 'null', '5', '[]', '"text"']) {
+    store.clear();
+    store.set(STATS_KEY, raw);
+    expect(getStats(), raw).toEqual(fresh);
+    expect(store.get(copyKey(STATS_KEY)), raw).toBe(raw);
+    expect(recordProblemResult('factors', true, 1).updatedStats.totalSolved, raw).toBe(1);
+    expect(getStats().totalSolved, raw).toBe(1);
+    expect(store.get(copyKey(STATS_KEY)), raw).toBe(raw);
+  }
+  store.set(STATS_KEY, 'broken again');
+  expect(getStats()).toEqual(fresh);
+  expect(store.get(copyKey(STATS_KEY))).toBe('"text"');
+
+  for (const raw of ['[{', 'null', '{}', '5']) {
+    store.clear();
+    store.set(NOTES_KEY, raw);
+    expect(getWrongNotes(), raw).toEqual([]);
+    removeWrongNote('any');
+    expect(store.get(copyKey(NOTES_KEY)), raw).toBe(raw);
+  }
+});
+
+test('an unreadable save still opens when there is no room for a copy', () => {
+  store.set(STATS_KEY, '{');
+  const setItem = spyOn(localStorage, 'setItem').mockImplementation(() => {
+    throw new Error('QuotaExceededError');
+  });
+  try {
+    expect(getStats().stars).toBe(0);
+  } finally {
+    setItem.mockRestore();
+  }
 });
