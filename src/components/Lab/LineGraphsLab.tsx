@@ -361,7 +361,7 @@ export function LineGraphsLab() {
         <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
           <strong>기억해요:</strong> 선이 많이 기울어질수록 변화가 크고, 기울어지지 않은 곳은 변화가
-          없어요. 조사하지 않은 때의 값은 두 점을 이은 선의 한가운데를 읽어 짐작할 수 있어요.
+          없어요. 조사하지 않은 때의 값은 두 점을 이은 선을 보고 짐작할 수 있어요.
         </p>
       </div>
     </section>
