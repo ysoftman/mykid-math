@@ -32,12 +32,19 @@ const cellAt = ({ filled, more = 0, crossed = 0 }: Grid, i: number): Cell => {
   return i < filled + more ? 'more' : 'empty';
 };
 
-const describe = ({ filled, more = 0, crossed = 0 }: Grid) => {
+// Named like the key under the squares; `taking` is whether any sheet has squares taken away
+const describe = ({ filled, more = 0, crossed = 0 }: Grid, taking: boolean) => {
   if (filled + more === 0) return '색칠한 칸이 없는 모눈';
+  if (taking) {
+    const parts = [
+      filled > crossed && `남은 칸이 ${filled - crossed}칸`,
+      crossed > 0 && `×표로 뺀 칸이 ${crossed}칸`,
+    ];
+    return `100칸 중 ${parts.filter(Boolean).join(', ')}인 모눈`;
+  }
   const parts = [
-    filled > 0 && `${filled}칸을 색칠${more + crossed > 0 ? '하고' : '한'}`,
+    filled > 0 && `${filled}칸을 색칠${more > 0 ? '하고' : '한'}`,
     more > 0 && `${more}칸을 더 색칠한`,
-    crossed > 0 && `그중 ${crossed}칸을 뺀`,
   ];
   return `100칸 중 ${parts.filter(Boolean).join(' ')} 모눈`;
 };
@@ -79,7 +86,7 @@ export const DecimalGridDiagram: React.FC<Visual & { tablet?: string }> = ({
           <Squares
             key={g}
             cells={Array.from({ length: 100 }, (_, i) => cellAt(grid, i))}
-            label={describe(grid)}
+            label={describe(grid, crossed)}
           />
         ))}
       </div>

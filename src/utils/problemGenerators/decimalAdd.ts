@@ -178,7 +178,10 @@ function calculation(
         grids: op === '+' ? addGrids(a, b) : subtractGrids(a, b),
       },
     }),
-    hint: picture ? '모눈 한 칸은 0.01, 한 줄은 0.1이에요. 색칠한 칸을 세어 보세요.' : hint,
+    // The squares taken away were colored too, so they must not be counted
+    hint: picture
+      ? `모눈 한 칸은 0.01, 한 줄은 0.1이에요. ${op === '+' ? '색칠한 칸을' : '색칠한 칸에서 ×표가 있는 칸을 빼고 남은 칸을'} 세어 보세요.`
+      : hint,
     correctAnswer: (op === '+' ? a + b : a - b) / 100,
     explanations: steps(...working(a, b, op)),
   };

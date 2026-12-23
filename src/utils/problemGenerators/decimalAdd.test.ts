@@ -313,6 +313,34 @@ test('pictures show the numbers of the question', () => {
   expect(drawn).toBeGreaterThan(100);
 });
 
+// The crossed squares were colored too, so counting all colored squares of 1.7 - 0.4 gives 1.7
+test('the hint and the label of a picture lead to the answer', () => {
+  let drawn = 0;
+  for (const p of all) {
+    if (p.visual?.kind !== 'decimal-grid' || p.subtopic === '모눈에 나타낸 소수') continue;
+    drawn++;
+    const labels = [
+      ...renderToStaticMarkup(createElement(DecimalGridDiagram, p.visual)).matchAll(
+        /aria-label="([^"]+)"/g,
+      ),
+    ].map((m) => m[1]);
+    expect(labels).toHaveLength(p.visual.grids.length);
+    const told = (pattern: RegExp) =>
+      labels.reduce((sum, label) => sum + Number(label.match(pattern)?.[1] ?? 0), 0) / 100;
+    if (p.question.includes(' - ')) {
+      expect(p.hint).toContain('×표가 있는 칸을 빼고 남은 칸');
+      expect(told(/남은 칸이 (\d+)칸/)).toBe(p.correctAnswer as number);
+      expect(told(/뺀 칸이 (\d+)칸/)).toBe(counts(p.question)[1] / 1000);
+      expect(labels.join()).not.toContain('색칠');
+    } else {
+      expect(p.hint).toContain('색칠한 칸을 세어');
+      expect(p.hint).not.toContain('×');
+      expect(labels.join()).not.toMatch(/남은|뺀/);
+    }
+  }
+  expect(drawn).toBeGreaterThan(100);
+});
+
 test('the grid draws 100 equal squares a sheet', () => {
   const draw = (grids: Visual['grids']) =>
     renderToStaticMarkup(createElement(DecimalGridDiagram, { kind: 'decimal-grid', grids }));
@@ -332,6 +360,12 @@ test('the grid draws 100 equal squares a sheet', () => {
   expect(sheets.map((s) => s.match(/<path/g)?.length)).toEqual([5, 23]);
   expect(html).toContain('뺀 칸');
   expect(html).not.toContain('더 색칠한 칸');
+  expect(html).toContain('100칸 중 남은 칸이 95칸, ×표로 뺀 칸이 5칸인 모눈');
+  expect(html).toContain('100칸 중 ×표로 뺀 칸이 23칸인 모눈');
+  // A sheet that keeps all of its squares next to one that does not
+  expect(draw([{ filled: 100 }, { filled: 70, crossed: 40 }])).toContain(
+    '100칸 중 남은 칸이 100칸인 모눈',
+  );
   expect(draw([{ filled: 35 }])).toContain('100칸 중 35칸을 색칠한 모눈');
   // Nothing to tell apart, so no key
   expect(draw([{ filled: 35 }])).not.toContain('<ul');
