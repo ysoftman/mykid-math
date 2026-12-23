@@ -138,12 +138,14 @@ interface Move {
   how: string;
   // 밀기, 밀었, 민
   forms: readonly [name: string, past: string, done: string];
+  // One square in the direction of a slide
+  by?: Point;
 }
 const SLIDE = ['밀기', '밀었', '민'] as const;
 const FLIP = ['뒤집기', '뒤집었', '뒤집은'] as const;
 const TURN = ['돌리기', '돌렸', '돌린'] as const;
 
-const slides = DIRECTIONS.map((d): Move => ({ pose: 'same', how: d.to, forms: SLIDE }));
+const slides = DIRECTIONS.map((d): Move => ({ pose: 'same', how: d.to, forms: SLIDE, by: d.by }));
 const flips = DIRECTIONS.map(
   (d): Move => ({ pose: d.by[0] ? 'flipX' : 'flipY', how: d.to, forms: FLIP }),
 );
@@ -156,7 +158,9 @@ const turns = (...angles: number[]) =>
   angles.flatMap((angle) => [turn(CLOCK, angle), turn(COUNTER, angle)]);
 
 const nameOf = (m: Move) => `${m.how} ${m.forms[0]}`;
-const doneOf = (m: Move) => (m.pose === 'same' ? '처음 도형을 민 것' : `${m.how} ${m.forms[2]} 것`);
+// Among the choices the figure of a slide stays in its place, so it is not called a slide
+const doneOf = (m: Move) =>
+  m.pose === 'same' ? '처음 도형과 똑같은 것' : `${m.how} ${m.forms[2]} 것`;
 
 export const CHANGES: Record<Pose, string> = {
   same: '모양과 방향은 그대로이고 위치만 바뀌어요.',
@@ -270,17 +274,28 @@ function nameTheMove(difficulty: Difficulty): Draft {
       : threeMoves([], [...flips, ...turns(90, 180)]);
   const move = pickOne(choices);
   const at = choices.indexOf(move);
+  // A slide is seen by the place in the grid: from one square before the middle to one after it
+  const [dx, dy] = move.by ?? [0, 0];
   return {
     subtopic: '이동 방법 알아보기',
     question: `처음 도형을 한 번 이동했습니다. 어떻게 이동했나요?${lines(choices.map(nameOf))}`,
     visual: grid(
-      { title: '처음 도형', size: [N, N], before: figure },
-      { title: '이동한 도형', size: [N, N], figure: posed(figure, move.pose, N) },
+      { title: '처음 도형', size: [N, N], before: shift(figure, -dx, -dy) },
+      {
+        title: '이동한 도형',
+        size: [N, N],
+        figure: shift(posed(figure, move.pose, N), dx, dy),
+      },
     ),
     hint: '모양이 그대로인지, 왼쪽과 오른쪽이나 위쪽과 아래쪽이 바뀌었는지, 방향이 돌아갔는지 살펴보세요.',
     correctAnswer: at + 1,
     explanations: steps(
-      ['두 도형 비교하기', CHANGES[move.pose]],
+      [
+        '두 도형 비교하기',
+        move.by
+          ? `모눈에서 도형의 위치를 비교하면 ${move.how} 2칸 옮겨 갔어요. 모양과 방향은 그대로예요.`
+          : CHANGES[move.pose],
+      ],
       ['이동 방법 고르기', `이렇게 바뀌는 방법은 ${nameOf(move)}이므로 답은 ${at + 1}번이에요.`],
     ),
   };
@@ -655,7 +670,12 @@ function patternRule(): Draft {
     hint: '1번째 모양과 2번째 모양을 비교하고, 다음 모양도 같은 방법으로 바뀌는지 확인해 보세요.',
     correctAnswer: answer,
     explanations: steps(
-      ['이웃한 두 모양 비교하기', `다음 모양으로 갈 때마다 ${CHANGES[move.pose]}`],
+      [
+        '이웃한 두 모양 비교하기',
+        move.by
+          ? `모양과 방향은 그대로예요. 1번째 모양을 ${move.how} 밀면 2번째 모양의 자리에 와요.`
+          : `다음 모양으로 갈 때마다 ${CHANGES[move.pose]}`,
+      ],
       ['규칙 고르기', `${nameOf(move)}를 반복한 무늬이므로 답은 ${answer}번이에요.`],
     ),
   };
