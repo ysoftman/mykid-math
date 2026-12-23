@@ -117,6 +117,9 @@ function FigureMoves() {
   const figure = SMALL_FIGURES[index].map(([x, y]): Point => [x + HOME, y + HOME]);
   const { origin, to } = transformOf(move);
 
+  const stop = () => {
+    for (const running of moving.current?.getAnimations() ?? []) running.cancel();
+  };
   // Plays the move from the first place, also when the same button is pressed again
   const play = (change: Partial<Move>) => {
     const next = { ...move, ...change };
@@ -124,7 +127,7 @@ function FigureMoves() {
     setMove(next);
     const el = moving.current;
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    for (const running of el.getAnimations()) running.cancel();
+    stop();
     const css = transformOf(next);
     el.animate(
       [
@@ -266,7 +269,10 @@ function FigureMoves() {
                 min={1}
                 max={FARTHEST}
                 value={move.squares}
-                onChange={(e) => setMove({ ...move, squares: Number(e.target.value) })}
+                onChange={(e) => {
+                  stop();
+                  setMove({ ...move, squares: Number(e.target.value) });
+                }}
                 className="w-full cursor-pointer accent-fuchsia-600"
               />
             </label>
