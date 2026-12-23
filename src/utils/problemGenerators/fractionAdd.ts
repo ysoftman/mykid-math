@@ -37,9 +37,10 @@ export function fractionBars(
 }
 
 // 약분 comes in grade 5, so a result is a whole number or a fraction that is already in lowest terms
-const isPlain = (cells: number, den: number) =>
-  cells > 0 && (cells % den === 0 || gcd(cells, den) === 1);
 const isFraction = (cells: number, den: number) => cells > 0 && gcd(cells, den) === 1;
+// Dropping the fractions that need 약분 leaves too many whole numbers, so most of those are drawn again
+const isPlain = (cells: number, den: number) =>
+  isFraction(cells, den) || (cells > 0 && cells % den === 0 && Math.random() < 0.25);
 
 // Draws the numbers again until they fit
 function draw<T>(make: () => T, fits: (numbers: T) => boolean): T {

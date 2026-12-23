@@ -202,6 +202,36 @@ test.each(DIFFICULTIES)('%s answers match an independent calculation', (difficul
   }
 });
 
+// The answer box has one field for a whole number and two for a fraction, so it tells them apart
+test('a whole number is the answer now and then, far from half of the time', () => {
+  const CAN_BE_WHOLE: Record<Difficulty, string[]> = {
+    easy: ['분모가 같은 진분수의 덧셈', '리본 잇기'],
+    medium: ['분모가 같은 대분수의 뺄셈', '무게 비교'],
+    hard: ['받아올림이 있는 대분수의 덧셈', '대분수와 가분수의 계산'],
+  };
+  for (const difficulty of DIFFICULTIES) {
+    const all: Record<string, number> = {};
+    const whole: Record<string, number> = {};
+    for (let i = 0; i < RUNS * 10; i++) {
+      const p = generateFractionAddProblem(difficulty);
+      if (p.subtopic === CHOICE || p.subtopic === '1을 두 분수로 가르기') continue;
+      const type = p.context ?? p.subtopic;
+      all[type] = (all[type] ?? 0) + 1;
+      if (p.answerType === 'number' && !/자연수 부분은|분자는/.test(p.question)) {
+        whole[type] = (whole[type] ?? 0) + 1;
+      }
+    }
+    for (const type of Object.keys(all)) {
+      const share = (whole[type] ?? 0) / all[type];
+      expect([type, share, share < 0.25]).toEqual([type, share, true]);
+    }
+    for (const type of CAN_BE_WHOLE[difficulty]) {
+      const share = (whole[type] ?? 0) / all[type];
+      expect([type, share, share > 0.03]).toEqual([type, share, true]);
+    }
+  }
+});
+
 test('regrouping happens exactly where the type says so', () => {
   for (let i = 0; i < RUNS; i++) {
     for (const difficulty of ['medium', 'hard'] as const) {
