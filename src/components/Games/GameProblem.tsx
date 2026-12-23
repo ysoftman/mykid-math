@@ -36,10 +36,13 @@ export const GameProblem: React.FC<GameProblemProps> = ({
   const [fracNum, setFracNum] = useState('');
   const [fracDen, setFracDen] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
-  const inputBoxRef = useRef<HTMLDivElement>(null);
+  const answerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!disabled) inputBoxRef.current?.querySelector('input')?.focus();
+    if (disabled) return;
+    answerRef.current?.querySelector('input')?.focus();
+    // The focus brings only the first input in sight, not the denominator or the status, nor clear of the menu
+    answerRef.current?.scrollIntoView({ block: 'nearest' });
   }, [disabled]);
 
   const handleSubmit = () => {
@@ -85,10 +88,13 @@ export const GameProblem: React.FC<GameProblemProps> = ({
       </h3>
       {problem.visual && <ProblemDiagram visual={problem.visual} />}
 
-      <div className={`min-w-0 ${spacing}`}>
+      {/* The scroll margins keep it clear of the sticky menu and off the edge of a phone keyboard */}
+      <div
+        ref={answerRef}
+        className={`min-w-0 scroll-mt-36 scroll-mb-3 lg:scroll-mt-20 ${spacing}`}
+      >
         {status}
         <div
-          ref={inputBoxRef}
           onKeyDown={(e) => {
             if (e.key === 'Enter') handleSubmit();
           }}
