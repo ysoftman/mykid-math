@@ -83,7 +83,8 @@ export const BossBattle: React.FC<BossBattleProps> = ({
   const [hearts, setHearts] = useState(START_HEARTS);
   const [missed, setMissed] = useState<Problem | null>(null);
   const [lastHit, setLastHit] = useState(false);
-  // An unused shield stays on for the next battle.
+  // An unused shield stays on for the next battle. It is taken from the items only when it blocks,
+  // so leaving the game with one on does not lose it.
   const [shieldOn, setShieldOn] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const problemBoxRef = useRef<HTMLDivElement>(null);
@@ -121,7 +122,7 @@ export const BossBattle: React.FC<BossBattleProps> = ({
   };
 
   const handleShield = () => {
-    if (shieldOn || !consumePowerUp('shield')) return;
+    if (shieldOn || shields <= 0) return;
     sound.playItem();
     setShieldOn(true);
     afterPowerUp();
@@ -147,10 +148,14 @@ export const BossBattle: React.FC<BossBattleProps> = ({
     }
     setLastHit(false);
     setMissed(problem);
-    setBlocked(shieldOn);
+    const isBlocked = shieldOn && consumePowerUp('shield');
+    setBlocked(isBlocked);
     if (shieldOn) {
-      sound.playWrong();
       setShieldOn(false);
+      onStatsChanged();
+    }
+    if (isBlocked) {
+      sound.playWrong();
       return;
     }
     setHearts(hearts - 1);
@@ -368,7 +373,13 @@ export const BossBattle: React.FC<BossBattleProps> = ({
           onUse={handleHeartRecover}
           disabled={hearts >= MAX_HEARTS}
         />
-        <PowerUpButton id="shield" count={shields} onUse={handleShield} disabled={shieldOn} />
+        {/* The one that is on no longer counts as left */}
+        <PowerUpButton
+          id="shield"
+          count={Math.max(0, shields - (shieldOn ? 1 : 0))}
+          onUse={handleShield}
+          disabled={shieldOn}
+        />
       </div>
 
       {missed ? (
