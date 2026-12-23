@@ -331,14 +331,14 @@ export const CircleLab: React.FC = () => {
           onChange={setSlices}
         />
 
-        {/* On a tablet the columns are as wide as the two viewBoxes, so 1cm is equally long in both pictures */}
-        <div className="grid grid-cols-1 items-center gap-4 rounded-2xl bg-slate-900 p-4 text-center text-white sm:grid-cols-[2fr_3fr] tablet:grid-cols-[132fr_250fr]">
+        {/* The pictures are as wide as their viewBoxes, 132 to 250, so 1cm is equally long in both */}
+        <div className="grid grid-cols-1 items-center gap-4 rounded-2xl bg-slate-900 p-4 text-center text-white sm:grid-cols-[132fr_250fr]">
           <figure className="min-w-0">
             <svg
               viewBox="-66 -66 132 132"
               role="img"
               aria-label={`반지름이 ${radius}cm인 원을 ${slices}등분한 그림`}
-              className="mx-auto w-full max-w-44 tablet:max-w-none"
+              className="mx-auto w-[52.8%] sm:w-full"
             >
               {/* The white behind the slices shows through as lines that narrow toward the center,
                   so many thin slices keep their color there */}
