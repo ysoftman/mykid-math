@@ -38,7 +38,7 @@ export function checkAnswer(problem: Problem, input: string): AnswerResult {
 
 // 약분 is taught in grade 5, so grade 4 is told to keep the denominator of the question instead
 export const isBeforeReducing = (problem: Problem) => problem.topicId === 'fractionAdd';
-export const PLAIN_FRACTION_GUIDE = '계산한 분수를 그대로 적어요.';
+export const PLAIN_FRACTION_GUIDE = '분모는 그대로 두고, 1보다 크면 가분수로 적어요.';
 export const PLAIN_FRACTION_NOTICE = '값은 맞았어요! 문제에 나온 분모를 그대로 써서 적어 보세요.';
 
 export function formatAnswer(problem: Problem): string {

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Problem, TopicId } from '../../types/math';
+import { PLAIN_FRACTION_GUIDE } from '../../utils/answer';
 import { GameProblem } from './GameProblem';
 
 const guideOf = (topicId: TopicId) => {
@@ -21,6 +22,6 @@ const guideOf = (topicId: TopicId) => {
 
 test('only units after 약분 ask for a fraction in lowest terms', () => {
   expect(guideOf('fractions')).toContain('기약분수로 적어요');
-  expect(guideOf('fractionAdd')).toContain('계산한 분수를 그대로 적어요');
+  expect(guideOf('fractionAdd')).toContain(PLAIN_FRACTION_GUIDE);
   expect(guideOf('fractionAdd')).not.toMatch(/기약분수|약분/);
 });
