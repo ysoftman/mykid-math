@@ -298,6 +298,125 @@ test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficu
   }
 });
 
+const stepOf = (p: Problem, title: string) =>
+  plain(p.explanations.find((e) => e.title.endsWith(`: ${title}`))?.content ?? '');
+// true for words of getting larger, false for words of getting smaller
+function larger(words: string): boolean {
+  const up = /커|큰|배/.test(words);
+  if (up === /작|나[누눈눌]/.test(words)) throw new Error(`no single direction in "${words}"`);
+  return up;
+}
+
+test('the reason for the number in □ goes the way the numbers of the equation go', () => {
+  const found = new Set<string>();
+  for (let i = 0; i < 6000; i++) {
+    const p = generateRelationsProblem(DIFFICULTIES[i % 3]);
+    const reason = stepOf(p, '□ 안의 수 구하기');
+    const compared = stepOf(p, '같은 자리의 수 비교하기');
+    if (!compared) continue;
+    const texts = [p.question, ...p.explanations.map((e) => e.content)].map(plain);
+    // "옳지 않은 식 고치기" asks for the last number of its equation
+    const equation = p.subtopic.includes('고치기')
+      ? equationsOf(texts[0])[0].replace(/\d+$/, '□')
+      : (texts.flatMap(equationsOf).find((e) => e.includes('□')) ?? '');
+    const [a, op, b, , c, , d] = equation.split(' ');
+    // The number next to □, and the one in its place on the other side
+    const [known, match] = { [a]: [b, d], [b]: [a, c], [c]: [d, b], [d]: [c, a] }['□'].map(Number);
+    const grew = known > match;
+    try {
+      expect(numbers(compared).slice(0, 2)).toEqual([known, match]);
+      expect(larger(compared)).toBe(grew);
+      if (op === '-') {
+        expect(reason).toContain('똑같이 커지거나 똑같이 작아져야');
+      } else {
+        const [, one, other] = reason.match(/한 수[가를] (.+?) 다른 수는 (.+?)요\./) ?? [];
+        expect([larger(one), larger(other)]).toEqual([grew, !grew]);
+      }
+      const result = reason.match(/□는 \d+보다 \d+만큼 (\S+) 수/)?.[1];
+      if (op !== '×') expect(larger(result ?? '')).toBe(op === '+' ? !grew : grew);
+    } catch (e) {
+      throw new Error(`${equation}: ${compared} ${reason}\n${e}`);
+    }
+    found.add(`${op} ${grew}`);
+  }
+  expect(found.size).toBe(6);
+});
+
+test('the rule of a calculation array says how its numbers change and why', () => {
+  const found = new Set<string>();
+  for (let i = 0; i < 6000; i++) {
+    const p = generateRelationsProblem(i % 2 ? 'easy' : 'medium');
+    if (!/^(계산식의 배열에서|다음에 이어질)/.test(p.subtopic)) continue;
+    const shown = equationsOf(plain(p.question)).slice(0, 3);
+    const rows = shown.map(numbers);
+    if (rows.some((r) => r.length !== 3)) continue; // a sum that gets longer
+    const op = shown[0].split(' ')[1];
+    const rule = stepOf(p, '규칙 찾기');
+    const columns = [0, 1, 2].map((c) => rows.map((r) => r[c]));
+    const steady = columns.map((c) => new Set(c).size === 1);
+    // Adding the same amount to both numbers says nothing about a product or a quotient
+    const byTimes = '×÷'.includes(op) && !steady[0] && !steady[1];
+    try {
+      if (byTimes) {
+        expect(rule).not.toMatch(/\d씩/);
+        expect(rule).toContain('항상 같아요');
+        expect(steady[2]).toBe(true);
+      }
+      if (byTimes && op === '÷') {
+        const factors = [2, 3, 4];
+        expect(rule).toContain('똑같이');
+        expect([...rule.matchAll(/(\d+)배/g)].map((m) => Number(m[1]))).toEqual(factors);
+        for (const c of columns.slice(0, 2)) {
+          expect(c.slice(1)).toEqual(factors.slice(0, 2).map((f) => c[0] * f));
+        }
+      } else if (byTimes) {
+        expect(rule).toMatch(/앞의 수는 2배.*뒤의 수는 2로 나눈/);
+        for (const [x, y] of rows.slice(1).map((r, j) => [r[0] / rows[j][0], rows[j][1] / r[1]])) {
+          expect([x, y]).toEqual([2, 2]);
+        }
+      } else {
+        ['앞의 수는', '뒤의 수는', '계산 결과는'].forEach((name, c) => {
+          const said = rule.split(name)[1].match(/^ (?:그대로|항상 같|(\d+)씩 (커|작))/);
+          const step = Number(said?.[1] ?? 0) * (said?.[2] === '작' ? -1 : 1);
+          expect(said).not.toBeNull();
+          expect(columns[c]).toEqual([0, 1, 2].map((j) => columns[c][0] + step * j));
+        });
+      }
+    } catch (e) {
+      throw new Error(`${p.question}: ${rule}\n${e}`);
+    }
+    found.add(`${op} ${byTimes}`);
+  }
+  expect([...found].sort()).toEqual(['+ false', '- false', '× false', '× true', '÷ true']);
+});
+
+test('the hint for guessing a result names a number that gets longer', () => {
+  const found = new Set<string>();
+  for (let i = 0; i < 6000; i++) {
+    const p = generateRelationsProblem('hard');
+    if (p.subtopic !== '계산 결과 추측하기') continue;
+    const question = plain(p.question);
+    const products = question.match(/\d+ × \d+/g) ?? [];
+    expect(products).toHaveLength(4);
+    // How many digits each of the two numbers gains from row to row
+    const [first, second] = [0, 1].map((side) => {
+      const lengths = products.map((x) => x.split(' × ')[side].length);
+      return lengths.slice(1).map((n, j) => n - lengths[j]);
+    });
+    const [one, two] = [p.hint.includes('곱해지는 수'), p.hint.includes('곱하는 수')];
+    try {
+      expect(one || two).toBe(true);
+      if (one) expect(first).toEqual([1, 1, 1]);
+      if (two) expect(second).toEqual([1, 1, 1]);
+    } catch (e) {
+      throw new Error(`${question}: ${p.hint}\n${e}`);
+    }
+    found.add(String(second));
+  }
+  // Both kinds: only the first number gets longer, or both do
+  expect([...found].sort()).toEqual(['0,0,0', '1,1,1']);
+});
+
 test('right and wrong equations come as the first, second and third choice', () => {
   const found = new Set<string>();
   for (let i = 0; i < 1500; i++) {

@@ -119,7 +119,7 @@ function solveEqual({ op, left, right }: Pair, hidden: number): Step[] {
       '□ 안의 수 구하기',
       `${
         op === '+'
-          ? '더한 값이 같으려면 한 수가 커진 만큼 다른 수는 작아져야 해요.'
+          ? `더한 값이 같으려면 한 수가 ${grew ? '커진 만큼 다른 수는 작아져야' : '작아진 만큼 다른 수는 커져야'} 해요.`
           : '뺀 값이 같으려면 앞의 수와 빼는 수가 똑같이 커지거나 똑같이 작아져야 해요.'
       } □는 ${twin}보다 ${gap}만큼 ${up ? '큰' : '작은'} 수이므로 ${twin} ${up ? '+' : '-'} ${gap} = ${answer}`,
     ],
@@ -427,14 +427,24 @@ function rowsArray(kinds: (() => Rows)[]): CalcRows {
     if (Math.min(...numbers) < 2 || Math.max(...numbers) > 200 || seen.includes(answer)) continue;
     const step = askResult ? change : rows.delta[1];
     const before = askResult ? sizes[2] : all[2][1];
+    // Both numbers of a division grow, but the quotient stays because they grow by the same factor
+    const texts =
+      rows.op === '÷'
+        ? {
+            rule: '첫째 식과 비교하면 나누어지는 수와 나누는 수가 똑같이 2배, 3배, 4배가 돼요. 그래서 몫은 항상 같아요.',
+            last: `나누는 수는 ${rows.start[1]}의 4배이므로 ${rows.start[1]} × 4 = ${answer}`,
+          }
+        : {
+            rule: trend(...rows.delta, change),
+            last: `${before} ${step > 0 ? '+' : '-'} ${Math.abs(step)} = ${answer}`,
+          };
     return {
       shown: [
         ...times(3, (i) => `${expr(rows.op, all[i])} = ${sizes[i]}`),
         askResult ? `${expr(rows.op, all[3])} = □` : `${expr(rows.op, [a, '□'])} = ${sizes[3]}`,
       ],
       answer,
-      rule: trend(...rows.delta, change),
-      last: `${before} ${step > 0 ? '+' : '-'} ${Math.abs(step)} = ${answer}`,
+      ...texts,
     };
   }
 }
@@ -1122,7 +1132,7 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
     ...base,
     subtopic: '계산 결과 추측하기',
     question: `계산식의 배열에서 규칙을 찾아보세요. ${list(rows.map(([x, y]) => `${x} × ${y} = ${Number(x) * Number(y)}`))}입니다. 규칙에 따라 추측하면 ${nextText}의 ${ask}`,
-    hint: '직접 계산하지 않아도 돼요. 곱하는 수의 자리가 하나씩 늘어날 때 계산 결과의 모양이 어떻게 바뀌는지 살펴보세요.',
+    hint: '직접 계산하지 않아도 돼요. 곱해지는 수의 자리가 하나씩 늘어날 때 계산 결과의 모양이 어떻게 바뀌는지 살펴보세요.',
     correctAnswer: answer,
     explanations: steps(['규칙 찾기', look], ['계산 결과 추측하기', last]),
   };
