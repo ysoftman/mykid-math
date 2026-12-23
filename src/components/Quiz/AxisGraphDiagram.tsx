@@ -2,7 +2,7 @@ import type { CSSProperties, MouseEvent } from 'react';
 import type { ProblemVisual } from '../../types/math';
 
 type Props = Extract<ProblemVisual, { kind: 'axis-graph' }> & {
-  // Called with the item and the grid line nearest to a press on the graph, so a lab can change the value there
+  // Called with the item and the grid line nearest to a press on the squares, so a lab can change the value there
   onPick?: (index: number, value: number) => void;
 };
 
@@ -20,6 +20,8 @@ const BREAK = 20;
 const TABLET_HEIGHT = 22.6;
 // Longest line of an item name beside a bar that lies down
 const SIDE_ROOM = 60;
+// How far past the first and the last grid line a press still counts. The names start 5 away
+const PRESS_EDGE = 4;
 
 // Steps such as 0.1 add up to 130.29999999999998
 const tidy = (n: number) => Math.round(n * 1000) / 1000;
@@ -142,8 +144,10 @@ export function AxisGraphDiagram({
     const y = ((e.clientY - box.top) / box.height) * height;
     const index = Math.floor((horizontal ? y - top : x - left) / slot);
     if (index < 0 || index >= items.length) return;
-    const along = Math.round(((horizontal ? x - left : bottom - y) - cut) / cell);
-    onPick?.(index, ticks[clamp(along, 0, count)]);
+    const along = (horizontal ? x - left : bottom - y) - cut;
+    // On a name, a number or the wave line, where there is no value to pick
+    if (along < -PRESS_EDGE || along > count * cell + PRESS_EDGE) return;
+    onPick?.(index, ticks[clamp(Math.round(along / cell), 0, count)]);
   };
 
   return (
