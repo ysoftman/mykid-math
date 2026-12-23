@@ -79,6 +79,9 @@ const Slider: React.FC<{
       <span>{shown}</span>
     </span>
     <input
+      // The browser raises a 0 by itself when min goes up to 1, and React, not knowing, would then ignore a
+      // drag back to 0. A new min starts a new input.
+      key={min}
       type="range"
       min={min}
       max={max}
