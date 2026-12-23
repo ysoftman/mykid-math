@@ -81,6 +81,8 @@ export interface FigureShape {
   equalSides?: number[][];
   // 대각선 as pairs of corners
   diagonals?: [number, number][];
+  // Named points that are no corners, such as the one where two 대각선 cross
+  dots?: { at: [number, number]; name: string }[];
   // The number of sides is asked, so the description for a screen reader leaves it out
   asksSides?: boolean;
   // Other straight lines with an optional name or length at one end or the middle

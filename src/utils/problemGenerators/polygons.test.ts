@@ -334,9 +334,10 @@ const SOLVERS: Record<string, (problem: Problem) => number> = {
   },
   '사각형의 대각선의 길이': (problem) => {
     const { question } = problem;
-    const [{ points, sides }] = shapesOf(problem);
+    const [{ points, sides, dots }] = shapesOf(problem);
     const [a, b, c, d] = points;
     const o: Point = [0, 0];
+    expect(dots).toEqual([{ at: o, name: 'ㅇ' }]);
     // The picture is drawn in cm, so every length can be measured in it
     expect(near(dist(a, o), dist(c, o)) && near(dist(b, o), dist(d, o))).toBe(true);
     const given = [...question.matchAll(/(?:선분|변) (..)의 길이가 (\d+)cm/g)];

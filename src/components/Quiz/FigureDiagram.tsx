@@ -463,14 +463,23 @@ function place(
     return !put(text, inside, { free: true, corner: at });
   });
 
-  const named = [...(shape.names ?? '')].flatMap((text, i) =>
-    points[i] ? [{ text, at: points[i], i }] : [],
-  );
+  const named = [
+    ...[...(shape.names ?? '')].flatMap((text, i) =>
+      points[i] ? [{ text, at: points[i], i }] : [],
+    ),
+    ...(shape.dots ?? []).map(({ at, name }) => ({ text: name, at: flip(at), i: n })),
+  ];
   const writeName = ({ text, at, i }: (typeof named)[number]) => {
     // A corner passed twice, as in two angles side by side, is named once
     if (named.some((other) => other.i < i && same(other.at, at))) return;
+    const isDot = i === n;
     const around = segments
-      .flatMap(([a, b]) => (same(a, at) ? [toward(a, b)] : same(b, at) ? [toward(b, a)] : []))
+      .flatMap(([a, b]) => {
+        if (same(a, at)) return [toward(a, b)];
+        if (same(b, at)) return [toward(b, a)];
+        // Lines pass through a point that is no corner
+        return isDot && toSegment(at, a, b) < 0.01 ? [toward(at, a), toward(at, b)] : [];
+      })
       .map(angleOf)
       .toSorted((a, b) => a - b);
     // Into the widest gap between the lines that meet here
@@ -487,15 +496,19 @@ function place(
       () => {
         const spots: Spot[] = [];
         for (let turn = 0; turn < 2.6; turn += 0.2)
-          for (const angle of turn ? [away + turn, away - turn] : [away])
-            for (let t = 9; t < 40; t += 1.5) {
+          for (const angle of turn ? [away + turn, away - turn] : [away]) {
+            // The name of a point inside the shape stays inside, as near as it can
+            const far = isDot ? room(at, polar(angle), outline) : 40;
+            for (let t = 9; t < Math.min(40, far); t += 1.5) {
               const [x, y] = add(at, polar(angle), t);
               // Next to the 각도기 a name goes above or below, where it needs no extra width
-              spots.push({ x, y, cost: t + turn * 8 + beyond(x) });
+              spots.push({ x, y, cost: t + turn * (isDot ? 1 : 8) + beyond(x) });
             }
+          }
         return spots;
       },
-      { size: font + 2 },
+      // The gaps between two 대각선 of a narrow shape leave less room than the outside of a corner
+      { size: isDot ? font : font + 2 },
     );
   };
   if (order === 'names') named.forEach(writeName);
@@ -840,9 +853,13 @@ function describe(shape: FigureShape, grid: boolean) {
         `길이가 같다는 표시가 있는 ${names.length ? group.map(side).join(', ') : `변 ${group.length}개`}`,
     ),
     ...(shape.diagonals ?? []).map(([a, b]) => `대각선${name(a, b)}`),
-    ...lines.map(
-      ({ text, dashed }) => `${dashed ? '점선' : '선'}${text ? ` ${spoken(text)}` : ''}`,
-    ),
+    ...(shape.dots ?? []).map((dot) => `점 ${dot.name}`),
+    ...lines.map(({ text, textAt, dashed }) => {
+      const kind = dashed ? '점선' : '선';
+      // With textAt it is the name of the point where the line ends
+      if (text && textAt === 'end') return `점 ${text}까지 그은 ${kind}`;
+      return `${kind}${text ? ` ${spoken(text)}` : ''}`;
+    }),
     shape.rightMarks?.length && `두 선이 만나는 곳의 직각 표시 ${shape.rightMarks.length}개`,
     shape.protractor !== undefined && `각도기의 0°를 ${side(shape.protractor)}에 맞춤`,
   ].filter(Boolean);

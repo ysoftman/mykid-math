@@ -1227,24 +1227,23 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       const below = randomInt(4, 16);
       // cos of the angle at the crossing, across from the side below it
       const cos = (right ** 2 + left ** 2 - below ** 2) / (2 * right * left);
+      // Neither so narrow nor so flat that the name of the crossing finds no room inside
+      if (Math.max(right, left) >= Math.min(right, left) * 1.8) continue;
       if (name === '마름모') {
-        if (right === left || Math.max(right, left) > Math.min(right, left) * 2) continue;
+        if (right === left) continue;
       } else {
-        // Neither so narrow nor so flat that the name of the crossing finds no room inside
         const tall = (right * left * Math.sqrt(Math.max(0, 1 - cos ** 2))) / below;
         if (cos > 0.6 || Math.abs(cos) < 0.25 || tall < below * 0.28) continue;
       }
       if (name === '평행사변형' && Math.abs(right - left) < 2) continue;
       const { points } =
         name === '마름모' ? rhombus(right, left) : quadFromHalves(name, right, left, below);
-      // Toward the wider gap between the diagonals, where the name of their crossing has room
-      const aside: Point = cos < 0 ? [0, -0.01] : [0.01, 0];
       const visual = figure({
         points,
         names: 'ㄱㄴㄷㄹ',
         sides: triangle ? [null, cm(below)] : undefined,
         diagonals: diagonalsOf(4),
-        lines: [{ from: [0, 0], to: aside, text: 'ㅇ', textAt: 'end' }],
+        dots: [{ at: [0, 0], name: 'ㅇ' }],
       });
       const sameLength = name === '직사각형';
       const property: Step = [

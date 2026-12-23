@@ -347,6 +347,24 @@ test('그림 설명은 변의 수를 묻는 도형의 변의 수를 말하지 �
   expect(label).toBe('변의 수를 세어 볼 도형');
 });
 
+test('꼭짓점이 아닌 점의 이름도 점으로 말한다', () => {
+  const quad: FigureShape = { points: FIGURES.마름모, names: 'ㄱㄴㄷㄹ' };
+  const [crossing, end] = draw([
+    {
+      ...quad,
+      diagonals: [
+        [0, 2],
+        [1, 3],
+      ],
+      dots: [{ at: [0, 0], name: 'ㅇ' }],
+    },
+    { ...quad, lines: [{ from: [0, 3], to: [0, 0], text: 'ㅁ', textAt: 'end' }] },
+  ]);
+  const start = '변이 4개인 도형, 꼭짓점 ㄱ, ㄴ, ㄷ, ㄹ';
+  expect(crossing.label).toBe(`${start}, 대각선 ㄱㄷ, 대각선 ㄴㄹ, 점 ㅇ`);
+  expect(end.label).toBe(`${start}, 점 ㅁ까지 그은 선`);
+});
+
 test('한 점에서 나란한 두 각은 이름을 한 번만 쓴다', () => {
   const [{ labels, label }] = draw([
     {
@@ -839,6 +857,59 @@ test('직선의 이름은 제 직선에 가장 가깝고 다른 직선의 연장
     names += count;
   });
   expect(names).toBeGreaterThan(200);
+});
+
+test('두 대각선이 만나는 점의 이름은 대각선에 닿지 않고 꼭짓점보다 그 점에 가깝다', () => {
+  const check = (figure: Props, about: string) => {
+    const [{ labels, tags, outline }] = draw(figure.shapes);
+    const label = labels.find(({ text }) => text === 'ㅇ');
+    if (!label) throw new Error(`no name: ${about}`);
+    const ink = inkOf(label);
+    const diagonals = tags
+      .filter(({ tag }) => tag === 'line')
+      .map(
+        ({ rest }): Segment => [
+          [num(rest, 'x1'), num(rest, 'y1')],
+          [num(rest, 'x2'), num(rest, 'y2')],
+        ],
+      );
+    expect(diagonals, about).toHaveLength(2);
+    // The lines are 2 thick
+    for (const line of diagonals) expect(gapTo(ink, line), about).toBeGreaterThan(1.5);
+    const middle: Point = [(ink.x0 + ink.x1) / 2, (ink.y0 + ink.y1) / 2];
+    const [a, , c] = pointsOf(outline[0].rest);
+    const away = length(middle, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]);
+    for (const corner of pointsOf(outline[0].rest))
+      expect(length(middle, corner), about).toBeGreaterThan(away);
+    expect(away, about).toBeLessThan(26);
+  };
+  let names = 0;
+  eachFigure(['polygons'], 20261227, (figure, about) => {
+    if (!about.startsWith('사각형의 대각선의 길이')) return;
+    check(figure, about);
+    names++;
+  });
+  expect(names).toBeGreaterThan(10);
+  // Every narrow 마름모 of the generator, where the name once stood on a 대각선
+  for (let tall = 4; tall <= 12; tall++)
+    for (let wide = 4; wide <= 12; wide++) {
+      if (tall === wide || Math.max(tall, wide) >= Math.min(tall, wide) * 1.8) continue;
+      const shape: FigureShape = {
+        points: [
+          [0, tall],
+          [-wide, 0],
+          [0, -tall],
+          [wide, 0],
+        ],
+        names: 'ㄱㄴㄷㄹ',
+        diagonals: [
+          [0, 2],
+          [1, 3],
+        ],
+        dots: [{ at: [0, 0], name: 'ㅇ' }],
+      };
+      check({ kind: 'figure', shapes: [shape] }, `${tall}, ${wide}`);
+    }
 });
 
 // Sizes of angles in closed shapes that stand nearer to another corner or its mark, and how many there are
