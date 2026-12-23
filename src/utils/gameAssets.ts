@@ -10,6 +10,8 @@
 // topic-decimal-mul, topic-solids, topic-averages, dm-*, so-* and av-* come from "Cute Math Learning Sticker Sheet.png"
 // The topic-* images of grade 4 come from the grade 4 unit icon sheet, except topic-fraction-add, which is drawn
 // with code because its six slices have to be equal
+// boss-dragon, boss-dino, boss-oni, boss-robot, boss-zombie and the bosses of grade 4 (boss-treasure, boss-goblin,
+// boss-triangle, boss-chocolate, boss-glutton, boss-shapes, boss-bolt) come from the boss sheet
 
 import appLogo from '../assets/game/app-logo.webp';
 import arrowLeft from '../assets/game/arrow-left.webp';
@@ -35,12 +37,19 @@ import blStack from '../assets/game/bl-stack.webp';
 import blViews from '../assets/game/bl-views.webp';
 import bossBarrel from '../assets/game/boss-barrel.webp';
 import bossBlocks from '../assets/game/boss-blocks.webp';
+import bossBolt from '../assets/game/boss-bolt.webp';
 import bossBox from '../assets/game/boss-box.webp';
+import bossChocolate from '../assets/game/boss-chocolate.webp';
 import bossDino from '../assets/game/boss-dino.webp';
 import bossDragon from '../assets/game/boss-dragon.webp';
+import bossGlutton from '../assets/game/boss-glutton.webp';
+import bossGoblin from '../assets/game/boss-goblin.webp';
 import bossKnight from '../assets/game/boss-knight.webp';
 import bossOni from '../assets/game/boss-oni.webp';
 import bossRobot from '../assets/game/boss-robot.webp';
+import bossShapes from '../assets/game/boss-shapes.webp';
+import bossTreasure from '../assets/game/boss-treasure.webp';
+import bossTriangle from '../assets/game/boss-triangle.webp';
 import bossWheel from '../assets/game/boss-wheel.webp';
 import bossZombie from '../assets/game/boss-zombie.webp';
 import coinChest from '../assets/game/coin-chest.webp';
@@ -319,6 +328,13 @@ export const GAME_ASSETS = {
   bossBox,
   bossWheel,
   bossBarrel,
+  bossTreasure,
+  bossGoblin,
+  bossTriangle,
+  bossChocolate,
+  bossGlutton,
+  bossShapes,
+  bossBolt,
   badgeFirstStep,
   badgeStar,
   badgeHero,
