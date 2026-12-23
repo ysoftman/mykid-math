@@ -16,7 +16,8 @@ export const cornersOf = (figure: Point[]) =>
 // Width of a grid in squares, its edges included
 const widthOf = (squares: number) => squares + (EDGE * 2) / SQUARE;
 
-// A grid whose lines run over whatever is put on it, so every square looks the same size
+// A grid whose lines run over whatever is put on it, so every square looks the same size.
+// A point on the border sticks out a little, so the drawing is only cut off 6px outside its box.
 export const MoveGrid: React.FC<{
   size: Point;
   label: string;
@@ -28,7 +29,7 @@ export const MoveGrid: React.FC<{
     viewBox={`${-EDGE} ${-EDGE} ${w * SQUARE + EDGE * 2} ${h * SQUARE + EDGE * 2}`}
     role="img"
     aria-label={label}
-    className="block w-full"
+    className="block w-full overflow-visible [clip-path:inset(-6px)]"
   >
     <rect width={w * SQUARE} height={h * SQUARE} fill="#ffffff" />
     {children}
