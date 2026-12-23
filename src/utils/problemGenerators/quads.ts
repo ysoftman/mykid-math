@@ -270,11 +270,20 @@ function parallelDistance(): Draft {
 function threeParallels(difficulty: Difficulty): Draft {
   let [upper, lower] = [0, 0];
   do [upper, lower] = [pickOne(GAPS), pickOne(GAPS)];
-  while (upper === lower || Math.max(upper, lower) > Math.min(upper, lower) * 2.5);
+  while (
+    upper === lower ||
+    Math.max(upper, lower) > Math.min(upper, lower) * 2.5 ||
+    [upper, lower].some((gap) => SLANTS[gap][0][1] === upper + lower)
+  );
   const total = upper + lower;
-  // A flat one makes the picture so wide that the lower of the two gaps has no height for a length
+  // A flat one makes the picture so wide that the lower of the two gaps has no height for a length, and one as
+  // long as the whole distance would be taken for it
   const slantFor = (gap: number) =>
-    pickOne(SLANTS[gap].filter(([across], i) => i === 0 || across < total * 0.9));
+    pickOne(
+      SLANTS[gap].filter(
+        ([across, length], i) => i === 0 || (across < total * 0.9 && length !== total),
+      ),
+    );
   const [upperSlant, lowerSlant] = [slantFor(upper), slantFor(lower)];
   const hard = difficulty === 'hard';
   const askLower = Math.random() < 0.5;
@@ -282,8 +291,7 @@ function threeParallels(difficulty: Difficulty): Draft {
   const rightMarks: FigureShape['rightMarks'] = [];
   const edge = total * 0.1;
   // From an upright segment to the middle of a slanted one, with room for a length in between
-  const apart = ([across]: Vec) =>
-    Math.max(total * (hard ? 0.45 : 0.6), (across + total * 0.4) / 2);
+  const apart = ([across]: Vec) => Math.max(total * 0.6, (across + total * 0.4) / 2);
   let width = 0;
   const upright = (x: number, top: number, bottom: number) => {
     lines.push(segment([x, top], [x, bottom], top - bottom));
@@ -294,30 +302,23 @@ function threeParallels(difficulty: Difficulty): Draft {
     lines.push(leaning(middle, between, [across, length]));
     width = Math.max(width, middle + across / 2 + edge);
   };
-  if (hard) {
-    // The length of the whole distance is written between it and the names of the lines
-    const start = total * 0.38;
-    const other = askLower ? lowerSlant : upperSlant;
-    const middle = start + apart(other);
-    upright(start, total, 0);
-    if (askLower) {
-      upright(middle, total, lower);
-      slant(middle, [lower, 0], other);
-    } else {
-      slant(middle, [total, lower], other);
-      // Away from the length of the slanted segment right above
-      upright(middle + other[0] * 0.35, lower, 0);
-    }
-  } else {
-    const middle = edge + lowerSlant[0] / 2;
+  // Both lengths of one gap. On the line in the middle they end at `edge` from the left and from the right.
+  if (!hard || askLower) {
     upright(edge, total, lower);
     slant(edge + apart(upperSlant), [total, lower], upperSlant);
+  }
+  if (!hard || !askLower) {
+    const middle = edge + lowerSlant[0] / 2;
     slant(middle, [lower, 0], lowerSlant);
     upright(middle + apart(lowerSlant), lower, 0);
   }
-  const measures: FigureShape = { points: [], lines, rightMarks };
-  // The whole distance stands at the right end, where its length is written outside the other segments
-  const placed = hard ? moved(measures, ([x, y]) => [round(width - x), y]) : measures;
+  if (hard) {
+    // The whole distance is in words, since a length beside a segment across all three lines reads as that of
+    // one part. The gap asked for has a slanted segment only, apart from the ends of the others.
+    const [across, length] = askLower ? lowerSlant : upperSlant;
+    const middle = Math.max(width / 2, edge * 2 + across / 2);
+    slant(middle, [lower, askLower ? 0 : total], [across, length]);
+  }
   const parallels = [total, lower, 0].map((y, i) => ({
     from: [0, y] as Vec,
     to: [width, y] as Vec,
@@ -329,10 +330,12 @@ function threeParallels(difficulty: Difficulty): Draft {
     : ['직선 나와 직선 다', '직선 가와 직선 나'];
   return {
     subtopic: '세 평행선 사이의 거리',
-    question: `직선 가, 직선 나, 직선 다는 서로 평행합니다. ${hard ? askedPair : '직선 가와 직선 다'} 사이의 거리는 몇 cm인가요?`,
-    visual: figure({ ...placed, lines: [...parallels, ...(placed.lines ?? [])] }),
+    question: hard
+      ? `직선 가, 직선 나, 직선 다는 서로 평행하고, 직선 가와 직선 다 사이의 거리는 ${cm(total)}입니다. ${askedPair} 사이의 거리는 몇 cm인가요?`
+      : '직선 가, 직선 나, 직선 다는 서로 평행합니다. 직선 가와 직선 다 사이의 거리는 몇 cm인가요?',
+    visual: figure({ points: [], lines: [...parallels, ...lines], rightMarks }),
     hint: hard
-      ? '직각 표시가 있는 선분의 길이만 거리예요. 직선 가와 직선 다 사이의 거리에서 알고 있는 거리를 빼 보세요.'
+      ? `직각 표시가 있는 선분의 길이만 거리예요. 그림에서 ${knownPair} 사이의 거리를 찾아 직선 가와 직선 다 사이의 거리에서 빼 보세요.`
       : '직각 표시가 있는 선분의 길이만 거리예요. 직선 가와 나 사이의 거리, 직선 나와 다 사이의 거리를 각각 찾아 더해 보세요.',
     correctAnswer: hard ? asked : total,
     explanations: hard
@@ -340,11 +343,11 @@ function threeParallels(difficulty: Difficulty): Draft {
           ['평행선 사이의 거리', DISTANCE],
           [
             '그림에서 거리 찾기',
-            `직각 표시가 있는 선분을 보면 직선 가와 직선 다 사이의 거리는 ${cm(total)}, ${knownPair} 사이의 거리는 ${cm(known)}예요.`,
+            `그림에서 직각 표시가 있는 선분을 보면 ${knownPair} 사이의 거리는 ${cm(known)}예요.`,
           ],
           [
             '거리의 차 구하기',
-            `${total} - ${known} = ${asked}이므로 ${askedPair} 사이의 거리는 ${cm(asked)}예요.`,
+            `직선 가와 직선 다 사이의 거리는 ${cm(total)}예요. ${total} - ${known} = ${asked}이므로 ${askedPair} 사이의 거리는 ${cm(asked)}예요.`,
           ],
         )
       : steps(
@@ -804,6 +807,14 @@ function rhombusTriangle(): Draft {
   };
 }
 
+const POLYGON_CORNERS = 'ㄱㄴㄷㄹㅁㅂㅅㅇ';
+// Side i of a polygon with n corners, its two letters in the order of the alphabet
+const sideName = (i: number, n: number) =>
+  [i % n, (i + 1) % n]
+    .toSorted((a, b) => a - b)
+    .map((k) => POLYGON_CORNERS[k])
+    .join('');
+
 function perpendicularSides(): Draft {
   const [w, h] = [randomInt(5, 8), randomInt(3, 4)];
   const cut = randomInt(1, 2);
@@ -857,8 +868,8 @@ function perpendicularSides(): Draft {
     },
   ]);
   const n = points.length;
-  const names = 'ㄱㄴㄷㄹㅁ'.slice(0, n);
-  const side = (i: number) => [...names[i % n], ...names[(i + 1) % n]].toSorted().join('');
+  const names = POLYGON_CORNERS.slice(0, n);
+  const side = (i: number) => sideName(i, n);
   // Right angles at the two ends of a side
   const beside = (i: number) => rightAngles.filter((r) => r === i || r === (i + 1) % n);
   const pairs = rightAngles.map((r) => `변 ${side((r + n - 1) % n)}과 변 ${side(r)}`).join(', ');
@@ -900,33 +911,69 @@ function perpendicularSides(): Draft {
   };
 }
 
-// Polygons on the grid in which no three sides are parallel, with the number of parallel pairs
+// Polygons on the grid in which no three sides are parallel. Two sides that move by the same number of squares
+// either are parallel or lean to different sides.
 // biome-ignore format: one shape per line
-const PAIRS: { pairs: number; points: Vec[] }[] = [
-  ...ON_GRID.사다리꼴.map((points) => ({ pairs: 1, points })),
-  ...ON_GRID.평행사변형.map((points) => ({ pairs: 2, points })),
-  { pairs: 1, points: [[0, 0], [4, 0], [4, 3], [2, 5], [0, 3]] },
-  { pairs: 1, points: [[0, 0], [4, 0], [5, 2], [3, 4], [1, 4]] },
-  { pairs: 2, points: [[0, 0], [4, 0], [4, 2], [2, 4], [0, 4]] },
-  { pairs: 2, points: [[0, 0], [5, 0], [5, 2], [4, 4], [0, 4]] },
-  { pairs: 3, points: [[1, 0], [3, 0], [4, 2], [3, 4], [1, 4], [0, 2]] },
-  { pairs: 3, points: [[0, 0], [3, 0], [5, 2], [5, 4], [2, 4], [0, 2]] },
-  { pairs: 4, points: [[1, 0], [3, 0], [4, 1], [4, 3], [3, 4], [1, 4], [0, 3], [0, 1]] },
+const POLYGONS: Vec[][] = [
+  ...ON_GRID.사다리꼴,
+  ...ON_GRID.평행사변형,
+  [[0, 0], [4, 0], [4, 3], [2, 5], [0, 3]],
+  [[0, 0], [4, 0], [5, 2], [3, 4], [1, 4]],
+  [[0, 0], [4, 0], [4, 2], [2, 4], [0, 4]],
+  [[0, 0], [5, 0], [5, 2], [4, 4], [0, 4]],
+  [[1, 0], [3, 0], [4, 2], [3, 4], [1, 4], [0, 2]],
+  [[0, 0], [3, 0], [5, 2], [5, 4], [2, 4], [0, 2]],
+  [[1, 0], [3, 0], [4, 1], [4, 3], [3, 4], [1, 4], [0, 3], [0, 1]],
 ];
 
+// The same corners from the top left, counterclockwise, which is how they are named
+function fromTopLeft(points: Vec[]): Vec[] {
+  const turned = points.reduce((sum, [x, y], i) => {
+    const [nextX, nextY] = points[(i + 1) % points.length];
+    return sum + x * nextY - nextX * y;
+  }, 0);
+  const ring = turned > 0 ? points : points.toReversed();
+  // The left one of the two highest corners
+  const [first] = ring
+    .toSorted((a, b) => b[1] - a[1] || a[0] - b[0])
+    .slice(0, 2)
+    .toSorted((a, b) => a[0] - b[0]);
+  const start = ring.indexOf(first);
+  return [...ring.slice(start), ...ring.slice(0, start)];
+}
+
 function parallelSides(): Draft {
-  const { pairs, points } = pickOne(PAIRS);
+  const points = fromTopLeft(variant(pickOne(POLYGONS)));
+  const n = points.length;
+  const moves = points.map(([x, y], i): Vec => {
+    const [nextX, nextY] = points[(i + 1) % n];
+    return [nextX - x, nextY - y];
+  });
+  const pairs = moves.flatMap((u, i) =>
+    moves.slice(i + 1).map((v, k) => ({
+      names: `변 ${sideName(i, n)}과 변 ${sideName(i + 1 + k, n)}`,
+      isParallel: u[0] * v[1] === u[1] * v[0],
+      sameCount: Math.abs(u[0]) === Math.abs(v[0]) && Math.abs(u[1]) === Math.abs(v[1]),
+    })),
+  );
+  const parallel = pairs.filter((pair) => pair.isParallel);
+  // Counting squares alone would take these for parallel
+  const mirrored = pairs.find((pair) => pair.sameCount && !pair.isParallel);
   return {
     subtopic: '서로 평행한 변',
     question: '그림의 도형에서 서로 평행한 변은 모두 몇 쌍인가요?',
-    visual: figure({ points: variant(points) }, true),
-    hint: '모눈의 칸을 세어 기울어진 정도가 같은 두 변을 찾아보세요. 평행한 두 변은 길게 늘여도 만나지 않아요.',
-    correctAnswer: pairs,
+    visual: figure({ points, names: POLYGON_CORNERS.slice(0, n) }, true),
+    hint: '모눈의 칸을 세어 같은 쪽으로 같은 만큼 기울어진 두 변을 찾아보세요. 칸 수가 같아도 기울어진 쪽이 다르면 평행하지 않아요.',
+    correctAnswer: parallel.length,
     explanations: steps(
       ['평행한 두 변', '길게 늘여도 서로 만나지 않는 두 변은 평행해요.'],
+      mirrored !== undefined && [
+        '기울어진 쪽 살펴보기',
+        `${mirrored.names}은 움직인 칸 수가 같지만 서로 다른 쪽으로 기울어서 평행하지 않아요.`,
+      ],
       [
         '평행한 변의 쌍 세기',
-        `변마다 모눈의 가로와 세로로 몇 칸씩 움직이는지 세어 기울어진 정도가 같은 변끼리 짝 지으면 모두 ${pairs}쌍이에요.`,
+        `변마다 모눈의 가로와 세로로 몇 칸씩 움직이는지 세어 같은 쪽으로 같은 만큼 기울어진 변끼리 짝 지어 보세요. 서로 평행한 변은 ${parallel.map((pair) => pair.names).join(', ')}이므로 모두 ${parallel.length}쌍이에요.`,
       ],
     ),
   };
@@ -950,7 +997,7 @@ function parallelPairs(): Draft {
     subtopic: '평행선의 쌍의 수',
     question: '그림의 직선 가, 나, 다, 라, 마 중에서 평행선은 모두 몇 쌍인가요?',
     visual: figure(rowOfLines(leans, 3), true),
-    hint: '모눈의 칸을 세어 기울어진 정도가 같은 직선끼리 모아 보세요. 평행한 직선이 셋이면 둘씩 짝 지어 빠짐없이 세요.',
+    hint: '모눈의 칸을 세어 같은 쪽으로 같은 만큼 기울어진 직선끼리 모아 보세요. 평행한 직선이 셋이면 둘씩 짝 지어 빠짐없이 세요.',
     correctAnswer: pairs.length,
     explanations: steps(
       ['평행한 두 직선', PARALLEL],
@@ -1123,11 +1170,16 @@ function splitTrapezoid(): Draft {
   const sum = side + across + slope;
   return {
     subtopic: '사다리꼴을 나눈 도형',
-    question: `사다리꼴 ㄱㄴㄷㄹ에 변 ㄱㄴ과 평행한 선분 ㄹㅁ을 그었습니다. ${askSum ? '삼각형 ㄹㅁㄷ의 세 변의 길이의 합은' : '선분 ㅁㄷ의 길이는'} 몇 cm인가요?`,
+    question: `사다리꼴 ㄱㄴㄷㄹ에 변 ㄱㄴ과 평행한 선분 ㄹㅁ을 그었습니다. ${
+      askSum
+        ? `변 ㄱㄴ은 ${cm(side)}, 변 ㄴㄷ은 ${cm(bottom)}, 변 ㄹㄷ은 ${cm(slope)}, 변 ㄱㄹ은 ${cm(top)}입니다. 삼각형 ㄹㅁㄷ의 세 변의 길이의 합은`
+        : `변 ㄱㄹ의 길이는 ${cm(top)}, 변 ㄴㄷ의 길이는 ${cm(bottom)}입니다. 선분 ㅁㄷ의 길이는`
+    } 몇 cm인가요?`,
+    // The length of 변 ㄴㄷ is in the words only: beside a side split by ㅁ it reads as that of one part
     visual: figure({
       points: [[round(x), y], [0, 0], [bottom, 0], d],
       names: CORNERS,
-      sides: [cm(side), cm(bottom), cm(slope), cm(top)],
+      sides: [cm(side), null, cm(slope), cm(top)],
       lines: [{ from: d, to: e, text: 'ㅁ', textAt: 'end' }],
     }),
     hint: '사각형 ㄱㄴㅁㄹ은 마주 보는 두 쌍의 변이 서로 평행하므로 평행사변형이에요. 평행사변형은 마주 보는 변의 길이가 같아요.',
