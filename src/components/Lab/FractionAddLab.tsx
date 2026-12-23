@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { copula, josa } from '../../utils/mathHelpers';
 import { fractionBars, mixedText } from '../../utils/problemGenerators/fractionAdd';
@@ -344,10 +343,7 @@ function CutAndTake() {
           <button
             type="button"
             disabled={!mustCut || cut}
-            onClick={() => {
-              sound.playPop();
-              setCut(true);
-            }}
+            onClick={() => setCut(true)}
             className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
           >
             1을 {den}칸으로 쪼개기
@@ -355,10 +351,7 @@ function CutAndTake() {
           <button
             type="button"
             disabled={taken || (mustCut && !cut)}
-            onClick={() => {
-              sound.playPop();
-              setTaken(true);
-            }}
+            onClick={() => setTaken(true)}
             className="rounded-xl bg-rose-700 px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-rose-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
           >
             <Mixed cells={take} den={den} />
@@ -368,7 +361,6 @@ function CutAndTake() {
             type="button"
             disabled={!cut && !taken}
             onClick={() => {
-              sound.playPop();
               setCut(false);
               setTaken(false);
             }}

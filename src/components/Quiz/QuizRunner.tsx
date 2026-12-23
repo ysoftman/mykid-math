@@ -105,7 +105,6 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   };
 
   const handleDifficultyChange = (newDiff: Difficulty) => {
-    sound.playPop();
     setDifficulty(newDiff);
     const nextP = generateProblem(topicId, newDiff);
     setProblem(nextP);
@@ -249,10 +248,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           </button>
 
           <button
-            onClick={() => {
-              sound.playPop();
-              onOpenScratchPad();
-            }}
+            onClick={() => onOpenScratchPad()}
             className="flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-xl transition-colors border border-indigo-200"
           >
             <GameIcon name="uiPencil" />
@@ -394,7 +390,6 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     const isDoublePress = e.timeStamp - lastPressRef.current < DOUBLE_PRESS_MS;
                     lastPressRef.current = e.timeStamp;
                     if (isDoublePress && e.detail !== 0) return;
-                    sound.playPop();
                     flushSync(loadNewProblem);
                     // A tap keeps the focus here so the phone keyboard stays closed
                     if (e.detail === 0) answerBoxRef.current?.querySelector('input')?.focus();
@@ -456,10 +451,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               </div>
 
               <button
-                onClick={() => {
-                  sound.playPop();
-                  setShowSolution(!showSolution);
-                }}
+                onClick={() => setShowSolution(!showSolution)}
                 className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors ${
                   isCorrect
                     ? 'bg-emerald-100 border-emerald-300 text-emerald-800 hover:bg-emerald-200'
@@ -475,10 +467,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           {!isAnswered && (
             <div>
               <button
-                onClick={() => {
-                  sound.playPop();
-                  setShowHint(!showHint);
-                }}
+                onClick={() => setShowHint(!showHint)}
                 className="text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors"
               >
                 <GameIcon name="quizHint" className="h-4 w-4" />

@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { TOPICS } from '../../utils/problemGenerators';
 import { getStats, type RewardResult } from '../../utils/storage';
@@ -85,10 +84,7 @@ export const GameHub: React.FC<GameHubProps> = ({ onReward, onStatsChanged }) =>
       <div className="space-y-4">
         <button
           type="button"
-          onClick={() => {
-            sound.playPop();
-            setGame(null);
-          }}
+          onClick={() => setGame(null)}
           className="text-sm font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-4 py-2 rounded-xl border border-indigo-200 transition-colors"
         >
           <GameIcon name="arrowLeft" /> 게임 목록으로
@@ -132,10 +128,7 @@ export const GameHub: React.FC<GameHubProps> = ({ onReward, onStatsChanged }) =>
           <button
             key={g.id}
             type="button"
-            onClick={() => {
-              sound.playPop();
-              setGame(g.id);
-            }}
+            onClick={() => setGame(g.id)}
             className={`${g.tint} flex flex-col items-start justify-start rounded-2xl border p-5 text-left shadow-sm hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all`}
           >
             <img src={g.image} alt="" className="h-20 w-20 object-contain" draggable={false} />

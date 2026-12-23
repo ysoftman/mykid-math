@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
@@ -44,10 +43,7 @@ function Choices<T extends string | number | boolean>({
           key={String(id)}
           type="button"
           disabled={disabled}
-          onClick={() => {
-            sound.playPop();
-            onChoose(id);
-          }}
+          onClick={() => onChoose(id)}
           aria-pressed={value === id}
           className={`rounded-xl px-3 py-2 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:text-slate-400 ${
             value === id
@@ -67,10 +63,8 @@ function MovePoints() {
   const [values, setValues] = useState(FIRST_TEMPERATURES);
   const [type, setType] = useState<'line' | 'bar'>('line');
 
-  const set = (index: number, value: number) => {
-    sound.playPop();
+  const set = (index: number, value: number) =>
     setValues(values.map((v, i) => (i === index ? value : v)));
-  };
   const changes = values.slice(1).map((v, i) => v - values[i]);
   const biggest = Math.max(...changes.map(Math.abs));
   const steepest = changes.flatMap((c, i) => (biggest > 0 && Math.abs(c) === biggest ? [i] : []));
@@ -161,10 +155,7 @@ function MovePoints() {
           </table>
           <button
             type="button"
-            onClick={() => {
-              sound.playPop();
-              setValues(FIRST_TEMPERATURES);
-            }}
+            onClick={() => setValues(FIRST_TEMPERATURES)}
             className="mt-2 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100"
           >
             <GameIcon name="uiRedo" />
@@ -284,10 +275,7 @@ function CutAxis() {
               <button
                 key={WEEKS[i]}
                 type="button"
-                onClick={() => {
-                  sound.playPop();
-                  setPart(i);
-                }}
+                onClick={() => setPart(i)}
                 aria-pressed={part === i}
                 className={`rounded-xl border px-2 py-2 text-xs font-bold transition-colors sm:text-sm tablet:text-balance ${
                   part === i

@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import {
   NET_FACES,
@@ -109,10 +108,6 @@ export const SolidsLab: React.FC = () => {
   const roleOf = (f: NetFace) =>
     ROLES[f === face ? 'chosen' : f === NET_OPPOSITE[face] ? 'parallel' : 'perpendicular'];
   const perpendicular = NET_FACES.filter((f) => roleOf(f) === ROLES.perpendicular);
-  const selectFace = (f: NetFace) => {
-    sound.playPop();
-    setFace(f);
-  };
 
   const slider = (key: keyof typeof edges, label: string) => (
     <label key={key} className="block rounded-xl border border-violet-100 bg-violet-50/60 p-3">
@@ -163,10 +158,7 @@ export const SolidsLab: React.FC = () => {
             <button
               key={id}
               type="button"
-              onClick={() => {
-                sound.playPop();
-                setSolid(id);
-              }}
+              onClick={() => setSolid(id)}
               aria-pressed={solid === id}
               className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold transition-colors ${
                 solid === id
@@ -260,7 +252,7 @@ export const SolidsLab: React.FC = () => {
           labels={labels}
           letters={NET_LETTERS}
           fills={Object.fromEntries(NET_FACES.map((f) => [f, roleOf(f).fill]))}
-          onSelect={selectFace}
+          onSelect={setFace}
         />
         <ShortEdgeNote size={[a, b, c]} />
         <div
@@ -272,7 +264,7 @@ export const SolidsLab: React.FC = () => {
             <button
               key={f}
               type="button"
-              onClick={() => selectFace(f)}
+              onClick={() => setFace(f)}
               aria-pressed={face === f}
               className={`rounded-xl px-2 py-2 text-sm font-bold transition-colors ${
                 face === f

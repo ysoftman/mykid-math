@@ -145,7 +145,6 @@ export function PatternsLab() {
   const counter = guessed && counterTo(guessed);
 
   const newBox = () => {
-    sound.playPop();
     setSecret((prev) => (prev + randomInt(1, BOX_RULES.length - 1)) % BOX_RULES.length);
     setTried([]);
     setGuess(null);
@@ -184,10 +183,7 @@ export function PatternsLab() {
             key={s.id}
             type="button"
             aria-pressed={s.id === sceneId}
-            onClick={() => {
-              sound.playPop();
-              setSceneId(s.id);
-            }}
+            onClick={() => setSceneId(s.id)}
             className={`rounded-xl border px-3 py-2 text-sm font-bold transition-colors ${
               s.id === sceneId
                 ? 'border-teal-300 bg-teal-100 text-teal-900'
@@ -276,10 +272,7 @@ export function PatternsLab() {
               key={n}
               type="button"
               aria-pressed={tried.includes(n)}
-              onClick={() => {
-                sound.playPop();
-                setTried((prev) => (prev.includes(n) ? prev : [...prev, n]));
-              }}
+              onClick={() => setTried((prev) => (prev.includes(n) ? prev : [...prev, n]))}
               className={`h-10 w-10 rounded-xl border text-sm font-bold transition-colors ${
                 tried.includes(n)
                   ? 'border-teal-300 bg-teal-100 text-teal-900'

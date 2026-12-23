@@ -7,7 +7,6 @@ import finish from '../assets/sound/finish.mp3';
 import hit from '../assets/sound/hit.mp3';
 import item from '../assets/sound/item.mp3';
 import notice from '../assets/sound/notice.mp3';
-import pop from '../assets/sound/pop.mp3';
 import reward from '../assets/sound/reward.mp3';
 import swish from '../assets/sound/swish.mp3';
 import wrong from '../assets/sound/wrong.mp3';
@@ -44,7 +43,6 @@ const melody: Synth = (ctx, out) => {
 const SOUNDS = {
   correct: [correct, chime],
   wrong: [wrong, low],
-  pop: [pop, tap],
   fanfare: [fanfare, melody],
   reward: [reward, chime],
   finish: [finish, tap],
@@ -93,11 +91,6 @@ export class SoundManager {
   // Gentle 'try again'
   public playWrong() {
     this.play('wrong');
-  }
-
-  // Button
-  public playPop() {
-    this.play('pop');
   }
 
   // Big win
@@ -149,6 +142,17 @@ export class SoundManager {
     this.play('swish');
   }
 
+  // Browsers let audio start only from a tap, so call this in one when the first sound comes from a timer
+  public wake() {
+    if (!this.soundEnabled || !globalThis.AudioContext) return;
+    this.ctx ??= new AudioContext();
+    // 'suspended' before the first tap; iOS Safari also uses 'interrupted' after leaving the page
+    if (this.ctx.state !== 'running') {
+      this.stop(); // or the sounds asked for while it slept would all start together
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
   // An offline context decodes before the first tap, when a real AudioContext may not start yet
   private load() {
     if (!this.soundEnabled || this.loadStarted || !globalThis.OfflineAudioContext) return;
@@ -170,13 +174,8 @@ export class SoundManager {
   }
 
   private play(name: SoundName) {
-    if (!this.soundEnabled || !globalThis.AudioContext) return;
-    this.ctx ??= new AudioContext();
-    // 'suspended' before the first tap; iOS Safari also uses 'interrupted' after leaving the page
-    if (this.ctx.state !== 'running') {
-      this.stop(); // or the sounds asked for while it slept would all start together
-      this.ctx.resume().catch(() => {});
-    }
+    this.wake();
+    if (!this.soundEnabled || !this.ctx) return;
     if (!this.out) {
       this.out = this.ctx.createGain();
       this.out.connect(this.ctx.destination);

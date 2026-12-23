@@ -38,7 +38,6 @@ export const FriendDuel: React.FC = () => {
   const displayName = (i: number) => names[i].trim() || `플레이어 ${i + 1}`;
 
   const start = () => {
-    sound.playPop();
     setTurn(0);
     setScores([0, 0]);
     setTurnResult(null);
@@ -66,7 +65,6 @@ export const FriendDuel: React.FC = () => {
       confetti({ particleCount: 200, spread: 100, origin: { y: 0.6 } });
       return;
     }
-    sound.playPop();
     setTurn(turn + 1);
     setProblem(generateProblem(topicId, difficulty));
   };
@@ -129,10 +127,7 @@ export const FriendDuel: React.FC = () => {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => {
-                  sound.playPop();
-                  setTopicId(t.id);
-                }}
+                onClick={() => setTopicId(t.id)}
                 aria-pressed={topicId === t.id}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-sm font-bold transition-all ${
                   topicId === t.id
@@ -154,10 +149,7 @@ export const FriendDuel: React.FC = () => {
               <button
                 key={d}
                 type="button"
-                onClick={() => {
-                  sound.playPop();
-                  setDifficulty(d);
-                }}
+                onClick={() => setDifficulty(d)}
                 aria-pressed={difficulty === d}
                 className={`min-w-14 px-3 py-2 rounded-xl border text-sm font-bold transition-all ${
                   difficulty === d
@@ -193,10 +185,7 @@ export const FriendDuel: React.FC = () => {
         {scoreBoard}
         <button
           type="button"
-          onClick={() => {
-            sound.playPop();
-            setPhase('setup');
-          }}
+          onClick={() => setPhase('setup')}
           className="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl shadow-sm active:scale-95 transition-all"
         >
           한 판 더! <GameIcon name="uiRedo" />

@@ -88,10 +88,7 @@ function Choices<T extends string>({
           key={id}
           type="button"
           aria-pressed={value === id}
-          onClick={() => {
-            sound.playPop();
-            onChange(id);
-          }}
+          onClick={() => onChange(id)}
           className={`rounded-xl border px-3 py-1.5 text-sm font-bold ${
             value === id
               ? 'border-purple-600 bg-purple-600 text-white'
@@ -553,14 +550,7 @@ export const ParallelogramPanel: React.FC = () => {
         </svg>
 
         <div className={SIDE}>
-          <button
-            type="button"
-            onClick={() => {
-              sound.playPop();
-              setMoved(!moved);
-            }}
-            className={ACTION}
-          >
+          <button type="button" onClick={() => setMoved(!moved)} className={ACTION}>
             <GameIcon name={moved ? 'uiUndo' : 'uiSparkle'} className="h-4 w-4" />{' '}
             {moved ? '원래 평행사변형으로 되돌리기' : '높이를 따라 잘라 옮겨 붙이기'}
           </button>
@@ -730,14 +720,7 @@ export const TrianglePanel: React.FC = () => {
         </svg>
 
         <div className={SIDE}>
-          <button
-            type="button"
-            onClick={() => {
-              sound.playPop();
-              setShowTwin(!showTwin);
-            }}
-            className={ACTION}
-          >
+          <button type="button" onClick={() => setShowTwin(!showTwin)} className={ACTION}>
             <GameIcon name={showTwin ? 'uiUndo' : 'uiSparkle'} className="h-4 w-4" />{' '}
             {showTwin ? '원래 삼각형만 보기' : '똑같은 삼각형 1개 더 붙여보기 (평행사변형 완성!)'}
           </button>
@@ -835,10 +818,7 @@ export const GeometryLab: React.FC = () => {
               key={tab.id}
               type="button"
               aria-pressed={shape === tab.id}
-              onClick={() => {
-                sound.playPop();
-                setShape(tab.id);
-              }}
+              onClick={() => setShape(tab.id)}
               className={`flex flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold transition-all sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm tablet:justify-center ${
                 shape === tab.id
                   ? 'bg-white text-indigo-700 shadow-sm'
@@ -987,10 +967,7 @@ export const GeometryLab: React.FC = () => {
 
             <div className={SIDE}>
               <button
-                onClick={() => {
-                  sound.playPop();
-                  setShowTrapTwin(!showTrapTwin);
-                }}
+                onClick={() => setShowTrapTwin(!showTrapTwin)}
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all"
               >
                 {showTrapTwin ? (
@@ -1127,10 +1104,7 @@ export const GeometryLab: React.FC = () => {
 
             <div className={SIDE}>
               <button
-                onClick={() => {
-                  sound.playPop();
-                  setShowRhombusBox(!showRhombusBox);
-                }}
+                onClick={() => setShowRhombusBox(!showRhombusBox)}
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all"
               >
                 {showRhombusBox ? (

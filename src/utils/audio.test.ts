@@ -4,7 +4,6 @@ import { SoundManager } from './audio';
 const NAMES = [
   'Correct',
   'Wrong',
-  'Pop',
   'Fanfare',
   'Reward',
   'Finish',
@@ -146,11 +145,11 @@ test('a saved off setting downloads and plays nothing until it is turned on', as
 
   expect(sound.toggleSound()).toBe(true);
   expect(saved).toBe('true');
-  sound.playPop(); // the navbar does this at once, before the files arrive
+  sound.playItem(); // before the files arrive
   expect(heard()).toEqual(['synth']);
   await Bun.sleep(0);
-  sound.playPop();
-  expect(heard()).toEqual(['synth', 'pop.mp3']);
+  sound.playItem();
+  expect(heard()).toEqual(['synth', 'item.mp3']);
 });
 
 test('turning the sound off cuts what is playing, and turning it on does not bring it back', async () => {
@@ -161,8 +160,8 @@ test('turning the sound off cuts what is playing, and turning it on does not bri
   expect(saved).toBe('false');
   expect(heard()).toEqual([]);
   sound.toggleSound();
-  sound.playPop();
-  expect(heard()).toEqual(['pop.mp3']);
+  sound.playItem();
+  expect(heard()).toEqual(['item.mp3']);
 });
 
 test('the reward sound stays quiet until the fanfare ends', async () => {
@@ -178,7 +177,7 @@ test('the reward sound stays quiet until the fanfare ends', async () => {
 
 test('a sleeping context is resumed and keeps only the latest sound', async () => {
   const sound = await loadedSound();
-  sound.playPop();
+  sound.playItem();
   started = [];
   for (const state of ['suspended', 'interrupted']) {
     ctx.state = state;
@@ -188,6 +187,16 @@ test('a sleeping context is resumed and keeps only the latest sound', async () =
     expect(ctx.resumed).toBe(2);
     expect(heard()).toEqual(['correct.mp3']);
   }
+});
+
+test('waking the context makes no sound', async () => {
+  const sound = await loadedSound();
+  sound.playItem();
+  started = [];
+  ctx.state = 'suspended';
+  sound.wake();
+  expect(ctx.resumed).toBe(1);
+  expect(started).toEqual([]);
 });
 
 test('without Web Audio or localStorage nothing throws', () => {

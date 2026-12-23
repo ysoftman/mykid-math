@@ -1,5 +1,4 @@
 import { type ReactNode, useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import {
@@ -52,10 +51,7 @@ function Choice({
       type="button"
       disabled={disabled}
       aria-pressed={chosen}
-      onClick={() => {
-        sound.playPop();
-        onClick();
-      }}
+      onClick={() => onClick()}
       className={`flex-1 rounded-xl px-2 py-2 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 tablet:px-1 ${
         chosen
           ? 'bg-lime-700 text-white shadow-sm'
@@ -90,10 +86,7 @@ export function RoundingLab() {
     value: approximate(n, unit, method) / scale,
     ...METHOD_STYLES[method],
   }));
-  const moveBy = (step: number) => {
-    sound.playPop();
-    setN(n + step);
-  };
+  const moveBy = (step: number) => setN(n + step);
 
   const endControl = (
     label: string,

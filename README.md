@@ -180,6 +180,6 @@ bun run preview
 
 - **프론트엔드**: React 19, TypeScript, Bun (번들러·dev 서버·테스트)
 - **스타일링**: Tailwind CSS v4
-- **효과음**: [earshot](https://github.com/Leonxlnx/earshot)(MIT)으로 만든 mp3 13개를 Web Audio API로 재생 (파일을 읽지 못하면 합성음으로 대신함)
+- **효과음**: [earshot](https://github.com/Leonxlnx/earshot)(MIT)으로 만든 mp3 12개를 Web Audio API로 재생 (파일을 읽지 못하면 합성음으로 대신함)
 - **축하 효과**: Canvas-Confetti
 - **상태 보존**: Browser LocalStorage

@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { copula, josa } from '../../utils/mathHelpers';
 import {
@@ -81,10 +80,7 @@ function Tabs<T extends string>({
           key={id}
           type="button"
           aria-pressed={chosen === id}
-          onClick={() => {
-            sound.playPop();
-            onChoose(id);
-          }}
+          onClick={() => onChoose(id)}
           className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors ${
             chosen === id
               ? 'bg-purple-600 text-white shadow-sm'
@@ -338,10 +334,7 @@ function Balance() {
                     key={label}
                     type="button"
                     disabled={!inside(next[0], front) || !inside(next[1], back)}
-                    onClick={() => {
-                      sound.playPop();
-                      setSides([left, next]);
-                    }}
+                    onClick={() => setSides([left, next])}
                     className="rounded-xl bg-purple-600 px-3 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
                   >
                     {label}

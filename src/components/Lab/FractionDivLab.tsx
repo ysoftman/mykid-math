@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { copula, josa, lcm, simplifyFraction } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
@@ -270,10 +269,7 @@ function TakeAway() {
         <button
           type="button"
           disabled={done}
-          onClick={() => {
-            sound.playPop();
-            setTaken(taken + 1);
-          }}
+          onClick={() => setTaken(taken + 1)}
           className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
         >
           {step}칸 덜어 내기
@@ -281,10 +277,7 @@ function TakeAway() {
         <button
           type="button"
           disabled={taken === 0}
-          onClick={() => {
-            sound.playPop();
-            setTaken(0);
-          }}
+          onClick={() => setTaken(0)}
           className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <GameIcon name="uiUndo" className="h-4 w-4" />
@@ -389,10 +382,7 @@ function ShareEqually() {
             key={id}
             type="button"
             aria-pressed={mode === id}
-            onClick={() => {
-              sound.playPop();
-              setMode(id);
-            }}
+            onClick={() => setMode(id)}
             className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors ${
               mode === id
                 ? 'bg-indigo-600 text-white shadow-sm'

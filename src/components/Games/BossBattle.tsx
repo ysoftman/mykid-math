@@ -99,7 +99,6 @@ export const BossBattle: React.FC<BossBattleProps> = ({
   }, [phase]);
 
   const startBattle = (id: TopicId) => {
-    sound.playPop();
     setTopicId(id);
     setProblem(generateProblem(id, 'hard'));
     setHits(0);
@@ -168,7 +167,6 @@ export const BossBattle: React.FC<BossBattleProps> = ({
   };
 
   const nextAfterMiss = () => {
-    sound.playPop();
     setMissed(null);
     setProblem(generateProblem(topicId, 'hard'));
   };
@@ -258,10 +256,7 @@ export const BossBattle: React.FC<BossBattleProps> = ({
         </p>
         <button
           type="button"
-          onClick={() => {
-            sound.playPop();
-            setPhase('select');
-          }}
+          onClick={() => setPhase('select')}
           className="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl shadow-sm active:scale-95 transition-all"
         >
           다른 보스 도전하기
@@ -289,10 +284,7 @@ export const BossBattle: React.FC<BossBattleProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => {
-              sound.playPop();
-              setPhase('select');
-            }}
+            onClick={() => setPhase('select')}
             className="px-6 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl border border-slate-200 hover:bg-slate-200 active:scale-95 transition-all"
           >
             보스 고르기

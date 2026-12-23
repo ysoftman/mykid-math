@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useRef, useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { CHANGES, SMALL_FIGURES } from '../../utils/problemGenerators/moves';
 import { GameIcon } from '../GameIcon';
@@ -123,7 +122,6 @@ function FigureMoves() {
   // Plays the move from the first place, also when the same button is pressed again
   const play = (change: Partial<Move>) => {
     const next = { ...move, ...change };
-    sound.playPop();
     setMove(next);
     const el = moving.current;
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -197,10 +195,7 @@ function FigureMoves() {
             type="button"
             aria-label={`${i + 1}번 도형`}
             aria-pressed={index === i}
-            onClick={() => {
-              sound.playPop();
-              setIndex(i);
-            }}
+            onClick={() => setIndex(i)}
             className={`rounded-xl border-2 p-0.5 transition-colors ${
               index === i ? 'border-fuchsia-600 bg-white' : 'border-slate-200 bg-white'
             }`}
@@ -332,11 +327,6 @@ function PointMoves() {
   const arrived = x === goal[0] && y === goal[1];
   const shortest = straightPath(START, goal);
 
-  const pressed = (action: () => void) => () => {
-    sound.playPop();
-    action();
-  };
-
   return (
     <Section
       title="2. 점 ㄱ을 점 ㄴ까지 옮겨 보세요"
@@ -393,7 +383,7 @@ function PointMoves() {
                   key={direction}
                   type="button"
                   disabled={nx < 0 || ny < 0 || nx > FIELD[0] || ny > FIELD[1]}
-                  onClick={pressed(() => setPath([...path, direction]))}
+                  onClick={() => setPath([...path, direction])}
                   className={`${place} rounded-xl bg-fuchsia-600 px-1 py-2 text-xs font-bold text-white transition-colors hover:bg-fuchsia-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600`}
                 >
                   {direction}
@@ -405,7 +395,7 @@ function PointMoves() {
             <button
               type="button"
               disabled={path.length === 0}
-              onClick={pressed(() => setPath(path.slice(0, -1)))}
+              onClick={() => setPath(path.slice(0, -1))}
               className={toolClass}
             >
               한 칸 되돌리기
@@ -413,17 +403,17 @@ function PointMoves() {
             <button
               type="button"
               disabled={path.length === 0}
-              onClick={pressed(() => setPath([]))}
+              onClick={() => setPath([])}
               className={toolClass}
             >
               처음부터
             </button>
             <button
               type="button"
-              onClick={pressed(() => {
+              onClick={() => {
                 setGoalIndex((goalIndex + 1) % GOALS.length);
                 setPath([]);
-              })}
+              }}
               className={toolClass}
             >
               다른 목표
@@ -437,7 +427,7 @@ function PointMoves() {
                   key={u}
                   type="button"
                   aria-pressed={unit === u}
-                  onClick={pressed(() => setUnit(u))}
+                  onClick={() => setUnit(u)}
                   className={`min-w-11 ${buttonClass(unit === u)}`}
                 >
                   {u}

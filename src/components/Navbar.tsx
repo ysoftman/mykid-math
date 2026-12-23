@@ -43,7 +43,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleSoundToggle = () => {
     const newState = sound.toggleSound();
     setSoundOn(newState);
-    if (newState) sound.playPop();
   };
 
   return (
@@ -52,10 +51,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Brand */}
         <button
           type="button"
-          onClick={() => {
-            sound.playPop();
-            onTabChange('roadmap');
-          }}
+          onClick={() => onTabChange('roadmap')}
           className="flex items-center gap-2 cursor-pointer select-none group text-left"
         >
           <GameIcon
@@ -75,10 +71,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Navigation Tabs */}
         <nav className="hidden lg:flex items-center bg-slate-100 p-1 rounded-2xl gap-1 tablet:gap-2 tablet:max-[1120px]:[&>button]:px-1">
           <button
-            onClick={() => {
-              sound.playPop();
-              onTabChange('roadmap');
-            }}
+            onClick={() => onTabChange('roadmap')}
             className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-bold rounded-xl transition-all ${
               currentTab === 'roadmap'
                 ? 'bg-white text-indigo-700 shadow-sm'
@@ -89,10 +82,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             로드맵
           </button>
           <button
-            onClick={() => {
-              sound.playPop();
-              onTabChange('lab');
-            }}
+            onClick={() => onTabChange('lab')}
             className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-bold rounded-xl transition-all ${
               currentTab === 'lab'
                 ? 'bg-white text-indigo-700 shadow-sm'
@@ -105,10 +95,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </span>
           </button>
           <button
-            onClick={() => {
-              sound.playPop();
-              onTabChange('quiz');
-            }}
+            onClick={() => onTabChange('quiz')}
             className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-bold rounded-xl transition-all ${
               currentTab === 'quiz'
                 ? 'bg-white text-indigo-700 shadow-sm'
@@ -121,10 +108,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </span>
           </button>
           <button
-            onClick={() => {
-              sound.playPop();
-              onTabChange('review');
-            }}
+            onClick={() => onTabChange('review')}
             className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-bold rounded-xl transition-all relative ${
               currentTab === 'review'
                 ? 'bg-white text-rose-700 shadow-sm'
@@ -149,10 +133,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           ).map(([tab, icon, label]) => (
             <button
               key={tab}
-              onClick={() => {
-                sound.playPop();
-                onTabChange(tab);
-              }}
+              onClick={() => onTabChange(tab)}
               className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-bold rounded-xl transition-all ${
                 currentTab === tab
                   ? 'bg-white text-indigo-700 shadow-sm'
@@ -169,10 +150,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center gap-2">
           {/* Scratchpad Button */}
           <button
-            onClick={() => {
-              sound.playPop();
-              onOpenScratchPad();
-            }}
+            onClick={() => onOpenScratchPad()}
             title="수학 연습장 / 칠판 열기"
             aria-label="연습장"
             className="flex items-center gap-1 whitespace-nowrap text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl transition-colors border border-slate-200"
@@ -223,10 +201,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         ).map(([tab, icon, label]) => (
           <button
             key={tab}
-            onClick={() => {
-              sound.playPop();
-              onTabChange(tab);
-            }}
+            onClick={() => onTabChange(tab)}
             className={`flex flex-col items-center gap-0.5 rounded-xl px-0.5 py-1 leading-tight whitespace-nowrap ${
               currentTab === tab
                 ? `${tab === 'review' ? 'text-rose-700' : 'text-indigo-700'} bg-white shadow-2xs`

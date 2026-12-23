@@ -1,5 +1,4 @@
 import type React from 'react';
-import { sound } from '../utils/audio';
 import { TOPIC_GROUPS } from '../utils/problemGenerators';
 
 export type TopicGroup = (typeof TOPIC_GROUPS)[number];
@@ -17,7 +16,6 @@ export const GradeButtons: React.FC<GradeButtonsProps> = ({ group, onChange }) =
         key={g.title}
         type="button"
         onClick={() => {
-          sound.playPop();
           if (g !== group) onChange(g);
         }}
         aria-pressed={group === g}

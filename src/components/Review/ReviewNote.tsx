@@ -95,7 +95,6 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
   };
 
   const handleDeleteItem = (problemId: string) => {
-    sound.playPop();
     removeWrongNote(problemId);
     setNotes(getWrongNotes());
     onRefreshStats();
@@ -116,10 +115,7 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
         </div>
 
         <button
-          onClick={() => {
-            sound.playPop();
-            onClose();
-          }}
+          onClick={() => onClose()}
           className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors"
         >
           돌아가기
@@ -181,10 +177,7 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
                 {/* Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                   <button
-                    onClick={() => {
-                      sound.playPop();
-                      setExpandedExplanationId(isExpanded ? null : item.id);
-                    }}
+                    onClick={() => setExpandedExplanationId(isExpanded ? null : item.id)}
                     className="text-xs font-bold text-indigo-700 hover:underline"
                   >
                     {isExpanded ? '접기 ▲' : '해설 다시보기 ▼'}
@@ -193,7 +186,6 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
                   {!isRetrying ? (
                     <button
                       onClick={() => {
-                        sound.playPop();
                         setRetryId(item.id);
                         setRetryInput('');
                         setRetryFeedback(null);

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { LabGuide } from './LabGuide';
@@ -288,10 +287,6 @@ export function VolumeLab() {
     setEdges(next);
     setFloors(isCube ? next[0] : next[2]);
   };
-  const changeFloors = (value: number) => {
-    sound.playPop();
-    setFloors(value);
-  };
 
   const slider = (label: string, index: number) => (
     <label key={label} className="block rounded-xl border border-orange-100 bg-orange-50/60 p-3">
@@ -357,7 +352,7 @@ export function VolumeLab() {
               key={label}
               type="button"
               onClick={() => {
-                changeFloors(cube ? edges[0] : edges[2]);
+                setFloors(cube ? edges[0] : edges[2]);
                 setIsCube(cube);
               }}
               aria-pressed={isCube === cube}
@@ -398,7 +393,7 @@ export function VolumeLab() {
           <button
             type="button"
             disabled={floors <= 1}
-            onClick={() => changeFloors(floors - 1)}
+            onClick={() => setFloors(floors - 1)}
             className={stepButton}
           >
             한 층 빼기
@@ -409,7 +404,7 @@ export function VolumeLab() {
           <button
             type="button"
             disabled={floors >= c}
-            onClick={() => changeFloors(floors + 1)}
+            onClick={() => setFloors(floors + 1)}
             className={stepButton}
           >
             한 층 쌓기
@@ -477,10 +472,7 @@ export function VolumeLab() {
                 key={name}
                 type="button"
                 aria-pressed={pair === i}
-                onClick={() => {
-                  sound.playPop();
-                  setPair(pair === i ? null : i);
-                }}
+                onClick={() => setPair(pair === i ? null : i)}
                 style={{ backgroundColor: fill }}
                 className={`rounded-xl border-2 p-2 text-center text-slate-900 ${
                   pair === i ? 'border-orange-800' : 'border-transparent'
@@ -543,10 +535,7 @@ export function VolumeLab() {
               key={value}
               type="button"
               aria-pressed={tile === value}
-              onClick={() => {
-                sound.playPop();
-                setTile(value);
-              }}
+              onClick={() => setTile(value)}
               className={choice(tile === value)}
             >
               {value}cm

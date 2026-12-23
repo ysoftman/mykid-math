@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { PrismDiagram } from '../Quiz/PrismDiagram';
@@ -120,10 +119,7 @@ export function PrismsLab() {
             <button
               key={id}
               type="button"
-              onClick={() => {
-                sound.playPop();
-                setSolidId(id);
-              }}
+              onClick={() => setSolidId(id)}
               aria-pressed={solidId === id}
               className={`rounded-xl px-4 py-2 text-sm font-bold transition-colors ${
                 solidId === id

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import {
@@ -40,7 +39,6 @@ export function MixedOpsLab() {
   const current: CalcStep | undefined = steps[done];
 
   const roll = (index: number) => {
-    sound.playPop();
     setPreset(index);
     setPair(buildBracketPair(PRESETS[index].pattern, MAX));
     setDone(0);
@@ -92,7 +90,6 @@ export function MixedOpsLab() {
             type="button"
             aria-pressed={brackets}
             onClick={() => {
-              sound.playPop();
               setBrackets(!brackets);
               setDone(0);
             }}
@@ -156,10 +153,7 @@ export function MixedOpsLab() {
           <button
             type="button"
             disabled={!current}
-            onClick={() => {
-              sound.playPop();
-              setDone(done + 1);
-            }}
+            onClick={() => setDone(done + 1)}
             className="rounded-xl bg-orange-700 px-4 py-2 text-sm font-bold text-white hover:bg-orange-800 disabled:opacity-40"
           >
             다음 계산
@@ -167,10 +161,7 @@ export function MixedOpsLab() {
           <button
             type="button"
             disabled={done === 0}
-            onClick={() => {
-              sound.playPop();
-              setDone(0);
-            }}
+            onClick={() => setDone(0)}
             className="rounded-xl bg-slate-700 px-4 py-2 text-sm font-bold text-white hover:bg-slate-600 disabled:opacity-40"
           >
             처음부터

@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { createElement, type FC, isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Difficulty, Problem } from '../../types/math';
@@ -376,7 +376,6 @@ const loadLabs = () =>
     ...(await import('../../components/Lab/DecimalDivLab')),
     ...(await import('../../components/Lab/DecimalsLab')),
     ...(await import('../../components/Lab/DecimalMulLab')),
-    ...(await import('../audio')),
   }));
 
 test('the decimal labs render without throwing', async () => {
@@ -477,8 +476,7 @@ function expectParticles(text: string) {
 }
 
 test('particles after numbers fit wherever the sliders of the decimal labs are', async () => {
-  const { DecimalDivLab, DecimalsLab, DecimalMulLab, sound } = await loadLabs();
-  const pop = spyOn(sound, 'playPop').mockImplementation(() => {});
+  const { DecimalDivLab, DecimalsLab, DecimalMulLab } = await loadLabs();
   const range = (min: number, max: number) =>
     Array.from({ length: max - min + 1 }, (_, i) => min + i);
   const check = (html: string, ...shown: string[]) => {
@@ -535,5 +533,4 @@ test('particles after numbers fit wherever the sliders of the decimal labs are',
       expect(text.includes('두 수에 × 100')).toBe(times === 2);
     }
   }
-  pop.mockRestore();
 });

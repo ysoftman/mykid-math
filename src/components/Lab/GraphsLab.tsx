@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { Fraction } from '../MathText';
@@ -163,10 +162,7 @@ function GraphChooser() {
           <button
             key={id}
             type="button"
-            onClick={() => {
-              sound.playPop();
-              setAim(id);
-            }}
+            onClick={() => setAim(id)}
             aria-pressed={aim === id}
             className={`rounded-xl border p-3 text-left text-sm font-bold transition-colors ${
               aim === id
@@ -293,10 +289,7 @@ export function GraphsLab() {
             <button
               key={id}
               type="button"
-              onClick={() => {
-                sound.playPop();
-                setType(id);
-              }}
+              onClick={() => setType(id)}
               aria-pressed={type === id}
               className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold transition-colors ${
                 type === id

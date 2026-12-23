@@ -1,7 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
 import type { TopicId, UserStats } from '../types/math';
-import { sound } from '../utils/audio';
 import { unlockEverything } from '../utils/devUnlock';
 import { GAME_ASSETS } from '../utils/gameAssets';
 import { topicGroupOf } from '../utils/problemGenerators';
@@ -196,10 +195,7 @@ export const Roadmap: React.FC<RoadmapProps> = ({
               {/* Inverted primary: an indigo-600 button would disappear on the indigo banner */}
               <button
                 type="button"
-                onClick={() => {
-                  sound.playPop();
-                  onStartQuiz();
-                }}
+                onClick={() => onStartQuiz()}
                 className="px-6 py-3 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 text-base font-black shadow-md transition-colors"
               >
                 오늘의 퀴즈 풀기 <GameIcon name="arrowRight" />
@@ -267,10 +263,7 @@ export const Roadmap: React.FC<RoadmapProps> = ({
           <h3 className="text-lg font-bold text-slate-800">단원별 학습 코스</h3>
           <button
             type="button"
-            onClick={() => {
-              sound.playPop();
-              onOpenWrongNotes();
-            }}
+            onClick={() => onOpenWrongNotes()}
             className="self-start text-sm font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5 sm:self-auto"
           >
             <GameIcon name="tabReview" />
@@ -291,10 +284,7 @@ export const Roadmap: React.FC<RoadmapProps> = ({
               <button
                 type="button"
                 key={topic.id}
-                onClick={() => {
-                  sound.playPop();
-                  onSelectTopic(topic.id);
-                }}
+                onClick={() => onSelectTopic(topic.id)}
                 className="bg-white rounded-2xl p-5 border border-slate-200 hover:border-indigo-400 hover:shadow-md transition-all text-left group flex flex-col justify-between"
               >
                 <div className="space-y-3 w-full">

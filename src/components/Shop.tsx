@@ -157,7 +157,6 @@ export const Shop: React.FC<ShopProps> = ({ stats, onStatsChanged }) => {
 
   const handleEquip = (item: ShopItem, isOn: boolean, e: React.MouseEvent) => {
     if (isDoublePress(item.id, e)) return;
-    sound.playPop();
     equipItem(isOn ? item.id : null, item.slot);
     onStatsChanged();
   };

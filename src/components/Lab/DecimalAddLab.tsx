@@ -1,6 +1,5 @@
 import type React from 'react';
 import { Fragment, useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import { addGrids, subtractGrids } from '../../utils/problemGenerators/decimalAdd';
@@ -29,10 +28,7 @@ const ToggleButton: React.FC<{
   <button
     type="button"
     aria-pressed={on}
-    onClick={() => {
-      sound.playPop();
-      onClick();
-    }}
+    onClick={() => onClick()}
     className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors ${
       on ? 'bg-sky-700 text-white shadow-sm' : 'text-slate-600 hover:bg-sky-100'
     }`}
@@ -50,10 +46,7 @@ const StepButton: React.FC<{ label: string; disabled: boolean; onClick: () => vo
     type="button"
     aria-label={label}
     disabled={disabled}
-    onClick={() => {
-      sound.playPop();
-      onClick();
-    }}
+    onClick={() => onClick()}
     className="h-9 w-9 tablet:h-11 tablet:w-11 rounded-xl border border-sky-200 bg-white text-lg font-black text-sky-800 transition-colors hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-40"
   >
     {label.endsWith('늘리기') ? '+' : '−'}
@@ -357,10 +350,7 @@ function PlaceMover() {
             aria-label={up ? `${times}배 하기` : `${times}분의 1 하기`}
             // Digits may not leave the table on either side
             disabled={up ? value * times >= 1_000_000 : value % times !== 0}
-            onClick={() => {
-              sound.playPop();
-              setValue(up ? value * times : value / times);
-            }}
+            onClick={() => setValue(up ? value * times : value / times)}
             className="flex h-12 items-center justify-center rounded-xl bg-sky-700 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 sm:w-20"
           >
             {up ? `${times}배` : <Fraction num={1} den={times} />}
@@ -369,10 +359,7 @@ function PlaceMover() {
         <button
           type="button"
           disabled={value === start}
-          onClick={() => {
-            sound.playPop();
-            setValue(start);
-          }}
+          onClick={() => setValue(start)}
           className="col-span-4 inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:h-12"
         >
           <GameIcon name="uiUndo" className="h-4 w-4" />

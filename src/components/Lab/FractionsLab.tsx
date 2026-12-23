@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa, lcm, simplifyFraction } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
@@ -92,10 +91,7 @@ export const FractionsLab: React.FC = () => {
               key={tab.id}
               type="button"
               aria-pressed={mode === tab.id}
-              onClick={() => {
-                sound.playPop();
-                setMode(tab.id);
-              }}
+              onClick={() => setMode(tab.id)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all ${
                 mode === tab.id
                   ? 'bg-white text-indigo-700 shadow-sm'
@@ -334,10 +330,7 @@ export const FractionsLab: React.FC = () => {
 
             <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
               <button
-                onClick={() => {
-                  sound.playPop();
-                  setIsUnified(!isUnified);
-                }}
+                onClick={() => setIsUnified(!isUnified)}
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-sm active:scale-95 transition-all"
               >
                 {isUnified ? (

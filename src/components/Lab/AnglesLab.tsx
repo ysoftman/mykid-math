@@ -1,6 +1,5 @@
 import type React from 'react';
 import { Fragment, useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { FigureDiagram } from '../Quiz/FigureDiagram';
@@ -131,10 +130,7 @@ function Choices<T extends string>({
         <button
           key={option}
           type="button"
-          onClick={() => {
-            sound.playPop();
-            onChange(option);
-          }}
+          onClick={() => onChange(option)}
           aria-pressed={value === option}
           className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors ${
             value === option
@@ -505,7 +501,6 @@ export const AnglesLab: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                sound.playPop();
                 setAnimated(true);
                 setGathered(!gathered);
               }}

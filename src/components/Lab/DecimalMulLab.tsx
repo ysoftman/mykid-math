@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { copula } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
@@ -71,10 +70,7 @@ export const DecimalMulLab: React.FC = () => {
           key={value}
           type="button"
           aria-pressed={value === selected}
-          onClick={() => {
-            sound.playPop();
-            select(value);
-          }}
+          onClick={() => select(value)}
           className={`rounded-xl border px-3 py-2 text-sm font-bold transition-colors ${
             value === selected
               ? 'border-orange-300 bg-orange-100 text-orange-900'

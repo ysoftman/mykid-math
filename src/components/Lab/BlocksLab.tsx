@@ -19,8 +19,7 @@ export function BlocksLab() {
   const [step, setStep] = useState(1);
   const total = blockTotal(heights);
 
-  const change = (row: number, col: number) => {
-    sound.playPop();
+  const change = (row: number, col: number) =>
     setHeights((prev) =>
       prev.map((line, r) =>
         line.map((v, c) =>
@@ -28,7 +27,6 @@ export function BlocksLab() {
         ),
       ),
     );
-  };
 
   return (
     <section className="space-y-5 rounded-2xl border border-amber-100 bg-white p-5 shadow-sm sm:p-6">
@@ -76,10 +74,7 @@ export function BlocksLab() {
                 key={label}
                 type="button"
                 aria-pressed={step === value}
-                onClick={() => {
-                  sound.playPop();
-                  setStep(value);
-                }}
+                onClick={() => setStep(value)}
                 className={`rounded-lg px-4 py-1.5 text-sm font-bold transition-colors ${
                   step === value
                     ? 'bg-amber-400 text-slate-900'

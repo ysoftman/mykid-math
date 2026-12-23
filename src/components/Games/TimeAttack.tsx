@@ -93,7 +93,7 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
   }, [phase, secondsLeft]);
 
   const start = () => {
-    sound.playPop();
+    sound.wake(); // the countdown may be the first sound
     setProblem(randomProblem(group));
     setCorrectCount(0);
     unsavedRef.current = 0;

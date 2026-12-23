@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa, simplifyFraction } from '../../utils/mathHelpers';
 import { Fraction } from '../MathText';
@@ -100,10 +99,7 @@ export const DecimalsLab: React.FC = () => {
                 type="button"
                 aria-label={`${Math.abs(step)}칸 ${step < 0 ? '줄이기' : '늘리기'}`}
                 disabled={cells + step < 1 || cells + step > 100}
-                onClick={() => {
-                  sound.playPop();
-                  change(cells + step);
-                }}
+                onClick={() => change(cells + step)}
                 className="rounded-xl border border-emerald-200 bg-white py-2 text-sm font-bold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {step < 0 ? '−' : '+'}
@@ -152,10 +148,7 @@ export const DecimalsLab: React.FC = () => {
                 key={`${n}/${d}`}
                 type="button"
                 aria-pressed={i === picked}
-                onClick={() => {
-                  sound.playPop();
-                  setPicked(i);
-                }}
+                onClick={() => setPicked(i)}
                 className={`rounded-xl border px-3 py-1.5 font-bold transition-colors ${
                   i === picked
                     ? 'border-sky-300 bg-sky-100 text-sky-900'

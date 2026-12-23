@@ -52,21 +52,11 @@ export const SymmetryLab: React.FC = () => {
   const [lineFolded, setLineFolded] = useState(false);
   const [pointFolded, setPointFolded] = useState(false);
 
-  const selectMode = (nextMode: LabMode) => {
-    sound.playPop();
-    setMode(nextMode);
-  };
-
-  const setShapePose = (nextPose: ShapePose) => {
-    sound.playPop();
-    setPose(nextPose);
-  };
-
   const modeButton = (id: LabMode, title: string) => (
     <button
       key={id}
       type="button"
-      onClick={() => selectMode(id)}
+      onClick={() => setMode(id)}
       aria-pressed={mode === id}
       className={`rounded-xl px-3 py-2 text-sm font-bold transition-colors ${
         mode === id
@@ -134,7 +124,7 @@ export const SymmetryLab: React.FC = () => {
                   <button
                     key={nextPose}
                     type="button"
-                    onClick={() => setShapePose(nextPose)}
+                    onClick={() => setPose(nextPose)}
                     aria-pressed={pose === nextPose}
                     className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                       pose === nextPose

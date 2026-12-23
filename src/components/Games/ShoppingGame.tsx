@@ -114,7 +114,6 @@ export const ShoppingGame: React.FC<ShoppingGameProps> = ({ onReward, onStatsCha
   const rewardRef = useRef<RewardResult | null>(null);
 
   const start = () => {
-    sound.playPop();
     setRounds(makeShoppingRounds(difficulty));
     setIndex(0);
     setCorrectCount(0);
@@ -138,7 +137,6 @@ export const ShoppingGame: React.FC<ShoppingGameProps> = ({ onReward, onStatsCha
   const next = () => {
     setAnswered(null);
     if (index + 1 < rounds.length) {
-      sound.playPop();
       setIndex(index + 1);
       return;
     }
@@ -176,10 +174,7 @@ export const ShoppingGame: React.FC<ShoppingGameProps> = ({ onReward, onStatsCha
             <button
               key={l.id}
               type="button"
-              onClick={() => {
-                sound.playPop();
-                setDifficulty(l.id);
-              }}
+              onClick={() => setDifficulty(l.id)}
               aria-pressed={difficulty === l.id}
               className={`rounded-xl border px-2 py-2 text-sm font-bold transition-all ${
                 difficulty === l.id
@@ -227,10 +222,7 @@ export const ShoppingGame: React.FC<ShoppingGameProps> = ({ onReward, onStatsCha
         </p>
         <button
           type="button"
-          onClick={() => {
-            sound.playPop();
-            setPhase('ready');
-          }}
+          onClick={() => setPhase('ready')}
           className="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-lg rounded-xl shadow-sm active:scale-95 transition-all"
         >
           다시 장보기 <GameIcon name="uiRedo" />

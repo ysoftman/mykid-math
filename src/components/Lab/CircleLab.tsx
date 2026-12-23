@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { LabGuide } from './LabGuide';
@@ -155,10 +154,7 @@ function Choices<T extends number>({
           <button
             key={v}
             type="button"
-            onClick={() => {
-              sound.playPop();
-              onChange(v);
-            }}
+            onClick={() => onChange(v)}
             aria-pressed={value === v}
             className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors tablet:min-w-11 ${
               value === v

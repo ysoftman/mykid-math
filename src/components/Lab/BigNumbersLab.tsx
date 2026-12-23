@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import {
@@ -49,10 +48,7 @@ const Choices: React.FC<{
         key={value}
         type="button"
         aria-pressed={chosen === value}
-        onClick={() => {
-          sound.playPop();
-          onChoose(value);
-        }}
+        onClick={() => onChoose(value)}
         className={`whitespace-nowrap rounded-xl px-1 py-2 text-sm font-bold transition-colors ${
           chosen === value
             ? 'bg-yellow-700 text-white shadow-sm'
@@ -154,15 +150,7 @@ export const BigNumbersLab: React.FC = () => {
           <p className="text-sm text-slate-600">바꿀 자리를 표에서 누른 다음 숫자를 바꿔 보세요.</p>
         </div>
         <div className="tablet:lg:order-1 tablet:lg:col-span-2">
-          <PlaceValueDiagram
-            kind="place-value"
-            digits={n}
-            selected={place}
-            onSelect={(value) => {
-              sound.playPop();
-              setPlace(value);
-            }}
-          />
+          <PlaceValueDiagram kind="place-value" digits={n} selected={place} onSelect={setPlace} />
         </div>
         <Slider
           label={`${PLACES[place]}의 자리 숫자`}

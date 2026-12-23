@@ -183,7 +183,6 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
               onClick={() => {
                 setColor(c);
                 setIsEraser(false);
-                sound.playPop();
               }}
               aria-label={`펜 색 ${c}`}
               aria-pressed={!isEraser && color === c}
@@ -200,20 +199,14 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
         {/* Tools */}
         <div className="flex items-center gap-1 tablet:gap-2">
           <button
-            onClick={() => {
-              setLineWidth(lineWidth === 3 ? 6 : 3);
-              sound.playPop();
-            }}
+            onClick={() => setLineWidth(lineWidth === 3 ? 6 : 3)}
             className="px-2.5 py-1 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 font-bold"
             title="선 굵기 전환"
           >
             {lineWidth === 3 ? '굵기: 보통' : '굵기: 두껍게'}
           </button>
           <button
-            onClick={() => {
-              setIsEraser(false);
-              sound.playPop();
-            }}
+            onClick={() => setIsEraser(false)}
             aria-pressed={!isEraser}
             className={`px-2.5 py-1 tablet:min-w-11 rounded-xl font-bold ${
               !isEraser
@@ -224,10 +217,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
             펜
           </button>
           <button
-            onClick={() => {
-              setIsEraser(true);
-              sound.playPop();
-            }}
+            onClick={() => setIsEraser(true)}
             aria-pressed={isEraser}
             className={`px-2.5 py-1 tablet:min-w-11 rounded-xl font-bold ${
               isEraser

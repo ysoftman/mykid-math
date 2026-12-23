@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { MathText } from '../MathText';
@@ -83,12 +82,10 @@ export const AveragesLab: React.FC = () => {
   const [first, second] = pair;
   const sign = first > second ? '>' : first < second ? '<' : '=';
 
-  const changeScore = (index: number, delta: number) => {
-    sound.playPop();
+  const changeScore = (index: number, delta: number) =>
     setScores((prev) =>
       prev.map((s, i) => (i === index ? Math.min(100, Math.max(0, s + delta)) : s)),
     );
-  };
 
   return (
     <section className="space-y-5 rounded-2xl border border-lime-100 bg-white p-5 shadow-sm sm:p-6">

@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
@@ -150,10 +149,7 @@ export const DecimalDivLab: React.FC = () => {
               key={u.text}
               type="button"
               aria-pressed={i === unitIndex}
-              onClick={() => {
-                sound.playPop();
-                setUnitIndex(i);
-              }}
+              onClick={() => setUnitIndex(i)}
               className={chipClass(i === unitIndex)}
             >
               {josa(u.text, '으로')} 세기
@@ -225,7 +221,6 @@ export const DecimalDivLab: React.FC = () => {
                 type="button"
                 aria-pressed={i === picked}
                 onClick={() => {
-                  sound.playPop();
                   setPicked(i);
                   setShift(0);
                 }}
@@ -246,10 +241,7 @@ export const DecimalDivLab: React.FC = () => {
             <button
               type="button"
               disabled={shift >= 2}
-              onClick={() => {
-                sound.playPop();
-                setShift(shift + 1);
-              }}
+              onClick={() => setShift(shift + 1)}
               className="rounded-xl bg-teal-500 px-4 py-2 text-sm font-bold text-slate-900 transition-colors hover:bg-teal-400 disabled:cursor-not-allowed disabled:opacity-40"
             >
               두 수에 10을 곱하기
@@ -257,10 +249,7 @@ export const DecimalDivLab: React.FC = () => {
             <button
               type="button"
               disabled={shift === 0}
-              onClick={() => {
-                sound.playPop();
-                setShift(0);
-              }}
+              onClick={() => setShift(0)}
               className="rounded-xl border border-slate-500 px-4 py-2 text-sm font-bold text-slate-200 transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               처음으로

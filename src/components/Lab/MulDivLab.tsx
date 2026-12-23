@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
@@ -305,10 +304,7 @@ function Divide() {
   const left = total - taken;
   const over = left < 0;
   const done = !over && left < divisor;
-  const move = (by: number) => () => {
-    sound.playPop();
-    setQuotient(quotient + by);
-  };
+  const move = (by: number) => () => setQuotient(quotient + by);
   const button = (text: string, by: number, disabled: boolean) => (
     <button
       type="button"
@@ -364,7 +360,6 @@ function Divide() {
                     type="button"
                     aria-pressed={d === divisor}
                     onClick={() => {
-                      sound.playPop();
                       setDivisor(d);
                       setQuotient(0);
                     }}

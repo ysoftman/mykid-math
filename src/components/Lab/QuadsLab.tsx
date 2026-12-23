@@ -1,7 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
 import type { FigureShape } from '../../types/math';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { FigureDiagram } from '../Quiz/FigureDiagram';
@@ -109,10 +108,7 @@ function Choices<T extends string | number>({
           key={id}
           type="button"
           aria-pressed={value === id}
-          onClick={() => {
-            sound.playPop();
-            onPick(id);
-          }}
+          onClick={() => onPick(id)}
           className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition-colors sm:px-3 sm:text-sm ${
             value === id
               ? 'border-indigo-600 bg-indigo-600 text-white'

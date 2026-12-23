@@ -89,7 +89,6 @@ export const RewardModal: React.FC<RewardModalProps> = ({ reward, onClose }) => 
   const close = (e: React.MouseEvent) => {
     // detail is 0 for Enter and Esc, which always close
     if (e.detail !== 0 && e.timeStamp - shownAtRef.current < IGNORE_PRESS_MS) return;
-    sound.playPop();
     onClose();
   };
 

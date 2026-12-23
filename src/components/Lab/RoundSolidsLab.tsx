@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { RoundSolidDiagram } from '../Quiz/RoundSolidDiagram';
@@ -145,10 +144,7 @@ export function RoundSolidsLab() {
               <button
                 key={value}
                 type="button"
-                onClick={() => {
-                  sound.playPop();
-                  setPi(value);
-                }}
+                onClick={() => setPi(value)}
                 aria-pressed={pi === value}
                 className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors tablet:min-w-11 ${
                   pi === value
@@ -238,10 +234,7 @@ export function RoundSolidsLab() {
               <button
                 key={s.id}
                 type="button"
-                onClick={() => {
-                  sound.playPop();
-                  setSolidId(s.id);
-                }}
+                onClick={() => setSolidId(s.id)}
                 aria-pressed={solidId === s.id}
                 className={`flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-bold transition-colors ${
                   solidId === s.id

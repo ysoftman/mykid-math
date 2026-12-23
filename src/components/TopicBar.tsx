@@ -1,7 +1,6 @@
 import type React from 'react';
 import { useId, useRef, useState } from 'react';
 import type { TopicId } from '../types/math';
-import { sound } from '../utils/audio';
 import { TOPICS, topicGroupOf } from '../utils/problemGenerators';
 import { GameIcon } from './GameIcon';
 import { GradeButtons } from './GradeButtons';
@@ -58,7 +57,6 @@ export const TopicBar: React.FC<TopicBarProps> = ({ view, topicId, onSelect, onS
             ref={toggleRef}
             type="button"
             onClick={() => {
-              sound.playPop();
               setGroup(topicGroupOf(topicId));
               setOpenIn(isOpen ? null : view);
             }}
@@ -74,7 +72,6 @@ export const TopicBar: React.FC<TopicBarProps> = ({ view, topicId, onSelect, onS
           <button
             type="button"
             onClick={() => {
-              sound.playPop();
               setOpenIn(null);
               onSwitchView();
             }}
@@ -100,7 +97,6 @@ export const TopicBar: React.FC<TopicBarProps> = ({ view, topicId, onSelect, onS
                 key={t.id}
                 type="button"
                 onClick={() => {
-                  sound.playPop();
                   onSelect(t.id);
                   close();
                   // On a phone the list is taller than the screen, so go back up to what was chosen

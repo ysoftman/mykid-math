@@ -76,10 +76,7 @@ function Choice<T extends string | number>({
           <button
             key={id}
             type="button"
-            onClick={() => {
-              sound.playPop();
-              onChange(id);
-            }}
+            onClick={() => onChange(id)}
             aria-pressed={value === id}
             className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors tablet:min-w-11 ${
               value === id
@@ -136,10 +133,7 @@ const Switch: React.FC<{ on: boolean; onChange: () => void; children: React.Reac
   <button
     type="button"
     aria-pressed={on}
-    onClick={() => {
-      sound.playPop();
-      onChange();
-    }}
+    onClick={() => onChange()}
     className={`rounded-xl border-2 px-3 py-2 text-sm font-bold transition-colors ${
       on
         ? 'border-orange-700 bg-orange-700 text-white'
@@ -377,7 +371,6 @@ function FillShape() {
   const elsewhere = free.some((cell) => spotFor(turns[0], cell, centerOf([cell]), free));
 
   const press = (cell: Point, finger: Point) => {
-    sound.playPop();
     const over = placed.find((piece) => isIn(piece.cells, cell));
     if (over) {
       setPlaced(placed.filter((piece) => piece !== over));
@@ -415,7 +408,6 @@ function FillShape() {
                 type="button"
                 aria-pressed={picked === id}
                 onClick={() => {
-                  sound.playPop();
                   setPicked(id);
                   setStuck(false);
                 }}
@@ -434,7 +426,6 @@ function FillShape() {
             <button
               type="button"
               onClick={() => {
-                sound.playPop();
                 setTurn((turn + 1) % 6);
                 setStuck(false);
               }}

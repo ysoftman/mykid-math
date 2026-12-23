@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { copula, gcd, getFactors, josa, lcm } from '../../utils/mathHelpers';
 import { commonDivisions } from '../../utils/problemGenerators/factors';
@@ -64,10 +63,7 @@ export const FactorsLab: React.FC = () => {
 
         <div className="flex flex-wrap bg-slate-100 p-1 rounded-2xl gap-1 tablet:gap-2">
           <button
-            onClick={() => {
-              sound.playPop();
-              setTab('rect');
-            }}
+            onClick={() => setTab('rect')}
             className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-bold rounded-xl transition-all ${
               tab === 'rect'
                 ? 'bg-white text-indigo-700 shadow-sm'
@@ -78,10 +74,7 @@ export const FactorsLab: React.FC = () => {
             직사각형 타일 약수 탐색
           </button>
           <button
-            onClick={() => {
-              sound.playPop();
-              setTab('gcd_lcm');
-            }}
+            onClick={() => setTab('gcd_lcm')}
             className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-bold rounded-xl transition-all ${
               tab === 'gcd_lcm'
                 ? 'bg-white text-indigo-700 shadow-sm'
@@ -135,10 +128,7 @@ export const FactorsLab: React.FC = () => {
                 return (
                   <button
                     key={`${w}x${h}`}
-                    onClick={() => {
-                      sound.playPop();
-                      setSelectedPair([w, h]);
-                    }}
+                    onClick={() => setSelectedPair([w, h])}
                     className={`px-3 py-2 rounded-xl text-sm font-bold border transition-all ${
                       isSelected
                         ? 'bg-amber-100 border-amber-400 text-amber-900 shadow-sm scale-105'

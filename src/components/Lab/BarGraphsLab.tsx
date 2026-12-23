@@ -1,6 +1,5 @@
 import type React from 'react';
 import { useState } from 'react';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
@@ -72,10 +71,7 @@ function Choice<T extends string | number>({
           <button
             key={id}
             type="button"
-            onClick={() => {
-              sound.playPop();
-              onChange(id);
-            }}
+            onClick={() => onChange(id)}
             aria-pressed={value === id}
             className={`rounded-xl px-3 py-1.5 text-sm font-bold transition-colors ${
               value === id
@@ -108,10 +104,8 @@ function BuildGraph() {
   const total = add(counts);
   const [high, low] = [Math.max(...counts), Math.min(...counts)];
   const named = (count: number) => FRUITS.filter((_, i) => counts[i] === count).join(', ');
-  const change = (index: number, count: number) => {
-    sound.playPop();
+  const change = (index: number, count: number) =>
     setCounts(counts.map((old, i) => (i === index ? count : old)));
-  };
 
   return (
     <Section
@@ -318,7 +312,6 @@ function FindBar() {
           <button
             type="button"
             onClick={() => {
-              sound.playPop();
               setIndex((index + 1) % PUZZLES.length);
               setGuess(0);
             }}

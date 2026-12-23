@@ -1,7 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
 import type { FigureShape } from '../../types/math';
-import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { trianglePoints } from '../../utils/problemGenerators/triangles';
 import { GameIcon } from '../GameIcon';
@@ -107,10 +106,7 @@ function MoveCorner() {
         type="button"
         aria-label={`${name} ${STEP}° ${by > 0 ? '늘이기' : '줄이기'}`}
         disabled={by > 0 ? value >= MAX : value <= MIN}
-        onClick={() => {
-          sound.playPop();
-          change(corner, value + by);
-        }}
+        onClick={() => change(corner, value + by)}
         className="h-10 w-10 shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 text-lg font-black text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-40"
       >
         {by > 0 ? '+' : '−'}
@@ -157,10 +153,7 @@ function MoveCorner() {
                 key={name}
                 type="button"
                 aria-pressed={left === b && right === c}
-                onClick={() => {
-                  sound.playPop();
-                  setAngles([b, c]);
-                }}
+                onClick={() => setAngles([b, c])}
                 className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                   left === b && right === c
                     ? 'border-emerald-700 bg-emerald-700 text-white'
@@ -262,7 +255,6 @@ function SortTable() {
   const done = !card;
 
   const choose = (side: number, angle: number) => {
-    sound.playPop();
     if (isImpossible(side, angle)) {
       setFound((list) => [...new Set([...list, angle])]);
       setMessage(NEVER[angle]);
@@ -313,7 +305,6 @@ function SortTable() {
               <button
                 type="button"
                 onClick={() => {
-                  sound.playPop();
                   setPlaced(0);
                   setFound([]);
                   setMessage('');
