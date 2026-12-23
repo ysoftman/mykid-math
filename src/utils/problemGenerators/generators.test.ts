@@ -45,24 +45,34 @@ test('congruent triangles are drawn from the lengths they show', () => {
 });
 
 test('particles match how the number or word before them is read', () => {
-  const base = { 와: '과', 를: '을', 가: '이', 는: '은', 로: '으로' } as Record<string, string>;
-  const vowel = { 과: '와', 을: '를', 이: '가', 은: '는', 으로: '로' } as Record<string, string>;
+  const base: Record<string, string> = {
+    와: '과',
+    를: '을',
+    가: '이',
+    는: '은',
+    로: '으로',
+    예요: '이에요',
+  };
+  const vowel = Object.fromEntries(Object.entries(base).map(([v, c]) => [c, v]));
   // "12와", "3/4을", "2.5는" before a space or punctuation; copulas such as "4이므로" are not checked
   const particle = /((?:\d+\/)?\d+(?:\.\d+)?)(과|와|을|를|이|가|은|는|으로|로)(?=[\s,.!?:)]|$)/g;
   // "13이에요", "0.24예요", "9/10예요": the last digit, or that of the numerator, decides
   const ending = /(\d)(?:\/\d+)?(이에요|예요)/g;
-  // Shape words filled into templates, such as "모서리는" and "꼭짓점이"
+  // Words filled into templates, such as "모서리는" and "꼭짓점이", names of shapes such as "정오각형" and
+  // "평행사변형", and points and sides such as "ㄴㄷ과"
   const words =
-    '꼭짓점|모서리|밑면|옆면|겉넓이|넓이|높이|둘레|부피|원주|지름|반지름|대각선|밑변|윗변|아랫변|변|면';
+    '꼭짓점|모서리|밑면|옆면|겉넓이|넓이|높이|둘레|부피|원주|지름|반지름|대각선|밑변|윗변|아랫변|변|면|' +
+    '[가-힣]*각형|[가-힣]*사변형|마름모|사다리꼴|도형|조각|점|선분|직선|수선|평행선|[예직둔]?각|[ㄱ-ㅎ㉠-㉭]+';
   const wordParticle = new RegExp(
-    `(?<![가-힣])(${words})(과|와|을|를|이|가|은|는|으로|로)(?=[\\s,.!?:)]|$)`,
+    `(?<![가-힣])(${words})(과|와|을|를|이|가|은|는|으로|로|이에요|예요)(?=[\\s,.!?:)]|$)`,
     'g',
   );
   for (const topic of TOPICS) {
     for (const difficulty of DIFFICULTIES) {
       for (let i = 0; i < 300; i++) {
         const p = generateProblem(topic.id, difficulty);
-        for (const text of [p.question, p.hint, ...p.explanations.map((e) => e.content)]) {
+        const steps = p.explanations.flatMap((e) => [e.title, e.content]);
+        for (const text of [p.question, p.hint, ...steps]) {
           for (const [, n, word] of text.matchAll(particle)) {
             expect(`${n}${word}`).toBe(josa(n, (base[word] ?? word) as Parameters<typeof josa>[1]));
           }
@@ -72,12 +82,14 @@ test('particles match how the number or word before them is read', () => {
             }
           }
           for (const [, w, word] of text.matchAll(wordParticle)) {
-            // Final consonant of the last syllable: 0 is none, 8 is ㄹ, which takes 로 like a vowel
-            const final = (w.charCodeAt(w.length - 1) - 0xac00) % 28;
+            // Final consonant of the last syllable: 0 is none, 8 is ㄹ, which takes 로 like a vowel.
+            // A letter is read 기역, 니은, ..., all with a final consonant, and only 리을 ends in ㄹ.
+            const read = w.replace(/[ㄹ㉣]$/, '리을').replace(/[ㄱ-ㅎ㉠-㉭]$/, '기역');
+            const final = (read.charCodeAt(read.length - 1) - 0xac00) % 28;
             const consonant = final !== 0 && !(final === 8 && word.endsWith('로'));
-            expect(`${w}${word}`).toBe(
-              `${w}${consonant ? (base[word] ?? word) : (vowel[word] ?? word)}`,
-            );
+            const right = consonant ? (base[word] ?? word) : (vowel[word] ?? word);
+            if (word !== right)
+              throw new Error(`${topic.id}, ${p.subtopic}: "${w}${word}" in "${text}"`);
           }
         }
       }
@@ -141,6 +153,11 @@ test('wording follows the elementary textbook', () => {
       for (let i = 0; i < 1000; i++) {
         const p = generateProblem(topic.id, difficulty);
         const text = [p.subtopic, p.question, p.hint, ...p.explanations.map((e) => e.content)];
+        // "사각형 ㄱㄴㄷㄹ" has a letter for every corner
+        for (const [said, sides, names] of text
+          .join(' ')
+          .matchAll(/([삼사오육칠])각형 ([ㄱ-ㅎ]{3,})/g))
+          expect(`${said}: ${names.length}`).toBe(`${said}: ${'삼사오육칠'.indexOf(sides) + 3}`);
         expect(text.join(' ')).not.toMatch(/역수|거꾸로 나눗셈|GCD|LCM|\[|기약분수로 나타내면/);
         for (const e of p.explanations) {
           expect(e.title).not.toContain('/');

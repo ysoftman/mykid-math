@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FigureDiagram } from '../../components/Quiz/FigureDiagram';
 import type { Difficulty, FigureShape, Problem } from '../../types/math';
+import { josa } from '../mathHelpers';
 import { importLabs } from '../testHelpers';
 import { generateTrianglesProblem } from './triangles';
 
@@ -50,30 +51,41 @@ const TEXT_ONLY = [
   '두 각으로 이름 모두 찾기',
 ];
 
-// Written out by hand, independent of the generator's own table
-const TRUE_STATEMENTS = [
-  '세 각이 모두 예각인 삼각형은 예각삼각형입니다.',
-  '한 각이 둔각인 삼각형은 둔각삼각형입니다.',
-  '둔각삼각형에도 예각이 있습니다.',
-  '직각삼각형에도 예각이 있습니다.',
-  '정삼각형은 이등변삼각형이라고 할 수 있습니다.',
-  '정삼각형은 예각삼각형이라고 할 수 있습니다.',
-  '정삼각형은 크기가 달라도 한 각의 크기가 모두 같습니다.',
-  '이등변삼각형은 두 각의 크기가 같습니다.',
-  '이등변삼각형 중에는 둔각삼각형도 있습니다.',
-  '이등변삼각형 중에는 직각삼각형도 있습니다.',
-];
-const FALSE_STATEMENTS = [
-  '예각이 있는 삼각형은 모두 예각삼각형입니다.',
-  '두 각이 예각인 삼각형은 모두 예각삼각형입니다.',
-  '둔각삼각형은 세 각이 모두 둔각입니다.',
-  '직각이 두 개 있는 삼각형도 있습니다.',
-  '이등변삼각형은 모두 정삼각형입니다.',
-  '이등변삼각형은 모두 예각삼각형입니다.',
-  '이등변삼각형은 세 각의 크기가 모두 다릅니다.',
-  '정삼각형 중에는 직각삼각형도 있습니다.',
-  '정삼각형은 클수록 한 각의 크기도 커집니다.',
-];
+// Written out by hand with the reason for each, independent of the generator's own table
+const TRUE_STATEMENTS: Record<string, string> = {
+  '세 각이 모두 예각인 삼각형은 예각삼각형입니다.': '예각삼각형은 세 각이 모두 예각이에요.',
+  '한 각이 둔각인 삼각형은 둔각삼각형입니다.': '둔각삼각형은 한 각이 둔각이에요.',
+  '둔각삼각형에도 예각이 있습니다.': '둔각삼각형은 한 각이 둔각이고 나머지 두 각은 예각이에요.',
+  '직각삼각형에도 예각이 있습니다.': '직각삼각형은 한 각이 직각이고 나머지 두 각은 예각이에요.',
+  '정삼각형은 이등변삼각형이라고 할 수 있습니다.':
+    '정삼각형은 두 변의 길이가 같으므로 이등변삼각형이라고 할 수 있어요.',
+  '정삼각형은 예각삼각형이라고 할 수 있습니다.': '정삼각형은 세 각이 모두 60°로 예각이에요.',
+  '정삼각형은 크기가 달라도 한 각의 크기가 모두 같습니다.':
+    '정삼각형의 한 각의 크기는 언제나 60°예요.',
+  '이등변삼각형은 두 각의 크기가 같습니다.':
+    '이등변삼각형은 길이가 같은 두 변과 함께하는 두 각의 크기가 같아요.',
+  '이등변삼각형 중에는 둔각삼각형도 있습니다.':
+    '세 각이 30°, 30°, 120°인 삼각형은 이등변삼각형이면서 둔각삼각형이에요.',
+  '이등변삼각형 중에는 직각삼각형도 있습니다.':
+    '세 각이 45°, 45°, 90°인 삼각형은 이등변삼각형이면서 직각삼각형이에요.',
+};
+const FALSE_STATEMENTS: Record<string, string> = {
+  '예각이 있는 삼각형은 모두 예각삼각형입니다.':
+    '직각삼각형과 둔각삼각형에도 예각이 있어요. 세 각이 모두 예각이어야 예각삼각형이에요.',
+  '두 각이 예각인 삼각형은 모두 예각삼각형입니다.':
+    '나머지 한 각이 직각이나 둔각일 수도 있어요. 세 각이 모두 예각이어야 예각삼각형이에요.',
+  '둔각삼각형은 세 각이 모두 둔각입니다.':
+    '둔각삼각형은 한 각만 둔각이고 나머지 두 각은 예각이에요.',
+  '직각이 두 개 있는 삼각형도 있습니다.':
+    '직각이 두 개이면 두 각의 합이 벌써 180°라서 삼각형이 될 수 없어요.',
+  '이등변삼각형은 모두 정삼각형입니다.':
+    '두 변의 길이만 같고 나머지 한 변의 길이가 다른 이등변삼각형도 있어요.',
+  '이등변삼각형은 모두 예각삼각형입니다.':
+    '세 각이 45°, 45°, 90°이거나 30°, 30°, 120°인 이등변삼각형도 있어요.',
+  '이등변삼각형은 세 각의 크기가 모두 다릅니다.': '이등변삼각형은 두 각의 크기가 같아요.',
+  '정삼각형 중에는 직각삼각형도 있습니다.': '정삼각형은 세 각이 모두 60°라서 직각이 없어요.',
+  '정삼각형은 클수록 한 각의 크기도 커집니다.': '정삼각형의 한 각의 크기는 언제나 60°예요.',
+};
 
 type Point = [number, number];
 const numbers = (text: string) => (text.match(/\d+/g) ?? []).map(Number);
@@ -107,6 +119,13 @@ const namesFor = (angles: number[]) => {
 };
 const shapesOf = (p: Problem) => (p.visual?.kind === 'figure' ? p.visual.shapes : []);
 
+// The two of three sizes that are the same, by number
+const pairOf = (sizes: number[]) =>
+  [0, 1, 2].filter((i) => sizes.some((n, k) => k !== i && Math.abs(n - sizes[i]) < 1e-6));
+const SIDES = ['변 ㄱㄴ', '변 ㄴㄷ', '변 ㄱㄷ'];
+const ANGLES = ['각 ㄴㄱㄷ', '각 ㄱㄴㄷ', '각 ㄱㄷㄴ'];
+const bothOf = (names: string[], [a, b]: number[]) => `${names[a]}과 ${names[b]}`;
+
 // Every label in the picture must be what the drawing measures, at one scale for all of its shapes
 function checkPicture(p: Problem) {
   const shapes = shapesOf(p);
@@ -138,6 +157,41 @@ function checkPicture(p: Problem) {
     // With no number on the picture the drawn length is the answer itself
     expect(only(unknown) * (scales[0] ?? 1)).toBeCloseTo(Number(p.correctAnswer), 6);
   }
+}
+
+const reasonFor = (statement: string) =>
+  statement in TRUE_STATEMENTS
+    ? `${TRUE_STATEMENTS[statement]} 그래서 옳은 설명이에요.`
+    : `${FALSE_STATEMENTS[statement]} 그래서 잘못된 설명이에요.`;
+
+// What the question calls the triangles where the answer depends on it
+const CALLED: Record<string, RegExp> = {
+  '정삼각형의 세 변의 길이의 합': /cm인 정삼각형의 /,
+  '이어 붙인 정삼각형': /^(한 변의 길이가 \d+cm인|크기가 같은) 정삼각형 \d개를 /,
+  '두 변을 아는 이등변삼각형': /^두 변의 길이가 \d+cm, \d+cm인 이등변삼각형이 /,
+  '한 각을 아는 이등변삼각형': /^한 각의 크기가 \d+°인 이등변삼각형이 /,
+  '세 변의 길이의 합이 같은 두 삼각형':
+    /^정삼각형 가와 이등변삼각형 나는 세 변의 길이의 합이 서로 같/,
+  '이어 붙인 두 삼각형의 각': /^정삼각형 ㄱㄴㄷ과 이등변삼각형 ㄱㄷㄹ을 /,
+  '한 변을 늘인 이등변삼각형':
+    /^변 ㄱㄴ과 변 ㄱㄷ의 길이가 같은 이등변삼각형 ㄱㄴㄷ에서 변 ㄴㄷ을 점 ㄹ까지 /,
+};
+// The question names the sides and corners that the picture marks
+function checkNames({ question, subtopic, visual }: Problem) {
+  expect(question).toMatch(CALLED[subtopic] ?? /삼각형/);
+  if (visual?.kind !== 'figure' || !visual.shapes[0].names) return;
+  const [shape] = visual.shapes;
+  const { names = '', sides = [], angles = [], equalSides } = shape;
+  if (names === 'ㄱㄴㄷ')
+    expect(question).toStartWith(
+      equalSides
+        ? `${bothOf(SIDES, equalSides[0])}의 길이가 같은 이등변삼각형 ㄱㄴㄷ`
+        : `${bothOf(ANGLES, pairOf(anglesOf(shape)))}의 크기가 같은 삼각형 ㄱㄴㄷ`,
+    );
+  if (sides.includes('?'))
+    expect(question).toContain(`${SIDES[sides.indexOf('?')]}의 길이는 몇 cm`);
+  if (angles.includes('?'))
+    expect(question.match(/각 .(.).의 크기는 몇 도/)?.[1]).toBe(names[angles.indexOf('?')]);
 }
 
 // The answer worked out again from the question and the picture only
@@ -229,9 +283,10 @@ function solve(p: Problem): number {
     }
     case '삼각형에 대한 설명': {
       const truth = options.map((o) => {
-        expect(TRUE_STATEMENTS.includes(o)).not.toBe(FALSE_STATEMENTS.includes(o));
-        return TRUE_STATEMENTS.includes(o);
+        expect(o in TRUE_STATEMENTS).not.toBe(o in FALSE_STATEMENTS);
+        return o in TRUE_STATEMENTS;
       });
+      expect(p.explanations.slice(0, 3).map((e) => e.content)).toEqual(options.map(reasonFor));
       return only(truth.flatMap((t, i) => (t === body.includes('옳은') ? [i + 1] : [])));
     }
     case '이어 붙인 정삼각형': {
@@ -252,6 +307,7 @@ function solve(p: Problem): number {
       return body.includes('더 긴') ? short + long * 2 : short * 2 + long;
     }
     case '한 각을 아는 이등변삼각형': {
+      expect(new Set(n).size).toBe(1);
       if (body.includes('서로 다를')) return 180 - n[0] * 2;
       // Without a word about the other two angles only an obtuse angle leaves one case
       if (!body.includes('서로 같을')) expect(n[0]).toBeGreaterThan(90);
@@ -292,6 +348,286 @@ function solve(p: Problem): number {
   throw new Error(`unknown subtopic: ${subtopic}`);
 }
 
+// Sentences that are right in every problem, written out by hand
+const FACTS = [
+  '삼각형마다 세 변의 길이를 비교해 보세요.',
+  '두 변의 길이가 같으면 이등변삼각형, 세 변의 길이가 모두 같으면 정삼각형이에요.',
+  '두 변의 길이가 같은 삼각형을 이등변삼각형, 세 변의 길이가 모두 같은 삼각형을 정삼각형이라고 해요.',
+  '삼각형마다 가장 큰 각을 찾아 직각과 비교해 보세요.',
+  '예각삼각형은 세 각이 모두 예각인 삼각형, 직각삼각형은 한 각이 직각인 삼각형, 둔각삼각형은 한 각이 둔각인 삼각형이에요.',
+  '이등변삼각형은 두 변의 길이가 같아요.',
+  '이등변삼각형은 두 변의 길이가 같은 삼각형이에요.',
+  '이등변삼각형은 두 각의 크기가 같아요.',
+  '이등변삼각형은 길이가 같은 두 변과 함께하는 두 각의 크기가 같아요.',
+  '이등변삼각형에서 길이가 같은 두 변이 어느 것인지 찾아보세요.',
+  '이등변삼각형에서 크기가 같은 두 각도 찾아보세요.',
+  '두 각의 크기가 같은 삼각형은 이등변삼각형이에요.',
+  '크기가 같은 두 각이 양 끝에 있는 변을 찾고, 나머지 두 변의 길이를 비교해 보세요.',
+  '정삼각형은 세 변의 길이가 모두 같아요.',
+  '정삼각형은 세 변의 길이가 모두 같은 삼각형이에요.',
+  '정삼각형은 세 각의 크기가 모두 60°예요.',
+  '예각은 0°보다 크고 직각보다 작은 각이에요.',
+  '세 각을 하나씩 직각과 비교해 보세요.',
+  '삼각형의 세 각의 크기의 합은 180°예요.',
+  '한 직선이 이루는 각은 180°예요.',
+  '두 각만 보고는 알 수 없어요.',
+  '삼각형의 세 각의 크기의 합이 180°인 것을 이용해 나머지 한 각을 구해 보세요.',
+  '변의 길이에 따른 이름과 각의 크기에 따른 이름을 따로 찾아보세요.',
+  '나머지 한 각을 구한 다음, 크기가 같은 각이 있는지와 가장 큰 각이 직각보다 큰지 살펴보세요.',
+  '“모두”라고 한 설명은 맞지 않는 삼각형이 하나라도 있으면 잘못된 설명이에요.',
+  '“~도 있습니다”라고 한 설명은 그런 삼각형이 하나라도 있으면 옳은 설명이에요.',
+  '바깥쪽 선에 정삼각형의 변이 몇 개 있는지 세어 보세요.',
+  '안쪽에 있는 변은 세지 않아요.',
+  '나머지 한 변의 길이가 될 수 있는 것을 모두 생각해 보세요.',
+  '한 삼각형의 세 변의 길이의 합을 먼저 구해 보세요.',
+  '다른 삼각형의 세 변의 길이의 합도 그와 같아요.',
+];
+const REASONS: Record<string, string> = {
+  예각삼각형: '세 각이 모두 예각',
+  직각삼각형: '한 각이 직각',
+  둔각삼각형: '한 각이 둔각',
+};
+// How a triangle with one, two or three different sizes is named by its sides, seen from its sides or its angles
+const BY_SIDES = [
+  [
+    '세 변의 길이가 모두 같으므로 정삼각형이고, 두 변의 길이가 같으므로 이등변삼각형이라고도 할 수 있어요.',
+    '세 각의 크기가 모두 같으므로 세 변의 길이도 모두 같아요.',
+    '정삼각형이고 이등변삼각형이라고도 할 수 있어요.',
+    '정삼각형은 세 각이 모두 60°로 예각이므로 예각삼각형이에요.',
+  ],
+  [
+    '두 변의 길이가 같으므로 이등변삼각형이에요.',
+    '두 각의 크기가 같으므로 두 변의 길이도 같은 이등변삼각형이에요.',
+  ],
+  ['크기가 같은 각이 없으므로 세 변의 길이도 모두 달라요.', '이등변삼각형이 아니에요.'],
+];
+
+// Every sum about an isosceles triangle and its three sides together
+const sideSums = (leg: number, other: number) => {
+  const sum = leg * 2 + other;
+  return [
+    `${leg} + ${leg} + ${other} = ${sum}cm`,
+    `${sum} - ${other} = ${leg * 2}cm`,
+    `${leg * 2} ÷ 2 = ${leg}cm`,
+    `${leg} + ${leg} = ${leg * 2}cm`,
+    `${sum} - ${leg * 2} = ${other}cm`,
+  ];
+};
+const nameSteps = (p: Problem, angles: number[]) => {
+  const [names, answer] = [namesFor(angles), p.correctAnswer];
+  const kind = names.at(-1) as string;
+  const option = p.question.split('\n')[Number(answer)].slice(2);
+  return [
+    ...BY_SIDES[3 - names.length],
+    `${REASONS[kind]}이므로 ${kind}이에요.`,
+    p.question.includes('될 수 없는')
+      ? `${josa(option, '은')} 이름이 될 수 없으므로 ${answer}번이에요.`
+      : `이름이 될 수 있는 것은 ${names.join(', ')}이므로 ${answer}번이에요.`,
+  ];
+};
+const thirdAngle = (a: number, b: number) =>
+  `${a}° + ${b}° = ${a + b}°이므로 나머지 한 각은 180° - ${a + b}° = ${180 - a - b}°예요.`;
+
+// Every other sentence of a hint or an explanation, put together again from the question and the picture
+const TOLD: Record<string, (p: Problem, shape: FigureShape, answer: number) => string[]> = {
+  '변의 길이로 삼각형 찾기': (p, _, answer) => [
+    ...shapesOf(p).map(({ sides, title }) => {
+      const note = [
+        '세 변의 길이가 모두 같아요',
+        '두 변의 길이가 같아요',
+        '세 변의 길이가 모두 달라요',
+      ];
+      return `${title} ${sides?.join(', ')}: ${note[new Set(sides).size - 1]}.`;
+    }),
+    `따라서 ${p.question.match(/중에서 (.+) 몇 번/)?.[1]} ${answer}번이에요.`,
+  ],
+  '각의 크기로 삼각형 찾기': (p, _, answer) => [
+    shapesOf(p)
+      .map((shape) => ({ title: shape.title, kind: namesFor(anglesOf(shape)).at(-1) as string }))
+      .map(({ title, kind }) => `${title} ${REASONS[kind]} → ${kind}`)
+      .join(', '),
+    `따라서 ${p.question.match(/중에서 (.+) 몇 번/)?.[1]} ${answer}번이에요.`,
+  ],
+  '이등변삼각형의 변의 길이': (_, shape, answer) => {
+    const legs = pairOf(sidesOf(shape));
+    const asked = legs.find((i) => shape.sides?.[i] === '?') as number;
+    const given = legs.find((i) => i !== asked) as number;
+    return [
+      `두 각의 크기가 ${numbers(shape.angles?.join() ?? '')[0]}°로 같으므로 이등변삼각형이에요.`,
+      `${bothOf(SIDES, legs)}의 길이가 같아요.`,
+      `${SIDES[given]}이 ${answer}cm이므로 ${SIDES[asked]}도 ${answer}cm예요.`,
+    ];
+  },
+  '이등변삼각형의 크기가 같은 각': (_, shape, answer) => {
+    const equal = pairOf(anglesOf(shape));
+    const asked = equal.find((i) => shape.angles?.[i] === '?') as number;
+    const given = equal.find((i) => i !== asked) as number;
+    return [
+      `${bothOf(ANGLES, equal)}의 크기가 같아요.`,
+      `${ANGLES[given]}이 ${answer}°이므로 ${ANGLES[asked]}도 ${answer}°예요.`,
+    ];
+  },
+  '정삼각형의 세 변의 길이의 합': (p, _, answer) => [
+    `${numbers(p.question)[0]} ${answer > numbers(p.question)[0] ? '×' : '÷'} 3 = ${answer}cm`,
+  ],
+  '삼각형에서 예각의 수': (_, shape, answer) => {
+    const kind = namesFor(anglesOf(shape)).at(-1) as string;
+    const acute = shape.angles?.filter((a) => numbers(a ?? '')[0] < 90) ?? [];
+    return [
+      `${acute.join(', ')}가 예각이므로 예각은 ${answer}개예요.`,
+      answer === 3
+        ? '예각이 3개, 곧 세 각이 모두 예각이므로 예각삼각형이에요.'
+        : `예각이 2개 있어도 ${REASONS[kind]}이므로 예각삼각형이 아니라 ${kind}이에요.`,
+    ];
+  },
+  '이등변삼각형의 세 변의 길이의 합': (p, shape) => {
+    const lengths = sidesOf(shape).map(Math.round);
+    const legs = pairOf(lengths);
+    const shown = legs.find((i) => shape.sides?.[i]) as number;
+    const equal = legs.find((i) => i !== shown) as number;
+    const third = 3 - shown - equal;
+    const [leg, other] = [lengths[shown], lengths[third]];
+    return [
+      !p.question.includes('합은 몇')
+        ? shape.sides?.[third] === '?'
+          ? '길이가 같은 두 변의 길이의 합을 먼저 구하고, 세 변의 길이의 합에서 빼 보세요.'
+          : '세 변의 길이의 합에서 나머지 한 변의 길이를 빼면 길이가 같은 두 변의 길이의 합이 남아요.'
+        : '길이가 같은 두 변을 찾아 세 변의 길이를 모두 알아낸 다음 더해 보세요.',
+      `${bothOf(SIDES, legs)}의 길이가 같아요.`,
+      `${SIDES[shown]}이 ${leg}cm이므로 ${SIDES[equal]}도 ${leg}cm예요.`,
+      ...sideSums(leg, other),
+    ];
+  },
+  '이등변삼각형의 나머지 각': (_, shape) => {
+    const angles = anglesOf(shape).map(Math.round);
+    const equal = pairOf(angles);
+    const [same, top] = [angles[equal[0]], angles.find((_, i) => !equal.includes(i))];
+    return [
+      `${bothOf(ANGLES, equal)}의 크기가 같아요.`,
+      `${same}° + ${same}° = ${same * 2}°`,
+      `180° - ${same * 2}° = ${top}°`,
+      `180° - ${top}° = ${same * 2}°`,
+      `${same * 2}° ÷ 2 = ${same}°`,
+    ];
+  },
+  '나머지 한 각으로 삼각형 이름 알기': (p, _, answer) => {
+    const [a, b] = numbers(p.question);
+    const kind = namesFor([a, b, 180 - a - b]).at(-1) as string;
+    return [
+      thirdAngle(a, b),
+      `세 각이 ${a}°, ${b}°, ${180 - a - b}°로 ${REASONS[kind]}이므로 ${kind}, ${answer}번이에요.`,
+    ];
+  },
+  '이름이 여러 가지인 삼각형': (p, shape) => nameSteps(p, anglesOf(shape)),
+  '두 각으로 이름 모두 찾기': (p) => {
+    const [a, b] = numbers(p.question);
+    return [thirdAngle(a, b), ...nameSteps(p, [a, b, 180 - a - b])];
+  },
+  '삼각형에 대한 설명': (p, _, answer) => [
+    ...p.question
+      .split('\n')
+      .slice(1)
+      .map((line) => reasonFor(line.slice(2))),
+    `${p.question.includes('옳은') ? '옳은' : '잘못된'} 설명은 ${answer}번이에요.`,
+  ],
+  '이어 붙인 정삼각형': (p, shape, answer) => {
+    const around = sidesOf(shape).reduce((sum, l) => sum + l) / sidesOf(shape)[3];
+    const [side, sum] = p.question.startsWith('한 변')
+      ? numbers(p.question)
+      : [0, numbers(p.question)[1]];
+    return [
+      `바깥쪽 선에는 정삼각형의 변이 모두 ${Math.round(around)}개 있어요.`,
+      side
+        ? `${side} × ${Math.round(around)} = ${answer}cm`
+        : `${sum} ÷ ${Math.round(around)} = ${answer}cm`,
+    ];
+  },
+  '두 변을 아는 이등변삼각형': (p, _, answer) => {
+    const [a, b] = numbers(p.question);
+    const [short, long] = [Math.min(a, b), Math.max(a, b)];
+    return [
+      `이등변삼각형은 두 변의 길이가 같으므로 나머지 한 변은 ${a}cm일 수도 있고 ${b}cm일 수도 있어요.`,
+      `${short} + ${short} + ${long} = ${short * 2 + long}cm, ${short} + ${long} + ${long} = ${short + long * 2}cm`,
+      `둘 중에서 더 ${p.question.includes('더 긴') ? '긴' : '짧은'} 것은 ${answer}cm예요.`,
+    ];
+  },
+  '한 각을 아는 이등변삼각형': (p, _, answer) => {
+    const [given] = numbers(p.question);
+    return [
+      `${given}°인 각이 두 개인지 하나인지 먼저 생각해 보세요.`,
+      ...(p.question.includes('서로 다를')
+        ? [
+            `나머지 두 각의 크기가 서로 다르므로 ${given}°인 각이 하나 더 있어요.`,
+            `${given}° + ${given}° = ${given * 2}°`,
+            `180° - ${given * 2}° = ${answer}°`,
+          ]
+        : [
+            ...(p.question.includes('서로 같을')
+              ? ['나머지 두 각의 크기가 서로 같아요.']
+              : [
+                  '둔각이 두 개이면 두 각의 합이 180°보다 커져서 삼각형이 될 수 없어요.',
+                  '그래서 나머지 두 각의 크기가 서로 같아요.',
+                ]),
+            `180° - ${given}° = ${180 - given}°`,
+            `${180 - given}° ÷ 2 = ${answer}°`,
+          ]),
+    ];
+  },
+  '세 변의 길이의 합이 같은 두 삼각형': (p) => {
+    const [[side], [leg, other]] = shapesOf(p).map((s) => sidesOf(s).map(Math.round));
+    return [
+      `두 변의 길이가 ${leg}cm로 같으므로 ${leg} + ${leg} + ${other} = ${side * 3}cm예요.`,
+      `${side} × 3 = ${side * 3}cm`,
+      `${side * 3} ÷ 3 = ${side}cm`,
+      ...sideSums(leg, other),
+    ];
+  },
+  '이어 붙인 두 삼각형의 각': (p, { points, angles }, answer) => {
+    const [ㄱ, , ㄷ, ㄹ] = points;
+    const names = ['각 ㄷㄱㄹ', '각 ㄱㄷㄹ', '각 ㄱㄹㄷ'];
+    const sizes = [angleAt(ㄱ, ㄷ, ㄹ), angleAt(ㄷ, ㄱ, ㄹ), angleAt(ㄹ, ㄱ, ㄷ)].map(Math.round);
+    const asked = p.question.match(/각 ㄴ[ㄱㄷ]ㄹ/)?.[0] as string;
+    const inner = asked.includes('ㄱ') ? 0 : 1;
+    const [part, given] = [sizes[inner], numbers(angles?.join() ?? '')[0]];
+    const [equal, both] = [pairOf(sizes), `${bothOf(names, pairOf(sizes))}의 크기가`];
+    return [
+      `${asked}에서 정삼각형의 한 각과 이등변삼각형의 한 각을 따로 구해 더해 보세요.`,
+      ...(!equal.includes(2)
+        ? [
+            `${both} 같아요.`,
+            `180° - ${given}° = ${180 - given}°, ${180 - given}° ÷ 2 = ${part}°이므로 ${names[inner]}은 ${part}°예요.`,
+          ]
+        : equal.includes(inner)
+          ? [`${both} 같으므로 ${names[inner]}은 ${part}°예요.`]
+          : [
+              `${both} ${given}°로 같으므로 ${names[inner]}은 180° - ${given}° - ${given}° = ${part}°예요.`,
+            ]),
+      `${asked}은 60° + ${part}° = ${answer}°예요.`,
+    ];
+  },
+  '한 변을 늘인 이등변삼각형': (_, { points: [ㄴ, ㄱ, ㄷ, ㄹ] }) => {
+    const [top, same, outer] = [angleAt(ㄱ, ㄴ, ㄷ), angleAt(ㄷ, ㄱ, ㄴ), angleAt(ㄷ, ㄱ, ㄹ)].map(
+      Math.round,
+    );
+    return [
+      `한 직선이 이루는 각은 180°이므로 180° - ${outer}° = ${same}°예요.`,
+      `한 직선이 이루는 각은 180°이므로 180° - ${same}° = ${outer}°예요.`,
+      `각 ㄱㄴㄷ과 각 ㄱㄷㄴ의 크기가 같으므로 각 ㄱㄴㄷ도 ${same}°예요.`,
+      `180° - ${same}° - ${same}° = ${top}°`,
+      `각 ㄱㄴㄷ과 각 ㄱㄷㄴ의 크기가 같고, 두 각의 합은 180° - ${top}° = ${same * 2}°예요.`,
+      `${same * 2}° ÷ 2 = ${same}°`,
+    ];
+  },
+};
+// A sentence at a time, except for the reasons that go with one statement
+function checkText(p: Problem) {
+  const right = [...FACTS, ...TOLD[p.subtopic](p, shapesOf(p)[0], Number(p.correctAnswer))];
+  for (const text of [p.hint, ...p.explanations.map((e) => e.content)])
+    for (const sentence of right.includes(text) ? [] : text.split(/(?<=\.) /))
+      if (!right.includes(sentence))
+        throw new Error(`"${sentence}" in "${p.question}"\n${right.join('\n')}`);
+}
+
 test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficulty) => {
   const seen: Record<string, number> = {};
   const kinds: Record<string, Set<string>> = {};
@@ -309,6 +645,8 @@ test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficu
     expect(`${p.subtopic}: ${solve(p)}`).toBe(`${p.subtopic}: ${answer}`);
 
     checkPicture(p);
+    checkNames(p);
+    checkText(p);
     expect(shapesOf(p).length > 0).toBe(!TEXT_ONLY.includes(p.subtopic));
     const marks = p.question
       .split('\n')
