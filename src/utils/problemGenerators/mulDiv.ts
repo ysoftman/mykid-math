@@ -155,7 +155,12 @@ function divideSteps(division: Division): Step[] {
   return [
     ['몇십 묶음 덜어 내기', `${d} × ${tens} = ${d * tens}, ${n} - ${d * tens} = ${left}`],
     left < d
-      ? ['몫 찾기', `남은 ${josa(left, '은')} ${d}보다 작아서 더 나눌 수 없으므로 몫은 ${is(q)}.`]
+      ? [
+          '몫 찾기',
+          left
+            ? `남은 ${josa(left, '은')} ${d}보다 작아서 더 나눌 수 없으므로 몫은 ${is(q)}.`
+            : `남은 수가 없으므로 몫은 ${is(q)}.`,
+        ]
       : ['남은 수 나누기', `${fit(left, q % 10)} 그래서 전체 몫은 ${tens} + ${q % 10} = ${q}`],
     last,
   ];

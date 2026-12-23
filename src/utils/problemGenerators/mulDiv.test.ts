@@ -272,6 +272,8 @@ test('counts carries as they come up by hand', () => {
 test('remainders in the explanations are smaller than the divisor', () => {
   for (const p of ALL) {
     for (const { content } of p.explanations) {
+      // 240 ÷ 12 leaves nothing after 20 × 12, and nothing is not "0 is too small"
+      expect(content).not.toContain('남은 0');
       for (const [, n, d, q, r] of content.matchAll(/(\d+) ÷ (\d+) = (\d+) \.\.\. (\d+)/g)) {
         expect(divide(Number(n), Number(d))).toEqual({ q: Number(q), r: Number(r) });
       }
