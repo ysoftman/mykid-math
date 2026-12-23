@@ -761,6 +761,14 @@ test('every shape to fill can really be filled with the pieces', () => {
   }
 });
 
+test('the kind of piece does not give the answer away', () => {
+  for (const [id, { cells }] of Object.entries(PIECES)) {
+    const targets = TARGETS.filter(({ one }) => one.includes(id as PieceId));
+    const counts = targets.map(({ corners }) => cellsOf(corners).length / cells.length);
+    expect(new Set(counts).size, id).toBeGreaterThan(2);
+  }
+});
+
 test('the quiz hands out the polygon unit', () => {
   const problem = generateProblem('polygons', 'easy');
   expect(problem.topicId).toBe('polygons');

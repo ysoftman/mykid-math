@@ -377,6 +377,22 @@ export const TARGETS: {
       ['rhombus', 3, 'triangle'],
     ],
   },
+  // Three 정육각형 around a point and in a row, and four of them
+  {
+    corners: path('0,1 -1,1 -1,0 0,-1 1,-1 2,-2 3,-2 3,-1 2,0 2,1 1,2 0,2'),
+    one: ['hexagon'],
+    mix: [],
+  },
+  {
+    corners: path('0,1 -1,1 -1,0 0,-1 1,-1 1,0 2,0 2,1 3,1 3,2 2,3 1,3 1,2 0,2'),
+    one: ['hexagon'],
+    mix: [],
+  },
+  {
+    corners: path('0,1 -1,1 -1,0 0,-1 1,-1 2,-2 3,-2 3,-1 4,-1 4,0 3,1 2,1 1,2 0,2'),
+    one: ['hexagon'],
+    mix: [],
+  },
 ];
 const targetShape = (corners: Point[]): FigureShape => ({
   points: spun(corners, randomInt(0, 5)).map(toPoint),
