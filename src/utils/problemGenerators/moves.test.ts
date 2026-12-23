@@ -471,7 +471,7 @@ test('the lab starts with a slide and the point in its first place', async () =>
   expect(html).not.toMatch(/NaN|undefined|Infinity/);
   expect(html).toContain('오른쪽으로 4칸 밀기');
   // The first figure is 2 squares wide
-  expect(html).toContain('사이의 빈칸은 2칸이지만, 같은 변끼리 비교하면 4칸');
+  expect(html).toContain('가장 가까운 곳의 빈칸은 2칸이지만, 같은 변끼리 비교하면 4칸');
   expect(html).toContain('translate(96px, 0px)');
   expect(html).toContain('오른쪽으로 4칸, 위로 2칸 이동한 곳');
   for (const svg of html.match(/<svg[^>]*>/g) ?? []) {

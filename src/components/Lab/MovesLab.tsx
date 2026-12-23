@@ -175,7 +175,7 @@ function FigureMoves() {
     notes = [
       CHANGES.same,
       squares > long
-        ? `두 도형 사이의 빈칸은 ${squares - long}칸이지만, 같은 변끼리 비교하면 ${squares}칸 이동했어요.`
+        ? `가장 가까운 곳의 빈칸은 ${squares - long}칸이지만, 같은 변끼리 비교하면 ${squares}칸 이동했어요.`
         : `같은 변끼리 비교하면 ${squares}칸 이동했어요.`,
     ];
   }
