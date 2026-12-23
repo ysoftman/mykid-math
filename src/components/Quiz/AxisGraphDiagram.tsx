@@ -18,6 +18,11 @@ const BREAK = 20;
 // Height of the picture on a tablet in rem. With the title and the border it makes 430px, what a tablet held
 // sideways has left for it, and 30 lines, the most there are, still lie 10px apart.
 const TABLET_HEIGHT = 22.6;
+// In a quiz on a tablet held upright, no taller than what the question and the 37rem of the other parts leave of
+// the screen, but never so low that the text gets smaller than 11px. On a lower screen than this the answer box
+// would not fit even then.
+const UPRIGHT =
+  'tablet:max-lg:[@media(min-height:1150px)]:max-w-[clamp(12.8rem,(100svh-37rem-var(--question-height,-99rem))*var(--ratio),var(--fit))]';
 // Longest line of an item name beside a bar that lies down
 const SIDE_ROOM = 60;
 // How far past the first and the last grid line a press still counts. The names start 5 away
@@ -162,8 +167,13 @@ export function AxisGraphDiagram({
         viewBox={`0 0 ${WIDTH} ${height}`}
         role="img"
         aria-label={label}
-        style={{ '--fit': `${(TABLET_HEIGHT * WIDTH) / height}rem` } as CSSProperties}
-        className={`mx-auto w-full tablet:max-w-(--fit) ${onPick ? 'cursor-pointer' : ''}`}
+        style={
+          {
+            '--ratio': WIDTH / height,
+            '--fit': `${(TABLET_HEIGHT * WIDTH) / height}rem`,
+          } as CSSProperties
+        }
+        className={`mx-auto w-full tablet:max-w-(--fit) ${UPRIGHT} ${onPick ? 'cursor-pointer' : ''}`}
         onClick={onPick && pick}
       >
         {type === 'bar' &&

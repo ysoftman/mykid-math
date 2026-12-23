@@ -27,7 +27,7 @@ import { GameIcon } from '../GameIcon';
 import { MathText } from '../MathText';
 import { FractionInput } from './FractionInput';
 import { ProblemDiagram } from './ProblemDiagram';
-import { pictureLayout } from './pictureLayout';
+import { pictureLayout, questionHeight } from './pictureLayout';
 
 const readBoost = () => {
   const stats = getStats();
@@ -286,7 +286,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
       </div>
 
       {/* Problem Content */}
-      <div className={`space-y-4 ${columns}`}>
+      <div className={`space-y-4 ${columns}`} style={questionHeight(problem.question)}>
         {problem.context && (
           <div className="inline-block bg-amber-50 text-amber-800 text-xs font-semibold px-2.5 py-1 rounded-lg border border-amber-200 col-span-full justify-self-start">
             <GameIcon name="quizProblem" className="h-4 w-4" /> {problem.context}
