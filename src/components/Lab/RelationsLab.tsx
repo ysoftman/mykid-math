@@ -100,12 +100,14 @@ function Tabs<T extends string>({
 
 const Slider: React.FC<{
   label: string;
+  // What a screen reader calls it, for a label that several sliders share
+  name?: string;
   value: number;
   text?: string;
   min: number;
   max: number;
   onChange: (n: number) => void;
-}> = ({ label, value, text, min, max, onChange }) => (
+}> = ({ label, name, value, text, min, max, onChange }) => (
   <label className="block min-w-0 flex-1">
     <span className="flex justify-between text-xs font-bold text-slate-600">
       {label}
@@ -113,6 +115,7 @@ const Slider: React.FC<{
     </span>
     <input
       type="range"
+      aria-label={name}
       min={min}
       max={max}
       value={value}
@@ -306,6 +309,7 @@ function Balance() {
                 <div className="mt-2 flex gap-4">
                   <Slider
                     label="앞의 수"
+                    name={`${i === 0 ? '왼쪽' : '오른쪽'} 식의 앞의 수`}
                     value={a}
                     min={front[0]}
                     max={front[1]}
@@ -313,6 +317,7 @@ function Balance() {
                   />
                   <Slider
                     label="뒤의 수"
+                    name={`${i === 0 ? '왼쪽' : '오른쪽'} 식의 뒤의 수`}
                     value={b}
                     min={back[0]}
                     max={back[1]}

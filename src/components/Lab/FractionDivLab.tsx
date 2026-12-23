@@ -44,11 +44,13 @@ const Result: React.FC<{ num: number; den: number }> = ({ num, den }) => {
 
 const Slider: React.FC<{
   label: string;
+  // What a screen reader calls it, for a label that several sliders share
+  name?: string;
   value: number;
   min: number;
   max: number;
   onChange: (n: number) => void;
-}> = ({ label, value, min, max, onChange }) => (
+}> = ({ label, name, value, min, max, onChange }) => (
   <label className="block min-w-0 flex-1">
     <span className="flex justify-between text-xs font-bold text-slate-600">
       {label}
@@ -59,6 +61,7 @@ const Slider: React.FC<{
       // drag back to the old value. A new max starts a new input.
       key={max}
       type="range"
+      aria-label={name}
       min={min}
       max={max}
       value={value}
@@ -83,7 +86,12 @@ const Section: React.FC<{ title: string; intro: string; children: React.ReactNod
   intro,
   children,
 }) => (
-  <div className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
+  // Two activities have sliders with the same names, so a screen reader also needs the name around them
+  <div
+    role="group"
+    aria-label={title}
+    className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4"
+  >
     <h4 className="font-extrabold text-indigo-950">{title}</h4>
     <p className="text-sm text-slate-600">{intro}</p>
     {children}
@@ -139,6 +147,7 @@ function TakeAway() {
         >
           <Slider
             label="분모"
+            name="나누어지는 수의 분모"
             value={den1}
             min={2}
             max={6}
@@ -147,7 +156,14 @@ function TakeAway() {
               setNum1(Math.min(num1, d));
             })}
           />
-          <Slider label="분자" value={num1} min={1} max={den1} onChange={change(setNum1)} />
+          <Slider
+            label="분자"
+            name="나누어지는 수의 분자"
+            value={num1}
+            min={1}
+            max={den1}
+            onChange={change(setNum1)}
+          />
         </Controls>
         <Controls
           title={
@@ -158,6 +174,7 @@ function TakeAway() {
         >
           <Slider
             label="분모"
+            name="나누는 수의 분모"
             value={den2}
             min={2}
             max={6}
@@ -166,7 +183,14 @@ function TakeAway() {
               setNum2(Math.min(num2, d - 1));
             })}
           />
-          <Slider label="분자" value={num2} min={1} max={den2 - 1} onChange={change(setNum2)} />
+          <Slider
+            label="분자"
+            name="나누는 수의 분자"
+            value={num2}
+            min={1}
+            max={den2 - 1}
+            onChange={change(setNum2)}
+          />
         </Controls>
       </div>
 
@@ -391,6 +415,7 @@ function ShareEqually() {
           >
             <Slider
               label="분모"
+              name="나누어지는 수의 분모"
               value={den}
               min={2}
               max={6}
@@ -399,15 +424,29 @@ function ShareEqually() {
                 setNum(Math.min(num, d - 1));
               }}
             />
-            <Slider label="분자" value={num} min={1} max={den - 1} onChange={setNum} />
+            <Slider
+              label="분자"
+              name="나누어지는 수의 분자"
+              value={num}
+              min={1}
+              max={den - 1}
+              onChange={setNum}
+            />
           </Controls>
         ) : (
           <Controls title={<>나누어지는 수: {wholes}</>}>
-            <Slider label="자연수" value={wholes} min={1} max={5} onChange={setWholes} />
+            <Slider
+              label="자연수"
+              name="나누어지는 자연수"
+              value={wholes}
+              min={1}
+              max={5}
+              onChange={setWholes}
+            />
           </Controls>
         )}
         <Controls title={<>나누는 수: {n}</>}>
-          <Slider label="자연수" value={n} min={2} max={6} onChange={setN} />
+          <Slider label="자연수" name="나누는 자연수" value={n} min={2} max={6} onChange={setN} />
         </Controls>
       </div>
 
@@ -553,7 +592,14 @@ function WhyMultiply() {
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Controls title={<>칠한 벽의 넓이: {amount}m²</>}>
-          <Slider label="넓이" value={amount} min={1} max={12} onChange={setAmount} />
+          <Slider
+            label="넓이"
+            name="칠한 벽의 넓이"
+            value={amount}
+            min={1}
+            max={12}
+            onChange={setAmount}
+          />
         </Controls>
         <Controls
           title={
@@ -567,6 +613,7 @@ function WhyMultiply() {
         >
           <Slider
             label="분모"
+            name="쓴 페인트의 분모"
             value={den}
             min={2}
             max={6}
@@ -575,7 +622,14 @@ function WhyMultiply() {
               setNum(Math.min(num, d - 1));
             }}
           />
-          <Slider label="분자" value={num} min={1} max={den - 1} onChange={setNum} />
+          <Slider
+            label="분자"
+            name="쓴 페인트의 분자"
+            value={num}
+            min={1}
+            max={den - 1}
+            onChange={setNum}
+          />
         </Controls>
       </div>
 

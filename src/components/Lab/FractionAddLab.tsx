@@ -31,11 +31,13 @@ const Mixed: React.FC<{ cells: number; den: number }> = ({ cells, den }) => {
 
 const Slider: React.FC<{
   label: string;
+  // What a screen reader calls it, for a label that several sliders share
+  name?: string;
   value: number;
   min: number;
   max: number;
   onChange: (n: number) => void;
-}> = ({ label, value, min, max, onChange }) => (
+}> = ({ label, name, value, min, max, onChange }) => (
   <label className="block min-w-0 flex-1">
     <span className="flex justify-between text-xs font-bold text-slate-600">
       {label}
@@ -46,6 +48,7 @@ const Slider: React.FC<{
       // drag back to the old value. A new max starts a new input.
       key={max}
       type="range"
+      aria-label={name}
       min={min}
       max={max}
       value={value}
@@ -111,6 +114,7 @@ function JoinBars() {
           <Controls title="두 분수의 분모">
             <Slider
               label="분모"
+              name="두 분수의 분모"
               value={den}
               min={3}
               max={12}
@@ -128,7 +132,14 @@ function JoinBars() {
               </>
             }
           >
-            <Slider label="분자" value={first} min={1} max={den - 1} onChange={setFirst} />
+            <Slider
+              label="분자"
+              name="첫 번째 분수의 분자"
+              value={first}
+              min={1}
+              max={den - 1}
+              onChange={setFirst}
+            />
           </Controls>
           <Controls
             title={
@@ -137,7 +148,14 @@ function JoinBars() {
               </>
             }
           >
-            <Slider label="분자" value={second} min={1} max={den - 1} onChange={setSecond} />
+            <Slider
+              label="분자"
+              name="두 번째 분수의 분자"
+              value={second}
+              min={1}
+              max={den - 1}
+              onChange={setSecond}
+            />
           </Controls>
         </div>
 
@@ -241,6 +259,7 @@ function CutAndTake() {
           >
             <Slider
               label="분모"
+              name="두 수의 분모"
               value={den}
               min={3}
               max={12}
@@ -263,6 +282,7 @@ function CutAndTake() {
           >
             <Slider
               label="자연수"
+              name="처음 수의 자연수"
               value={whole}
               min={1}
               max={4}
@@ -271,7 +291,14 @@ function CutAndTake() {
                 setTakeWhole(Math.min(takeWhole, w - 1));
               })}
             />
-            <Slider label="분자" value={num} min={0} max={den - 1} onChange={change(setNum)} />
+            <Slider
+              label="분자"
+              name="처음 수의 분자"
+              value={num}
+              min={0}
+              max={den - 1}
+              onChange={change(setNum)}
+            />
           </Controls>
           <Controls
             title={
@@ -285,6 +312,7 @@ function CutAndTake() {
           >
             <Slider
               label="자연수"
+              name="빼는 수의 자연수"
               value={takeWhole}
               min={0}
               max={whole - 1}
@@ -292,6 +320,7 @@ function CutAndTake() {
             />
             <Slider
               label="분자"
+              name="빼는 수의 분자"
               value={takeNum}
               min={1}
               max={den - 1}
