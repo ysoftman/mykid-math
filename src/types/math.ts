@@ -162,6 +162,11 @@ export type ProblemVisual =
       };
     }
   | {
+      kind: 'objects';
+      // Everyday things shaped like a 원기둥, 원뿔 or 구, numbered from the left
+      items: ('can' | 'party-hat' | 'ball')[];
+    }
+  | {
       kind: 'number-line';
       min: number;
       max: number;

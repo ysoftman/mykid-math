@@ -15,6 +15,7 @@ import { FractionBarsDiagram } from './FractionBarsDiagram';
 import { GraphDiagram } from './GraphDiagram';
 import { GridMoveDiagram } from './GridMoveDiagram';
 import { NumberLineDiagram } from './NumberLineDiagram';
+import { ObjectsDiagram } from './ObjectsDiagram';
 import { PlaceValueDiagram } from './PlaceValueDiagram';
 import { PrismDiagram } from './PrismDiagram';
 import { RoundSolidDiagram } from './RoundSolidDiagram';
@@ -426,6 +427,7 @@ export const ProblemDiagram: React.FC<{ visual: ProblemVisual }> = ({ visual }) 
     );
   if (visual.kind === 'block-stack') return <BlockDiagram {...visual} />;
   if (visual.kind === 'round-solid') return <RoundSolidDiagram {...visual} />;
+  if (visual.kind === 'objects') return <ObjectsDiagram {...visual} />;
   if (visual.kind === 'number-line') return <NumberLineDiagram {...visual} />;
   if (visual.kind === 'prism') return <PrismDiagram {...visual} />;
   if (visual.kind === 'circle') return <CircleDiagram {...visual} />;

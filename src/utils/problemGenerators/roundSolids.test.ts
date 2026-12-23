@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { type ComponentProps, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ProblemDiagram } from '../../components/Quiz/ProblemDiagram';
 import { RoundSolidDiagram } from '../../components/Quiz/RoundSolidDiagram';
-import type { Difficulty, ProblemVisual } from '../../types/math';
+import type { Difficulty, Problem, ProblemVisual } from '../../types/math';
 import { importLabs } from '../testHelpers';
 import { generateRoundSolidsProblem } from './roundSolids';
 
@@ -11,8 +12,11 @@ type Visual = Extract<ProblemVisual, { kind: 'round-solid' }>;
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 const RUNS = 600;
 const COMPARE = '원기둥, 원뿔, 구 비교';
+const OBJECTS = '물건에서 입체도형 찾기';
+const LOOKS_LIKE: Record<string, string> = { 원기둥: 'can', 원뿔: 'party-hat', 구: 'ball' };
 const SUBTOPICS: Record<Difficulty, string[]> = {
   easy: [
+    OBJECTS,
     '원기둥의 구성 요소',
     '원뿔의 구성 요소',
     '밑면의 지름과 반지름',
@@ -151,6 +155,17 @@ function solve(question: string, subtopic: string, visual?: Visual): number {
   throw new Error(`unknown subtopic: ${subtopic}`);
 }
 
+// The number of the asked thing, read from the picture as it is drawn
+function findObject({ question, visual }: Problem): number {
+  if (visual?.kind !== 'objects') throw new Error('no objects');
+  expect([...visual.items].sort()).toEqual(['ball', 'can', 'party-hat']);
+  const html = renderToStaticMarkup(createElement(ProblemDiagram, { visual }));
+  const drawn = [...html.matchAll(/([①②③])<\/div><img src="[^"]*obj-([\w-]+?)(?:-\w{8})?\.webp"/g)];
+  expect(drawn.map((m) => m[1]).join('')).toBe('①②③');
+  const solid = question.match(/^그림에서 (.+) 모양의 물건은 몇 번인가요\?$/)?.[1] ?? '';
+  return drawn.findIndex((m) => m[2] === LOOKS_LIKE[solid]) + 1;
+}
+
 test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficulty) => {
   const seen = new Set<string>();
   const questions = new Set<string>();
@@ -169,7 +184,8 @@ test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficu
     expect(Math.round(answer * 100) / 100).toBe(answer);
     expect(Math.max(answer, ...numbers(p.question))).toBeLessThanOrEqual(200);
 
-    expect(solve(p.question, p.subtopic, visual)).toBeCloseTo(answer, 9);
+    if (p.subtopic === OBJECTS) expect(findObject(p)).toBe(answer);
+    else expect(solve(p.question, p.subtopic, visual)).toBeCloseTo(answer, 9);
 
     // 원주율 is stated whenever it is needed, and easy combinations only below hard
     const pi = Number(p.question.match(PI_NOTE)?.[1]);
@@ -182,6 +198,10 @@ test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficu
         expect([10, 20]).toContain((visual?.size?.[0] ?? 0) * 2);
     }
 
+    if (p.subtopic === OBJECTS) {
+      expect(p.explanations.at(-1)?.content).toContain(`${answer}번`);
+      continue;
+    }
     if (p.subtopic === COMPARE) {
       expect(visual).toBeUndefined();
       expect(p.explanations.at(-1)?.content).toMatch(new RegExp(`${answer}(번|개)`));

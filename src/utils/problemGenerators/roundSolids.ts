@@ -60,6 +60,18 @@ const CONES = [
   [8, 15, 17],
 ];
 
+// Everyday things and the solid each one looks like
+const OBJECTS = [
+  {
+    item: 'can',
+    name: '음료수 캔',
+    solid: '원기둥',
+    look: '위와 아래가 둥글고 평평하며 옆이 굽은',
+  },
+  { item: 'party-hat', name: '고깔모자', solid: '원뿔', look: '아래가 둥글고 위로 갈수록 뾰족한' },
+  { item: 'ball', name: '축구공', solid: '구', look: '어느 방향에서 보아도 둥근' },
+] as const;
+
 const cm = (n: number | string) => `${n}cm`;
 const piNote = (pi: number) => `(단, 원주율은 ${josa(pi, '으로')} 계산합니다)`;
 const times = (a: number, b: number) => Math.round(a * b * 100) / 100;
@@ -72,7 +84,15 @@ function pickCircle(difficulty: Difficulty) {
 }
 
 const TYPES = {
-  easy: ['cylinder_parts', 'cone_parts', 'base_diameter', 'sphere', 'cone_segments', 'compare'],
+  easy: [
+    'objects',
+    'cylinder_parts',
+    'cone_parts',
+    'base_diameter',
+    'sphere',
+    'cone_segments',
+    'compare',
+  ],
   medium: ['net_width', 'net_height', 'turn', 'sphere', 'cone_segments', 'compare'],
   hard: ['net_reverse', 'side_area', 'net_perimeter', 'surface', 'volume', 'turn_net'],
 } as const;
@@ -81,6 +101,27 @@ export function generateRoundSolidsProblem(difficulty: Difficulty): Problem {
   const id = `rs_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const type = pickOne<(typeof TYPES)[Difficulty][number]>([...TYPES[difficulty]]);
   const base = { id, topicId: 'roundSolids' as const, difficulty, answerType: 'number' as const };
+
+  if (type === 'objects') {
+    const things = shuffle([...OBJECTS]);
+    const target = pickOne(things);
+    const number = things.indexOf(target) + 1;
+    return {
+      ...base,
+      subtopic: '물건에서 입체도형 찾기',
+      question: `그림에서 ${target.solid} 모양의 물건은 몇 번인가요?`,
+      visual: { kind: 'objects', items: things.map((t) => t.item) },
+      hint: '원기둥은 둥근기둥 모양, 원뿔은 둥근 뿔 모양, 구는 공 모양이에요. 물건의 위, 아래, 옆이 평평한지, 굽었는지, 뾰족한지 살펴보세요.',
+      correctAnswer: number,
+      explanations: steps(
+        [
+          '물건의 모양 살펴보기',
+          things.map((t) => `${josa(t.name, '은')} ${t.look} ${t.solid} 모양이에요.`).join(' '),
+        ],
+        ['번호 찾기', `${target.solid} 모양의 물건은 ${target.name}이므로 ${number}번이에요.`],
+      ),
+    };
+  }
 
   if (type === 'cylinder_parts') {
     const height = randomInt(3, 12);
