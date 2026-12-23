@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { WrongNoteItem } from '../../types/math';
 import {
   checkAnswer,
@@ -42,6 +42,9 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
   const [feedbackTone, setFeedbackTone] = useState<FeedbackTone>('notice');
   const [expandedExplanationId, setExpandedExplanationId] = useState<string | null>(null);
   const [isConquering, setIsConquering] = useState<boolean>(false);
+  const conquerTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(conquerTimerRef.current), []);
 
   const handleRetrySubmit = (item: WrongNoteItem) => {
     if (isConquering) return;
@@ -66,7 +69,10 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
       sound.playCorrect();
       confetti({ particleCount: 60, spread: 50 });
       setIsConquering(true);
+      // Saved together at once, so leaving or reloading cannot give the star twice. Only the screen waits.
+      removeWrongNote(p.id);
       const reward = recordWrongConquered();
+      onRefreshStats();
       setFeedbackTone('correct');
       setRetryFeedback(
         <>
@@ -74,14 +80,10 @@ export const ReviewNote: React.FC<ReviewNoteProps> = ({ onClose, onRefreshStats,
           <GameIcon name="uiStar" className="h-4 w-4" />
         </>,
       );
-      setTimeout(() => {
-        removeWrongNote(p.id);
-        const updated = getWrongNotes();
-        setNotes(updated);
-        setRetryId(null);
-        setRetryInput('');
-        setRetryFeedback(null);
-        onRefreshStats();
+      conquerTimerRef.current = setTimeout(() => {
+        setNotes(getWrongNotes());
+        // Another note may have been opened meanwhile, so close only this one
+        setRetryId((id) => (id === item.id ? null : id));
         setIsConquering(false);
         onReward(reward);
       }, 1200);
