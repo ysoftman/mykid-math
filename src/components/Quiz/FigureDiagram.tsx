@@ -145,6 +145,8 @@ const boxToSegment = (box: Box, a: Vec, b: Vec) => {
     ...[a, b].map(([x, y]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1))),
   );
 };
+const boxToPath = (box: Box, points: Vec[]) =>
+  Math.min(...points.slice(1).map((p, i) => boxToSegment(box, points[i], p)));
 // Whether both ends of one segment lie on the straight line through the other
 const inLine = ([a, b]: [Vec, Vec], ends: [Vec, Vec]) => {
   const u = toward(a, b);
@@ -261,9 +263,16 @@ function place(
     Math.min(dist(corner(i), corner(i - 1)), dist(corner(i), corner(i + 1)));
 
   const marks: Vec[][] = [];
+  // The marks that say where an angle is
+  const angleMarks: { at: Vec; mark: Vec[] }[] = [];
+  const markAngle = (at: Vec, mark: Vec[]) => {
+    marks.push(mark);
+    angleMarks.push({ at, mark });
+  };
   for (const i of rightAngles) {
     const size = Math.min(10, reach(i) * 0.3);
-    marks.push(
+    markAngle(
+      corner(i),
       squarePoints(
         corner(i),
         toward(corner(i), corner(i + 1)),
@@ -275,7 +284,7 @@ function place(
   for (const { at, toward: ends } of shape.rightMarks ?? []) {
     const p = flip(at);
     const [u, v] = ends.map((end) => toward(p, flip(end)));
-    marks.push(squarePoints(p, u, v, 10));
+    markAngle(p, squarePoints(p, u, v, 10));
   }
   const corners = angles.flatMap((text, i) => {
     if (!text) return [];
@@ -283,7 +292,7 @@ function place(
     const wide = Math.abs(sweep);
     const right = rightAngles.includes(i);
     const radius = Math.min(wide < 0.7 ? 24 : wide < 1.9 ? 16 : 12, reach(i) * 0.4);
-    if (!right) marks.push(arcPoints(corner(i), radius, start, sweep));
+    if (!right) markAngle(corner(i), arcPoints(corner(i), radius, start, sweep));
     return [
       {
         text,
@@ -324,16 +333,49 @@ function place(
     boxes.push(...scaleOf.numbers.map((t) => boxAround(t.x, t.y, [5.5, 5.5])));
   }
 
+  // The far end of an open side is no corner that an angle could be at
+  const apexes = points.filter(
+    (_, i) => !open || (i > 0 && i < n - 1 && !same(corner(i - 1), corner(i + 1))),
+  );
+  // Whether the size of the angle at a corner would read as that of another one there. The farther it is from its
+  // own mark, the more clearly it has to stand nearer to its own corner than to others with a mark.
+  const isElsewhere = ({ x, y }: Spot, half: Vec, at: Vec) => {
+    const box = boxAround(x, y, half);
+    const away = dist([x, y], at);
+    const [own, others] = [true, false].map((mine) =>
+      angleMarks.filter((m) => same(m.at, at) === mine),
+    );
+    const gap = Math.min(...own.map((m) => boxToPath(box, m.mark)));
+    return (
+      apexes.some((p) => !same(p, at) && dist([x, y], p) < away + 2.5) ||
+      others.some((m) => dist([x, y], m.at) < away + gap / 2 || boxToPath(box, m.mark) < gap + 2.5)
+    );
+  };
+
   const labels: Label[] = [];
   const leaders: [Vec, Vec][] = [];
   const covers: (Box & { inside: boolean })[] = [];
   let clashes = 0;
   // Tells whether the text was written. With `free` it is only when nothing is in the way. The text of a length
   // must stand clearly nearer to its `own` segment than to any other, or it reads as the length of that one.
+  // The same goes for the name of a line, which must not stand where one of the other lines `ahead` would go on.
+  // And the size of an angle must stand nearer to its `corner` than to any other.
   const put = (
     text: string,
     spotsFor: (half: Vec) => Spot[],
-    { size = font, free = false, own }: { size?: number; free?: boolean; own?: [Vec, Vec] } = {},
+    {
+      size = font,
+      free = false,
+      own,
+      ahead = [],
+      corner: apex,
+    }: {
+      size?: number;
+      free?: boolean;
+      own?: [Vec, Vec];
+      ahead?: [Vec, Vec][];
+      corner?: Vec;
+    } = {},
   ) => {
     const others = own ? segments.filter((s) => !inLine(own, s)) : [];
     const unknown = text === '?';
@@ -369,7 +411,10 @@ function place(
         const tied = next && rivals.every((s) => boxToSegment(box, ...s) > away - 0.05);
         if (rivals.length) hits += tied ? 0.4 : 2;
         if (away > 8) hits += 0.5;
+        for (const ray of ahead) if (crosses(box, ...ray)) hits++;
       }
+      // The thin line tells the corner too
+      if (apex && hits < most && isElsewhere(spot, half, apex)) hits += spot.leader ? 0.3 : 1;
       if (hits >= most) continue;
       best = { spot, hits };
       if (!hits) break;
@@ -415,7 +460,7 @@ function place(
       }
       return spots;
     };
-    return !put(text, inside, { free: true });
+    return !put(text, inside, { free: true, corner: at });
   });
 
   const named = [...(shape.names ?? '')].flatMap((text, i) =>
@@ -476,11 +521,16 @@ function place(
     }
     return spots;
   };
-  for (const { text, textAt = /[\d?]/.test(text ?? '') ? 'middle' : 'end', a, b } of order ===
-  'reversed'
-    ? lines.toReversed()
-    : lines) {
+  // Where each 직선 goes on past its two ends
+  const ahead = lines
+    .filter(({ dashed }) => !dashed)
+    .flatMap(({ a, b }): [Vec, Vec][] => [
+      [a, add(a, toward(b, a), 1000)],
+      [b, add(b, toward(a, b), 1000)],
+    ]);
+  for (const { text, textAt: given, a, b } of order === 'reversed' ? lines.toReversed() : lines) {
     if (!text) continue;
+    const textAt = given ?? (/[\d?]/.test(text) ? 'middle' : 'end');
     const u = toward(a, b);
     const normal: Vec = u[0] > 0 || (u[0] === 0 && u[1] < 0) ? [-u[1], u[0]] : [u[1], -u[0]];
     const back: Vec = [-normal[0], -normal[1]];
@@ -503,7 +553,7 @@ function place(
       put(text, spotsFor, { own: [a, b] });
       continue;
     }
-    put(text, (half) => {
+    const spotsFor = (half: Vec) => {
       const spots: Spot[] = [];
       for (const [end, d, extra] of [
         [b, u, 0],
@@ -515,7 +565,13 @@ function place(
             spots.push({ x, y, cost: t + Math.abs(turn) * 10 + extra });
           }
       return spots;
-    });
+    };
+    // With textAt it is the name of a point, where other lines may end as well
+    put(
+      text,
+      spotsFor,
+      given ? {} : { own: [a, b], ahead: ahead.filter((r) => !inLine([a, b], r)) },
+    );
   }
   const middleOfAll: Vec = [
     points.reduce((sum, p) => sum + p[0], 0) / n,
@@ -556,7 +612,7 @@ function place(
   // No room between the sides: outside where everything else left some, with a thin line to the arc
   for (const { text, at, radius, middle } of squeezed) {
     const leader = add(at, polar(middle), radius);
-    put(text, () => {
+    const spotsFor = () => {
       const spots: Spot[] = [];
       for (let turn = 0; turn < 6.2; turn += 0.15) {
         // Running along the arc the line would look like a part of it
@@ -567,7 +623,8 @@ function place(
         }
       }
       return spots;
-    });
+    };
+    put(text, spotsFor, { corner: at });
   }
 
   // Whole squares around the shape and its labels

@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { type ComponentProps, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { FigureShape } from '../../types/math';
+import type { FigureShape, TopicId } from '../../types/math';
 import { generateProblem } from '../../utils/problemGenerators';
+import { triangleOf } from '../Lab/TrianglesLab';
 import { FigureDiagram } from './FigureDiagram';
 
 type Point = [number, number];
@@ -629,8 +630,8 @@ function readLengths(figure: Props) {
       const middle: Point = [(ink.x0 + ink.x1) / 2, (ink.y0 + ink.y1) / 2];
       const { t, at } = nearestOn(middle, own);
       const gap = gapTo(ink, own);
-      // A part of the same straight line, such as half a 대각선, cannot be told apart by the distance
-      const others = all.filter((s) => !s.every((p) => gapToLine(p, own) < 0.6));
+      // Half a 대각선 lies on the whole one, so the distance cannot tell those two apart
+      const others = all.filter((s) => !own.every((p) => length(p, nearestOn(p, s).at) < 0.6));
       const nearest = Math.min(...others.map((s) => gapTo(ink, s)));
       if (nearest <= gap) return `${gap.toFixed(1)} away, but ${nearest.toFixed(1)} from another`;
       if (others.some((s) => isCrossing([middle, at], s))) return 'behind another line';
@@ -652,8 +653,6 @@ function readLengths(figure: Props) {
   });
   return { count, wrong };
 }
-const gapToLine = (p: Point, [a, b]: Segment) =>
-  Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / length(a, b);
 
 test('길이는 좁은 자리에서도 자기 선분에 가장 가깝게 쓴다', () => {
   const dashed = (from: Point, to: Point, text: string) => ({ from, to, text, dashed: true });
@@ -716,4 +715,170 @@ test('4학년 문제의 길이는 모두 자기 선분에 가장 가깝고 다�
   // 각도 has no lengths; the others must really have been checked
   for (const topicId of ['triangles', 'quads', 'polygons'])
     expect(counts[topicId], topicId).toBeGreaterThan(50);
+});
+
+// The problems of these topics that have a figure, the same ones every run
+function eachFigure(
+  topicIds: TopicId[],
+  seed: number,
+  check: (figure: Props, about: string) => void,
+) {
+  const random = Math.random;
+  Math.random = generator(seed);
+  try {
+    for (const topicId of topicIds)
+      for (const difficulty of ['easy', 'medium', 'hard'] as const)
+        for (let run = 0; run < 150; run++) {
+          const { visual, subtopic } = generateProblem(topicId, difficulty);
+          if (visual?.kind === 'figure')
+            check(visual, `${subtopic}: ${JSON.stringify(visual.shapes)}`);
+        }
+  } finally {
+    Math.random = random;
+  }
+}
+
+// Names of 직선 that stand nearer to another one, or where another one would go on, and how many there are
+function readLineNames(figure: Props) {
+  const wrong: string[] = [];
+  let count = 0;
+  draw(figure.shapes, figure).forEach(({ tags, labels }, k) => {
+    const { diagonals = [], lines = [] } = figure.shapes[k];
+    const drawn = tags
+      .filter(({ tag }) => tag === 'line')
+      .slice(diagonals.length, diagonals.length + lines.length)
+      .map(
+        ({ rest }): Segment => [
+          [num(rest, 'x1'), num(rest, 'y1')],
+          [num(rest, 'x2'), num(rest, 'y2')],
+        ],
+      );
+    lines.forEach(({ text = '', textAt }, i) => {
+      if (textAt || !/^[가-힣]$/.test(text)) return;
+      count++;
+      const label = labels.find((l) => l.text === text);
+      if (!label) {
+        wrong.push(`${text}: missing`);
+        return;
+      }
+      const ink = inkOf(label);
+      const gap = gapTo(ink, drawn[i]);
+      drawn.forEach((other, j) => {
+        if (j === i) return;
+        const away = gapTo(ink, other);
+        if (away < gap + 1)
+          wrong.push(`${text}: ${gap.toFixed(1)} away, but ${away.toFixed(1)} from another`);
+        const [[ax, ay], [bx, by]] = other;
+        const longer: Segment = [
+          [ax - (bx - ax) * 50, ay - (by - ay) * 50],
+          [bx + (bx - ax) * 50, by + (by - ay) * 50],
+        ];
+        if (!lines[j].dashed && !gapTo(ink, longer)) wrong.push(`${text}: in line with another`);
+      });
+    });
+  });
+  return { count, wrong };
+}
+
+test('직선의 이름은 제 직선에 가장 가깝고 다른 직선의 연장선 위에 있지 않다', () => {
+  // 나 once stood right above the upright line, which is the answer, and between two lines that lean apart
+  const upright: FigureShape = {
+    points: [],
+    lines: [
+      { from: [0, 2], to: [10, 2], text: '가' },
+      { from: [0, 0], to: [4, 4], text: '나' },
+      { from: [5, 0], to: [5, 4], text: '다' },
+      { from: [7, 0], to: [9, 4], text: '라' },
+    ],
+  };
+  const apart: FigureShape = {
+    points: [],
+    lines: [
+      { from: [0, 0], to: [0, 3], text: '가' },
+      { from: [2, 0], to: [5, 3], text: '나' },
+      { from: [10, 0], to: [7, 3], text: '다' },
+      { from: [12, 0], to: [12, 3], text: '라' },
+    ],
+  };
+  for (const shape of [upright, apart])
+    for (const grid of [true, false])
+      expect(readLineNames({ kind: 'figure', shapes: [shape], grid })).toEqual({
+        count: 4,
+        wrong: [],
+      });
+  let names = 0;
+  eachFigure(['quads'], 20261225, (figure, about) => {
+    const { count, wrong } = readLineNames(figure);
+    expect(wrong, about).toEqual([]);
+    names += count;
+  });
+  expect(names).toBeGreaterThan(200);
+});
+
+// Sizes of angles in closed shapes that stand nearer to another corner or its mark, and how many there are
+function readAngles(figure: Props) {
+  const wrong: string[] = [];
+  let count = 0;
+  draw(figure.shapes, figure).forEach(({ outline, labels, marks }, k) => {
+    const { angles = [], rightAngles = [], rightMarks = [], open } = figure.shapes[k];
+    if (open || !outline.length) return;
+    const corners = pointsOf(outline[0].rest);
+    // The squares come first, then the arcs in the order of the corners
+    const at = [
+      ...rightAngles,
+      ...rightMarks.map(() => -1),
+      ...angles.flatMap((text, i) => (text && !rightAngles.includes(i) ? [i] : [])),
+    ];
+    const free = new Set(labels);
+    angles.forEach((text, i) => {
+      if (!text) return;
+      count++;
+      const from = (l: (typeof labels)[number], c: Point) => length([l.x, l.y - l.size * 0.36], c);
+      const label = [...free]
+        .filter((l) => l.text === text)
+        .toSorted((a, b) => from(a, corners[i]) - from(b, corners[i]))[0];
+      if (!label) {
+        wrong.push(`${text}: missing`);
+        return;
+      }
+      free.delete(label);
+      const toMark = (own: boolean) =>
+        Math.min(
+          ...at.flatMap((c, m) =>
+            (c === i) === own
+              ? marks[m].slice(1).map((p, n) => gapTo(inkOf(label), [marks[m][n], p]))
+              : [],
+          ),
+        );
+      if (corners.some((c, j) => j !== i && from(label, c) <= from(label, corners[i])))
+        wrong.push(`${text} of corner ${i} is nearer to another corner`);
+      if (toMark(false) <= toMark(true))
+        wrong.push(`${text} of corner ${i} is nearer to the mark of another one`);
+    });
+  });
+  return { count, wrong };
+}
+
+test('각의 크기는 납작한 도형에서도 제 꼭짓점과 제 호에 가장 가깝게 쓴다', () => {
+  // Every triangle of the lab, in its own frame. The 30° of 30°, 35° and 115° once stood under the arc of the 115°
+  const fit: [Point, Point] = [
+    [-3, -1.5],
+    [9, 7.6],
+  ];
+  for (let left = 30; left <= 100; left += 5)
+    for (let right = 30; left + right <= 130; right += 5) {
+      const { shape } = triangleOf(left, right);
+      for (const names of ['ㄱㄴㄷ', undefined])
+        expect(
+          readAngles({ kind: 'figure', shapes: [{ ...shape, names }], fit }),
+          `${left}°, ${right}°`,
+        ).toEqual({ count: 3, wrong: [] });
+    }
+  let sizes = 0;
+  eachFigure(['angles', 'triangles', 'quads', 'polygons'], 20261226, (figure, about) => {
+    const { count, wrong } = readAngles(figure);
+    expect(wrong, about).toEqual([]);
+    sizes += count;
+  });
+  expect(sizes).toBeGreaterThan(300);
 });
