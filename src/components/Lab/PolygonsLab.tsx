@@ -171,14 +171,16 @@ function MakePolygon() {
   const added = Array.from({ length: n }, (_, a) => all.filter((d) => d[0] === a).length).filter(
     Boolean,
   );
+  // A triangle has none to draw, whatever is chosen
+  const diagonals = drawn === 'all' ? all : drawn === 'one' ? all.filter((d) => d[0] === 0) : [];
   const points = labPolygon(n, sides, angles);
   const shape: FigureShape = {
     points,
     names: LETTERS.slice(0, n),
     equalSides: sides || isRegular ? sameSides(points) : undefined,
     // Diagonals cut the angles into pieces and leave no room for their marks
-    angles: (angles || isRegular) && drawn === 'none' ? points.map(() => '●') : undefined,
-    diagonals: drawn === 'all' ? all : drawn === 'one' ? all.filter((d) => d[0] === 0) : undefined,
+    angles: (angles || isRegular) && !diagonals.length ? points.map(() => '●') : undefined,
+    diagonals,
   };
   const facts = [
     ['변의 수', `${n}개`],
