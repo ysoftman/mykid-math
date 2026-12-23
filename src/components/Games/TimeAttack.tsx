@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Difficulty, Problem } from '../../types/math';
 import { formatAnswer } from '../../utils/answer';
 import { sound } from '../../utils/audio';
@@ -49,6 +49,7 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [result, setResult] = useState<(RewardResult & { isNewBest: boolean }) | null>(null);
   const endAtRef = useRef(0);
+  const unsavedRef = useRef(0); // right answers of the game being played, 0 again once they are saved
   const problemBoxRef = useRef<HTMLDivElement>(null);
   const secondsLeft = Math.ceil(timeLeft);
 
@@ -63,6 +64,7 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
   useEffect(() => {
     if (phase !== 'playing' || timeLeft > 0) return;
     setPhase('done');
+    unsavedRef.current = 0;
     const r = recordTimeAttack(correctCount);
     setResult(r);
     onReward(r);
@@ -73,6 +75,15 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
       sound.playFinish();
     }
   }, [phase, timeLeft, correctCount, onReward]);
+
+  // Leaving in the middle of a game saves what was right so far, without its end sound and celebration
+  const saveUnfinished = useEffectEvent(() => {
+    if (unsavedRef.current === 0) return;
+    recordTimeAttack(unsavedRef.current);
+    unsavedRef.current = 0;
+    onStatsChanged();
+  });
+  useEffect(() => () => saveUnfinished(), []);
 
   // Keyed on the shown second, not on timeLeft, so the 100ms ticks play it once per second.
   useEffect(() => {
@@ -85,6 +96,7 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
     sound.playPop();
     setProblem(randomProblem(group));
     setCorrectCount(0);
+    unsavedRef.current = 0;
     setSolvedCount(0);
     setFeedback(null);
     setResult(null);
@@ -106,6 +118,7 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
     if (correct) {
       sound.playCorrect();
       setCorrectCount((c) => c + 1);
+      unsavedRef.current += 1;
     } else {
       sound.playWrong();
     }
