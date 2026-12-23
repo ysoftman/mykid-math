@@ -82,7 +82,7 @@ export const RewardModal: React.FC<RewardModalProps> = ({ reward, onClose }) => 
 
   const badges = BADGE_DEFINITIONS.filter((b) => reward.newBadges.includes(b.id));
   const image = reward.leveledUp
-    ? GAME_ASSETS.gift
+    ? GAME_ASSETS.levelUp
     : reward.missionCompleted
       ? GAME_ASSETS.coinChest
       : GAME_ASSETS.gemChest;

@@ -103,7 +103,7 @@ export const DailyMission: React.FC<{ stats: UserStats }> = ({ stats }) => {
                 <span className="mt-0.5 flex h-7 items-center justify-center">
                   {stamped ? (
                     <img
-                      src={GAME_ASSETS.gemChest}
+                      src={GAME_ASSETS.stamp}
                       alt=""
                       className="h-7 w-7 object-contain"
                       draggable={false}

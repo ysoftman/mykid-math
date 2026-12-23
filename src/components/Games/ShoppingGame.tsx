@@ -4,6 +4,7 @@ import type { Difficulty } from '../../types/math';
 import { formatAnswer } from '../../utils/answer';
 import { sound } from '../../utils/audio';
 import confetti from '../../utils/confetti';
+import { GAME_ASSETS } from '../../utils/gameAssets';
 import {
   type CartLine,
   discountLabel,
@@ -23,7 +24,7 @@ import { GameProblem } from './GameProblem';
 // Pictures live in public/shop/<id>.webp; shopping.test.ts checks every id has one.
 const shopImage = (id: string) => `shop/${id}.webp`;
 
-export const SHOPPING_GAME_IMAGE = shopImage('basket');
+export const SHOPPING_GAME_IMAGE = GAME_ASSETS.gameShopping;
 
 const ShopImage: React.FC<{ id: string; className: string }> = ({ id, className }) => (
   <img

@@ -12,6 +12,8 @@
 // with code because its six slices have to be equal
 // boss-dragon, boss-dino, boss-oni, boss-robot, boss-zombie and the bosses of grade 4 (boss-treasure, boss-goblin,
 // boss-triangle, boss-chocolate, boss-glutton, boss-shapes, boss-bolt) come from the boss sheet
+// result-duel-draw, result-review-empty, result-boss-win, gem-chest, level-up, stamp, game-shopping, icon-water
+// and topic-patterns (its beads put in a ring to fill a square) come from the extra icon sheet
 
 import appLogo from '../assets/game/app-logo.webp';
 import arrowLeft from '../assets/game/arrow-left.webp';
@@ -58,6 +60,7 @@ import dmCubes from '../assets/game/dm-cubes.webp';
 import dmExpression from '../assets/game/dm-expression.webp';
 import explorer from '../assets/game/explorer.webp';
 import gameBoss from '../assets/game/game-boss.webp';
+import gameShopping from '../assets/game/game-shopping.webp';
 import gameTime from '../assets/game/game-time.webp';
 import gemChest from '../assets/game/gem-chest.webp';
 import gift from '../assets/game/gift.webp';
@@ -109,6 +112,7 @@ import labSymmetry from '../assets/game/lab-symmetry.webp';
 import labTiles from '../assets/game/lab-tiles.webp';
 import labTrapezoid from '../assets/game/lab-trapezoid.webp';
 import labTriangle from '../assets/game/lab-triangle.webp';
+import levelUp from '../assets/game/level-up.webp';
 import mxBrackets from '../assets/game/mx-brackets.webp';
 import mxExpression from '../assets/game/mx-expression.webp';
 import mxOrder from '../assets/game/mx-order.webp';
@@ -157,6 +161,7 @@ import soNetAlt from '../assets/game/so-net-alt.webp';
 import soPrism from '../assets/game/so-prism.webp';
 import soWire from '../assets/game/so-wire.webp';
 import solver from '../assets/game/solver.webp';
+import stamp from '../assets/game/stamp.webp';
 import star from '../assets/game/star.webp';
 import symEqual from '../assets/game/sym-equal.webp';
 import symFlip from '../assets/game/sym-flip.webp';
@@ -242,6 +247,7 @@ export const GAME_ASSETS = {
   xpBooster,
   gameTime,
   gameBoss,
+  gameShopping,
   topicBigNumbers,
   topicAngles,
   topicMulDiv,
@@ -364,6 +370,8 @@ export const GAME_ASSETS = {
   resultDuelWin,
   resultDuelDraw,
   resultReviewEmpty,
+  levelUp,
+  stamp,
   iconRocket,
   iconTrophy,
   iconMission,
