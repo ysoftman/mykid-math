@@ -231,6 +231,37 @@ test('does not repeat a recent question', () => {
   expect(new Set(recent.slice(-10)).size).toBe(10);
 });
 
+test('a polygon drawn a little differently is still the same question', () => {
+  // Here the words, the answer and the number of corners are all that a child sees change
+  const subtopics = [
+    '다각형의 이름과 변의 수',
+    '정삼각형 조각으로 모양 채우기',
+    '한 꼭짓점에서 그을 수 있는 대각선의 수',
+    '다각형의 대각선의 수',
+    '한 가지 조각으로 모양 채우기',
+    '모양 조각을 이어 붙여 만든 다각형',
+    '두 가지 조각으로 모양 채우기',
+  ];
+  for (const difficulty of DIFFICULTIES) {
+    const recent: string[] = [];
+    let inPicture = 0;
+    for (let i = 0; i < 3000; i++) {
+      const p = generateProblem('polygons', difficulty);
+      const corners =
+        p.visual?.kind === 'figure' ? p.visual.shapes.map((s) => s.points.length) : [];
+      const asked = `${p.question} → ${p.correctAnswer}, ${corners}`;
+      if (subtopics.includes(p.subtopic)) {
+        expect(recent).not.toContain(asked);
+        // The same words about another picture may still come soon
+        if (recent.some((other) => other.startsWith(`${p.question} →`))) inPicture++;
+      }
+      recent.push(asked);
+      if (recent.length > 30) recent.shift();
+    }
+    expect(inPicture).toBeGreaterThan(20);
+  }
+});
+
 test('numbers stay small enough for mental math', () => {
   // Money stays in round thousands, a few place-value types read 3-digit numbers,
   // and converting km² or m³ cannot avoid the zeros of the unit itself.

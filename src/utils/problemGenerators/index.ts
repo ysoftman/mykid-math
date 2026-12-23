@@ -401,8 +401,13 @@ export const topicGroupOf = (topicId: TopicId) =>
 
 const recentQuestions: string[] = [];
 
-// Picture problems can share one sentence, so the drawing is part of what makes a repeat
-const recentKey = (p: Problem) => p.question + JSON.stringify(p.visual ?? '');
+// Picture problems can share one sentence, so the drawing is part of what makes a repeat. A 다각형 is drawn
+// a little differently every time, so there the answer and the number of corners stand for the coordinates.
+const recentKey = ({ topicId, question, correctAnswer, visual }: Problem) =>
+  JSON.stringify([question, correctAnswer, visual], (key, value) => {
+    if (topicId !== 'polygons') return value;
+    return key === 'points' ? value.length : key === 'lines' ? undefined : value;
+  });
 
 export function generateProblem(topicId: TopicId, difficulty: Difficulty = 'medium'): Problem {
   let problem = generateFreshProblem(topicId, difficulty);
