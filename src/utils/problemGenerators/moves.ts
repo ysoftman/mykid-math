@@ -532,10 +532,17 @@ function dotSpot(subtopic: string, oneWay: boolean, before: boolean): Draft {
     const { from, to } = oneWay ? dotPair(across, !across, 2) : dotPair(true, true, 1);
     const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
     const at = (x: number, y: number): Point => [from[0] + x, from[1] + y];
-    // The other way, one square short because the start was counted, and the two counts mixed up
+    const [stepX, stepY] = [Math.sign(dx), Math.sign(dy)];
+    // One square short because the start was counted. After a move of 2 squares that dot would stand between two others
+    // with no room for its name, so one square too far or a wrong direction takes its place.
+    const miscounted =
+      Math.abs(dx + dy) > 2
+        ? at(dx - stepX, dy - stepY)
+        : pickOne([at(dx + stepX, dy + stepY), at(-dy, -dx)]);
+    // Besides that: the other way, and the two counts mixed up
     const wrong = shuffle(
       oneWay
-        ? [at(-dx, -dy), at(dx - Math.sign(dx), dy - Math.sign(dy)), at(dy, dx)]
+        ? [at(-dx, -dy), miscounted, at(dy, dx)]
         : [
             at(-dx, -dy),
             at(dx, -dy),

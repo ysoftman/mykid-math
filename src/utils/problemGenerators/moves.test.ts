@@ -440,7 +440,18 @@ test('names stay clear of the lines, the points and each other', () => {
         // Each in the middle of a square of its own
         for (const [x, y] of places) expect([x % 24, y % 24]).toEqual([12, 12]);
         expect(new Set(places.map(String)).size).toBe(places.length);
-        if (panel.dots) continue;
+        if (panel.dots) {
+          const points = panel.dots.map(({ at: [x, y] }) => [x * 24, y * 24]);
+          // Next to its own point only, or a child cannot tell whose name it is. This needs room in the picture too:
+          // the middle one of three points in a row has no such square.
+          for (const [x, y] of places) {
+            const near = points.filter(
+              ([a, b]) => Math.abs(a - x) === 12 && Math.abs(b - y) === 12,
+            );
+            expect(near).toHaveLength(1);
+          }
+          continue;
+        }
         expect(html).toContain('처음 도형 가와 민 도형 나');
         [panel.before, panel.figure].forEach((f, k) => {
           const picture = paint(f as Point[], 10);

@@ -72,7 +72,8 @@ function nameSquare(figure: Point[], [w, h]: Point): Point {
   return figure[0];
 }
 
-// A name goes in a square next to its point, clear of the lines and of the other names
+// A name goes in a square next to its point, clear of the lines and of the other names. A square with another point
+// on its corner comes last, since the name would be as close to that point as to its own.
 function dotNames(dots: NonNullable<Panel['dots']>, [w, h]: Point): Point[] {
   const taken = new Set<string>();
   return dots.map(({ at: [x, y] }) => {
@@ -83,7 +84,13 @@ function dotNames(dots: NonNullable<Panel['dots']>, [w, h]: Point): Point[] {
       [x - 1, y],
     ];
     const free = squares.filter(([c, r]) => c >= 0 && r >= 0 && c < w && r < h);
-    const [col, row] = free.find((square) => !taken.has(`${square}`)) ?? free[0];
+    const untaken = free.filter((square) => !taken.has(`${square}`));
+    const touchesOther = ([c, r]: Point) =>
+      dots.some(
+        ({ at: [a, b] }) =>
+          (a !== x || b !== y) && (a === c || a === c + 1) && (b === r || b === r + 1),
+      );
+    const [col, row] = untaken.find((square) => !touchesOther(square)) ?? untaken[0] ?? free[0];
     taken.add(`${[col, row]}`);
     return [col + 0.5, row + 0.5];
   });
