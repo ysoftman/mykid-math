@@ -354,6 +354,9 @@ const EQUAL_FIT: [Vec, Vec] = [
   [-6, -5],
   [6, 5],
 ];
+// The names move out when the sides are made longer. Only that view gets more room, because at this scale
+// the angles no longer fit inside the smallest shape.
+const wider = (fit: [Vec, Vec]) => fit.map(([x, y]): Vec => [x * 1.1, y * 1.1]) as [Vec, Vec];
 
 interface Sizes {
   // 변 ㄴㄷ, 변 ㄱㄴ, 변 ㄱㄹ of the 사다리꼴 and one side of a 마름모 or 정사각형
@@ -409,6 +412,7 @@ function QuadProperties() {
   const trapezoid = kind === '사다리꼴';
   const equal = kind === '마름모' || kind === '정사각형';
   const right = kind === '직사각형' || kind === '정사각형';
+  const fit = equal ? EQUAL_FIT : QUAD_FIT;
   const set = (key: keyof Sizes) => (value: number) =>
     setSizes((now) => ({ ...now, [key]: value }));
 
@@ -544,7 +548,11 @@ function QuadProperties() {
           </>
         }
         picture={
-          <FigureDiagram kind="figure" shapes={[shape]} fit={equal ? EQUAL_FIT : QUAD_FIT} />
+          <FigureDiagram
+            kind="figure"
+            shapes={[shape]}
+            fit={view === 'parallel' ? wider(fit) : fit}
+          />
         }
         result={
           <Result title={`${kind} ㄱㄴㄷㄹ`} value={result[view][0]}>

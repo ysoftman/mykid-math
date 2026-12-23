@@ -27,10 +27,11 @@ import { LabGuide } from './LabGuide';
 type Point = [number, number];
 
 const LETTERS = 'ㄱㄴㄷㄹㅁㅂㅅㅇ';
-// Every polygon is drawn into the same square, so only its shape changes
+// Every polygon is drawn into the same square, so only its shape changes. The square leaves just enough
+// room for the names around it: in a smaller 팔각형 the marks of the angles would touch.
 const FIT: [Point, Point] = [
-  [-1.05, -1.05],
-  [1.05, 1.05],
+  [-1.18, -1.18],
+  [1.18, 1.18],
 ];
 
 const add = (values: number[]) => values.reduce((a, b) => a + b, 0);
