@@ -52,6 +52,9 @@ const STACKED = 'tablet:lg:flex-col tablet:lg:items-stretch tablet:lg:gap-4';
 // Presses closer together than this count as one, like a double click
 const DOUBLE_PRESS_MS = 500;
 
+// Space left between the menu and a question brought out from behind it
+const QUESTION_GAP = 12;
+
 interface QuizRunnerProps {
   topicId: TopicId;
   onStatsUpdated: () => void;
@@ -83,6 +86,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const [comboBonus, setComboBonus] = useState<boolean>(false);
   const [boost, setBoost] = useState(readBoost);
   const [boostBonus, setBoostBonus] = useState<boolean>(false);
+  const questionRef = useRef<HTMLHeadingElement>(null);
   const answerBoxRef = useRef<HTMLDivElement>(null);
   const nextButtonRef = useRef<HTMLButtonElement>(null);
   const lastPressRef = useRef(0);
@@ -126,6 +130,14 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     setShowHint(false);
     setShowSolution(false);
     setNotice(null);
+  };
+
+  // The page stays where the last answer was, which can leave the new question behind the sticky menu
+  const showQuestion = () => {
+    const top = questionRef.current?.getBoundingClientRect().top;
+    const menuBottom = document.querySelector('header')?.getBoundingClientRect().bottom;
+    if (top === undefined || menuBottom === undefined || top >= menuBottom) return;
+    window.scrollBy({ top: top - menuBottom - QUESTION_GAP });
   };
 
   const handleCheckAnswer = () => {
@@ -281,7 +293,10 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           </div>
         )}
 
-        <h3 className="text-lg sm:text-xl font-bold text-slate-800 leading-relaxed">
+        <h3
+          ref={questionRef}
+          className="text-lg sm:text-xl font-bold text-slate-800 leading-relaxed"
+        >
           <MathText text={problem.question} />
         </h3>
 
@@ -383,6 +398,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     flushSync(loadNewProblem);
                     // A tap keeps the focus here so the phone keyboard stays closed
                     if (e.detail === 0) answerBoxRef.current?.querySelector('input')?.focus();
+                    // A picture can take two frames to get its height
+                    requestAnimationFrame(() => requestAnimationFrame(showQuestion));
                   }}
                   className="w-full sm:w-auto whitespace-nowrap px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all text-base flex items-center justify-center gap-2"
                 >
