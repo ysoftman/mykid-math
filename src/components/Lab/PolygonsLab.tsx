@@ -3,7 +3,6 @@ import { useState } from 'react';
 import type { FigureShape } from '../../types/math';
 import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
-import { josa } from '../../utils/mathHelpers';
 import {
   cellsOf,
   cornersOf,
@@ -373,6 +372,9 @@ function FillShape() {
     return count ? [{ id, count, size: PIECES[id].cells.length }] : [];
   });
   const covered = cells.length - free.length;
+  const turns = turnsOf(picked);
+  // Whether a piece that looks the same after a turn, the 정육각형, still fits over some other cell
+  const elsewhere = free.some((cell) => spotFor(turns[0], cell, centerOf([cell]), free));
 
   const press = (cell: Point, finger: Point) => {
     sound.playPop();
@@ -382,7 +384,6 @@ function FillShape() {
       setStuck(false);
       return;
     }
-    const turns = turnsOf(picked);
     // Only one way up fits the pressed cell for the smallest piece, so it turns by itself
     const ways = picked === 'triangle' ? turns : [turns[turn % turns.length]];
     const spot = ways.map((way) => spotFor(way, cell, finger, free)).find(Boolean);
@@ -534,9 +535,11 @@ function FillShape() {
       <Result
         note={
           stuck
-            ? `${josa(PIECES[picked].name, '을')} 이 방향으로 놓을 자리가 없어요. 조각을 돌리거나 다른 조각을 골라 보세요.`
+            ? turns.length > 1
+              ? `여기에는 ${PIECES[picked].name} 조각을 이 방향으로 놓을 수 없어요. 조각을 돌리거나 다른 조각을 골라 보세요.`
+              : `여기에는 ${PIECES[picked].name} 조각을 놓을 수 없어요. ${elsewhere ? '다른 칸을 누르거나 ' : ''}다른 조각을 골라 보세요.`
             : placed.length === 0
-              ? `${josa(name, '은')} 작은 정삼각형 ${cells.length}칸으로 나누어져 있어요.`
+              ? `${name} 모양은 작은 정삼각형 ${cells.length}칸으로 나누어져 있어요.`
               : free.length
                 ? `전체 ${cells.length}칸 가운데 ${free.length}칸이 비어 있어요.`
                 : `빈틈없이 채웠어요! 조각을 ${placed.length}개 썼어요. 조각의 수를 바꾸어 다른 방법으로도 채워 보세요.`
@@ -563,8 +566,9 @@ function FillShape() {
         )}
       </Result>
       <p className="text-sm leading-relaxed text-orange-950">
-        작은 정삼각형 1칸을 기준으로 하면 마름모는 2칸, 사다리꼴은 3칸, 정육각형은 6칸이에요. 그래서
-        정육각형 조각 1개의 자리에는 마름모 조각 3개나 사다리꼴 조각 2개를 놓을 수 있어요.
+        작은 정삼각형 1칸을 기준으로 하면 마름모 조각은 2칸, 사다리꼴 조각은 3칸, 정육각형 조각은
+        6칸이에요. 그래서 정육각형 조각 1개의 자리에는 마름모 조각 3개나 사다리꼴 조각 2개를 놓을 수
+        있어요.
       </p>
     </Section>
   );
