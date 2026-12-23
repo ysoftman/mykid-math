@@ -11,10 +11,11 @@ type Point = [number, number];
 const STEP = 5;
 const RIGHT = 90;
 const KINDS = ['예각', '직각', '둔각'] as const;
+// A word joiner (U+2060) keeps the ending on the line of its number
 const KIND_NOTES = {
-  예각: '0°보다 크고 직각보다 작은 각',
-  직각: '크기가 90°인 각',
-  둔각: '직각보다 크고 180°보다 작은 각',
+  예각: '0°\u2060보다 크고 직각보다 작은 각',
+  직각: '크기가 90°\u2060인 각',
+  둔각: '직각보다 크고 180°\u2060보다 작은 각',
 };
 
 // The view of the corner drawing, and where its shape and the gathered corners stand in it

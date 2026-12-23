@@ -153,13 +153,14 @@ function FigureMoves() {
   let notes: string[];
   if (move.kind === 'turn') {
     const { clockwise, angle } = move;
-    title = `${clock(clockwise)} ${angle}°만큼 돌리기`;
+    // A word joiner (U+2060) keeps the ending on the line of its number
+    title = `${clock(clockwise)} ${angle}°\u2060만큼 돌리기`;
     notes =
       angle === 360
         ? ['한 바퀴를 돌아서 처음 도형과 똑같아졌어요.']
         : [
             CHANGES[`turn${clockwise ? angle : 360 - angle}` as keyof typeof CHANGES],
-            `360° - ${angle}° = ${360 - angle}°이므로 ${clock(!clockwise)} ${360 - angle}°만큼 돌린 모양과 같아요.`,
+            `360° - ${angle}° = ${360 - angle}°\u2060이므로 ${clock(!clockwise)} ${360 - angle}°\u2060만큼 돌린 모양과 같아요.`,
           ];
   } else if (move.kind === 'flip') {
     title = `${move.direction} 뒤집기`;
