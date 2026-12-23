@@ -111,7 +111,9 @@ export const GameHub: React.FC<GameHubProps> = ({ onReward, onStatsChanged }) =>
           />
         )}
         {game === 'duel' && <FriendDuel />}
-        {game === 'market' && <ShoppingGame onReward={handleReward} />}
+        {game === 'market' && (
+          <ShoppingGame onReward={handleReward} onStatsChanged={handleStatsChanged} />
+        )}
       </div>
     );
   }

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Difficulty } from '../../types/math';
 import { formatAnswer } from '../../utils/answer';
 import { sound } from '../../utils/audio';
@@ -97,13 +97,21 @@ const answerText = (round: ShoppingRound) =>
 
 type Phase = 'ready' | 'playing' | 'done';
 
-export const ShoppingGame: React.FC<{ onReward: (r: RewardResult) => void }> = ({ onReward }) => {
+interface ShoppingGameProps {
+  onReward: (r: RewardResult) => void;
+  onStatsChanged: () => void;
+}
+
+export const ShoppingGame: React.FC<ShoppingGameProps> = ({ onReward, onStatsChanged }) => {
   const [phase, setPhase] = useState<Phase>('ready');
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [rounds, setRounds] = useState<ShoppingRound[]>([]);
   const [index, setIndex] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [answered, setAnswered] = useState<boolean | null>(null); // null until the round is answered
+  // The stars are saved once a game, with its last answer, so leaving before the result does not lose them.
+  // What came with them waits here for the result.
+  const rewardRef = useRef<RewardResult | null>(null);
 
   const start = () => {
     sound.playPop();
@@ -111,17 +119,20 @@ export const ShoppingGame: React.FC<{ onReward: (r: RewardResult) => void }> = (
     setIndex(0);
     setCorrectCount(0);
     setAnswered(null);
+    rewardRef.current = null;
     setPhase('playing');
   };
 
   const handleAnswered = (correct: boolean) => {
-    if (correct) {
-      sound.playCorrect();
-      setCorrectCount((c) => c + 1);
-    } else {
-      sound.playWrong();
-    }
+    const count = correctCount + (correct ? 1 : 0);
+    if (correct) sound.playCorrect();
+    else sound.playWrong();
+    setCorrectCount(count);
     setAnswered(correct);
+    if (index + 1 === rounds.length && !rewardRef.current) {
+      rewardRef.current = recordShopping(count);
+      onStatsChanged();
+    }
   };
 
   const next = () => {
@@ -132,7 +143,7 @@ export const ShoppingGame: React.FC<{ onReward: (r: RewardResult) => void }> = (
       return;
     }
     setPhase('done');
-    onReward(recordShopping(correctCount));
+    if (rewardRef.current) onReward(rewardRef.current);
     if (correctCount === rounds.length) {
       sound.playFanfare();
       confetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } });
