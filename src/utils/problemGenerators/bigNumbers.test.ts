@@ -142,7 +142,14 @@ function solve({ question, subtopic, visual }: Problem): number {
     const made = question.includes('가장 큰') ? Math.max(...all) : Math.min(...all);
     return digitOf(made, question.match(/이 수의 (\S+)의 자리/)?.[1] ?? '');
   }
-  if (subtopic === '수표와 지폐로 나타낸 금액') return n[0] * n[1] + n[2] * n[3] + n[4];
+  if (subtopic === '수표와 지폐로 나타낸 금액') {
+    // 1490000 in 원, so 149 is right only when the question gives the unit after □
+    const won = [...question.matchAll(/(\d*[만억조])\s원짜리 \S+ (\d+)장/g)].reduce(
+      (sum, [, each, count]) => sum + toValue(each) * Number(count),
+      0,
+    );
+    return won / (UNIT[question.match(/□(\S)\s원입니다/)?.[1] ?? ''] ?? 1);
+  }
   if (subtopic === '더 큰 수와 더 작은 수') {
     const [, given, amount, way] = question.match(/^(.+)보다 (.+) 더 (큰|작은)/) ?? [];
     const result = toValue(given) + toValue(amount) * (way === '큰' ? 1 : -1);
@@ -244,6 +251,14 @@ test('answers follow from the question and the table', () => {
     // Short enough to type
     expect(answer).toBeLessThan(100000);
     expect(p.visual !== undefined).toBe(p.question.includes('표에 썼습니다'));
+  }
+});
+
+test('an answer counted in 만, 억 or 조 has that unit printed after □', () => {
+  for (const p of problems) {
+    const [ask] = p.question.split('\n');
+    // "몇만 원인가요?" could be answered with 149 or with 1490000
+    expect(ask).not.toMatch(/몇\s?(십|백|천)?[만억조]/);
   }
 });
 

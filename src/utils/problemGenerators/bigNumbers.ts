@@ -647,7 +647,7 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
     return {
       ...base,
       subtopic: '수표와 지폐로 나타낸 금액',
-      question: `${KID_CALL}네 가족은 은행에서 100만\u00a0원짜리 수표 ${a}장, 10만\u00a0원짜리 수표 ${b}장, 만\u00a0원짜리 지폐 ${c}장을 찾았습니다. 찾은 돈은 모두 몇만\u00a0원인가요?`,
+      question: `${KID_CALL}네 가족은 은행에서 100만\u00a0원짜리 수표 ${a}장, 10만\u00a0원짜리 수표 ${b}장, 만\u00a0원짜리 지폐 ${c}장을 찾았습니다. 찾은 돈은 모두 □만\u00a0원입니다. □에 알맞은 수는 무엇인가요?`,
       hint: '수표와 지폐가 각각 몇만 원인지 구한 다음 더해 보세요. 10만 원짜리가 열 장이면 100만 원이에요.',
       correctAnswer: total,
       explanations: steps(
@@ -657,7 +657,7 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
         ],
         [
           '모두 더하기',
-          `${a * 100}만 + ${b * 10}만 + ${c}만 = ${total}만이므로 모두 ${total}만 원이에요.`,
+          `${a * 100}만 + ${b * 10}만 + ${c}만 = ${total}만이므로 □에 알맞은 수는 ${total}${copula(total)}.`,
         ],
       ),
     };
