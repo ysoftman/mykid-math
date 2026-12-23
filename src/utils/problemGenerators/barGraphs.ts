@@ -539,7 +539,7 @@ export function generateBarGraphsProblem(difficulty: Difficulty): Problem {
         readAll(g, others),
         [
           '모르는 두 막대의 합',
-          `${g.total} - (${others.map((b) => b.value).join(' + ')}) = ${both}이므로 ${josa(long.label, '과')} ${josa(short.label, '을')} 더하면 ${g.amount(both)}${copula(g.unit)}.`,
+          `${g.total}에서 ${josa(others.map((b) => b.value).join(', '), '을')} 빼면 ${both}이므로 ${josa(long.label, '과')} ${josa(short.label, '을')} 더하면 ${g.amount(both)}${copula(g.unit)}.`,
         ],
         byTimes
           ? [

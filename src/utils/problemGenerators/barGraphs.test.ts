@@ -252,6 +252,8 @@ test.each(DIFFICULTIES)('%s answers follow from the question and the picture', (
     expect(Math.max(...numbers(p.question))).toBeLessThanOrEqual(200);
     // A hint never holds a number, so it cannot hold the answer
     expect(p.hint).not.toMatch(/\d/);
+    // Brackets in a calculation come in grade 5
+    expect(text).not.toMatch(/\([^()]*[+\-×÷][^()]*\)/);
     // Two texts run together would read "사과사과" or "명명"
     expect(text).not.toMatch(/(명명|개개|권권|번번|이이에요|undefined|NaN)/);
     expect(p.visual === undefined).toBe(TEXT_ONLY.includes(p.subtopic));
