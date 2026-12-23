@@ -150,11 +150,15 @@ function GridSums() {
   const [adding, setAdding] = useState(true);
   const [a, setA] = useState(62);
   const [b, setB] = useState(25);
-  // No more can be taken away than there is
-  const second = adding ? b : Math.min(a, b);
-  const result = adding ? a + second : a - second;
+  const result = adding ? a + b : a - b;
   const sign = adding ? '+' : '-';
-  const grids = adding ? addGrids(a, second) : subtractGrids(a, second);
+  const grids = adding ? addGrids(a, b) : subtractGrids(a, b);
+  // No more can be taken away than there is. The smaller number is kept, so it does not grow back with the first
+  const change = (add: boolean, first: number) => {
+    setAdding(add);
+    setA(first);
+    if (!add) setB(Math.min(first, b));
+  };
 
   return (
     <Section
@@ -169,18 +173,18 @@ function GridSums() {
             aria-label="계산 고르기"
             className="flex w-fit gap-1 rounded-2xl bg-white p-1 tablet:gap-2"
           >
-            <ToggleButton on={adding} onClick={() => setAdding(true)}>
+            <ToggleButton on={adding} onClick={() => change(true, a)}>
               더하기
             </ToggleButton>
-            <ToggleButton on={!adding} onClick={() => setAdding(false)}>
+            <ToggleButton on={!adding} onClick={() => change(false, a)}>
               빼기
             </ToggleButton>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 tablet:lg:grid-cols-1">
-            <NumberCard title="처음 수" value={a} max={99} onChange={setA} />
+            <NumberCard title="처음 수" value={a} max={99} onChange={(n) => change(adding, n)} />
             <NumberCard
               title={adding ? '더하는 수' : '빼는 수'}
-              value={second}
+              value={b}
               max={adding ? 99 : a}
               onChange={setB}
             />
@@ -204,13 +208,13 @@ function GridSums() {
         </div>
       </div>
       <div className="space-y-3 rounded-2xl bg-slate-900 p-4 text-center text-white tablet:flex tablet:items-center tablet:gap-4 tablet:space-y-0">
-        <Column a={a} b={second} adding={adding} />
+        <Column a={a} b={b} adding={adding} />
         <div className="space-y-3 tablet:min-w-0 tablet:flex-1">
           <p aria-live="polite" className="text-xl font-black text-amber-300 sm:text-2xl">
-            {text(a)} {sign} {text(second)} = {text(result)}
+            {text(a)} {sign} {text(b)} = {text(result)}
           </p>
           <p className="text-sm leading-relaxed text-slate-200">
-            0.01이 {a}개{adding ? '와' : '에서'} {second}개{adding ? '이므로 모두' : '를 빼면'}{' '}
+            0.01이 {a}개{adding ? '와' : '에서'} {b}개{adding ? '이므로 모두' : '를 빼면'}{' '}
             <span className="whitespace-nowrap">{result}개예요.</span>
             {result > 0 && result % 10 === 0 && (
               <>
