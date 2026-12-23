@@ -576,7 +576,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
         ...base,
         subtopic,
         question: `그림과 같은 다각형의 ${josa(part, '은')} 모두 몇 개인가요?`,
-        visual: figure({ points: irregular(n) }),
+        visual: figure({ points: irregular(n), asksSides: true }),
         hint: '한 곳에 표시를 하고 한 방향으로 돌아가며 빠짐없이 세어 보세요.',
         correctAnswer: n,
         explanations: steps(
@@ -593,7 +593,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
         ...base,
         subtopic,
         question: `그림과 같은 다각형의 이름은 ${order.map((k, i) => `${'①②③'[i]} ${polygonName(k)}`).join(', ')} 중 몇 번인가요?`,
-        visual: figure({ points: irregular(n) }),
+        visual: figure({ points: irregular(n), asksSides: true }),
         hint: '다각형의 이름은 변의 수에 따라 정해져요. 변의 수를 세어 보세요.',
         correctAnswer: number,
         explanations: steps(naming, [
@@ -1097,6 +1097,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       visual: figure({
         points: corners.map(toPoint),
         lines: seams.map(([a, b]) => ({ from: toPoint(a), to: toPoint(b), dashed: true })),
+        asksSides: true,
       }),
       hint: '점선은 조각을 이어 붙인 곳이라 변이 아니에요. 바깥을 둘러싼 선분만 세어 보세요. 곧게 이어진 선분은 하나의 변이에요.',
       correctAnswer: corners.length,

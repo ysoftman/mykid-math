@@ -321,6 +321,32 @@ test('그림 설명은 보이는 것만 말하고 답은 말하지 않는다', (
   expect(lines.label).toBe('선 가, 선 나, 점선 3cm, 두 선이 만나는 곳의 직각 표시 1개');
 });
 
+test('그림 설명은 곧은 변 위의 점을 꼭짓점으로 세지 않는다', () => {
+  // 평행사변형 ㄱㄴㄷㄹ and 마름모 ㄹㄷㅁㅂ side by side make one 평행사변형
+  const joined: FigureShape = {
+    points: [
+      [2.958, 6.344],
+      [0, 0],
+      [10, 0],
+      [17, 0],
+      [19.958, 6.344],
+      [12.958, 6.344],
+    ],
+    names: 'ㄱㄴㄷㅁㅂㄹ',
+    sides: [null, null, null, null, '7cm', '10cm'],
+    lines: [{ from: [12.958, 6.344], to: [10, 0] }],
+  };
+  const [{ label }] = draw([joined]);
+  expect(label).toBe(
+    '변이 4개인 도형, 꼭짓점 ㄱ, ㄴ, ㅁ, ㅂ, 점 ㄷ, ㄹ, 변 ㅂㄹ 7cm, 변 ㄹㄱ 10cm, 선',
+  );
+});
+
+test('그림 설명은 변의 수를 묻는 도형의 변의 수를 말하지 않는다', () => {
+  const [{ label }] = draw([{ points: regular(7), asksSides: true }]);
+  expect(label).toBe('변의 수를 세어 볼 도형');
+});
+
 test('한 점에서 나란한 두 각은 이름을 한 번만 쓴다', () => {
   const [{ labels, label }] = draw([
     {

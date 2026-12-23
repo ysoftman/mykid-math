@@ -769,6 +769,22 @@ test('the kind of piece does not give the answer away', () => {
   }
 });
 
+test('no description of a picture tells how many sides there are when that is asked', () => {
+  let asked = 0;
+  for (const { question, visual } of all) {
+    if (!visual) continue;
+    const html = renderToStaticMarkup(createElement(FigureDiagram, visual as Visual));
+    const labels = [...html.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]);
+    const isAsked = /(변|꼭짓점)은 모두 몇 개|다각형의 이름은/.test(question);
+    expect(
+      labels.some((label) => /변이 \d+개/.test(label)),
+      question,
+    ).toBe(!isAsked);
+    if (isAsked) asked++;
+  }
+  expect(asked).toBeGreaterThan(20);
+});
+
 test('the quiz hands out the polygon unit', () => {
   const problem = generateProblem('polygons', 'easy');
   expect(problem.topicId).toBe('polygons');

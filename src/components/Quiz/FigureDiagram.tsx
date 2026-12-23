@@ -814,15 +814,24 @@ function describe(shape: FigureShape, grid: boolean) {
   };
   const side = (i: number) => `변${name(i, i + 1)}`;
   const angle = (i: number) => `각${name(i - 1, i, i + 1)}`;
+  // A point in the middle of a straight side, as where two shapes are joined, is no corner
+  const isCorner = points.map(
+    (_, i) => !open && Math.abs(Math.abs(cornerAngle(points, i, false).sweep) - Math.PI) > 0.01,
+  );
+  const namesOf = (corners: boolean) =>
+    [...new Set(names.filter((_, i) => isCorner[i] === corners))].join(', ');
   const parts = [
     n > 0 &&
       (open
         ? n === 3
           ? '두 변이 만나 이루는 각'
           : `곧은 선 ${pathSides(points)}개`
-        : `변이 ${n}개인 도형`),
+        : shape.asksSides
+          ? '변의 수를 세어 볼 도형'
+          : `변이 ${isCorner.filter(Boolean).length}개인 도형`),
     grid && '모눈 위에 그린 그림',
-    names.length > 0 && `${open ? '점' : '꼭짓점'} ${[...new Set(names)].join(', ')}`,
+    namesOf(true) && `꼭짓점 ${namesOf(true)}`,
+    namesOf(false) && `점 ${namesOf(false)}`,
     ...sides.map((text, i) => text && `${side(i)} ${spoken(text)}`),
     ...angles.map((text, i) => text && `${angle(i)} ${spoken(text)}`),
     ...(shape.rightAngles ?? []).map((i) => `${angle(i)} 직각 표시`),

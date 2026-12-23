@@ -81,6 +81,8 @@ export interface FigureShape {
   equalSides?: number[][];
   // 대각선 as pairs of corners
   diagonals?: [number, number][];
+  // The number of sides is asked, so the description for a screen reader leaves it out
+  asksSides?: boolean;
   // Other straight lines with an optional name or length at one end or the middle
   lines?: {
     from: [number, number];
