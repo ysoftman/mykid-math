@@ -76,6 +76,17 @@ function only<T>(list: T[], fits: (item: T, i: number) => boolean): number {
   return found[0];
 }
 
+// Where the line is at a height, in labels from the left: 0.5 is halfway to the second point.
+// A flat part at that height gives both of its ends.
+const meets = (values: number[], height: number) => {
+  const found = values.slice(1).flatMap((end, i) => {
+    const [a, b] = [values[i] - height, end - height];
+    if (a * b > 0) return [];
+    return a === b ? [i, i + 1] : [round(i + a / (a - b))];
+  });
+  return [...new Set(found)];
+};
+
 // The answer worked out again from the question and the picture only
 function solve(question: string, subtopic: string, visual?: Visual): number {
   const [body, ...lines] = question.split('\n');
@@ -124,6 +135,12 @@ function solve(question: string, subtopic: string, visual?: Visual): number {
     return Number(m[1]);
   });
   const labelNumber = (i: number) => numbers(items[i].label)[0];
+  // The whole line counts, as values between two points are read from it too
+  const onlyMoment = (height: number) => {
+    const found = meets(values, height);
+    if (found.length !== 1) throw new Error(`${height} at ${found}: ${ask} ${values}`);
+    return found[0];
+  };
 
   switch (subtopic) {
     case '꺾은선그래프의 가로와 세로': {
@@ -141,7 +158,7 @@ function solve(question: string, subtopic: string, visual?: Visual): number {
     case '꺾은선그래프에서 값 읽기':
       return values[named(ask)[0]];
     case '꺾은선그래프에서 알맞은 때 찾기':
-      return labelNumber(only(values, (v) => v === amounts[0]));
+      return labelNumber(onlyMoment(amounts[0]));
     case '두 점 사이에 변한 양': {
       const [a, b] = named(ask);
       expect(b - a).toBe(1);
@@ -204,7 +221,7 @@ function solve(question: string, subtopic: string, visual?: Visual): number {
     }
     case '차를 이용하여 때 찾기': {
       const value = round(values[named(ask)[0]] + (MORE.test(ask) ? amounts[0] : -amounts[0]));
-      return labelNumber(only(values, (v) => v === value));
+      return labelNumber(onlyMoment(value));
     }
   }
   throw new Error(`unknown subtopic: ${subtopic}`);
@@ -263,6 +280,60 @@ test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficu
   expect(Math.max(...Object.values(counts)) / RUNS).toBeLessThan(0.3);
   for (const seen of Object.values(distinct)) expect(seen.size).toBeGreaterThan(60);
 });
+
+test('explanations read the points of the picture', () => {
+  let read = 0;
+  let found = 0;
+  for (let i = 0; i < 4500; i++) {
+    const p = generateLineGraphsProblem(DIFFICULTIES[i % 3]);
+    if (!p.visual) continue;
+    const { items, unit } = p.visual as Visual;
+    const valueAt = (text: string) =>
+      items.find(({ label }) => new RegExp(`^${label}(?!\\d)`).test(text))?.value;
+    for (const { title, content } of p.explanations) {
+      if (!title.endsWith('그래프 읽기')) continue;
+      // "1일의 키는 3cm, 3일의 키는 5cm예요."
+      for (const part of content.split(', ')) {
+        read++;
+        expect(`${part} ${valueAt(part)}`).toBe(`${part} ${numbers(part).at(-1)}`);
+      }
+    }
+    // "세로 눈금이 14°C인 점을 찾아 아래로 내려가면 오후 4시예요."
+    const [, height, label] =
+      p.explanations.at(-1)?.content.match(/세로 눈금이 (.+)인 점을 찾아 .+ 내려가면 (.+)\./) ?? [];
+    if (!height) continue;
+    found++;
+    expect(`${valueAt(label)}${unit}`).toBe(height);
+    expect(numbers(label)[0]).toBe(p.correctAnswer as number);
+  }
+  expect(read).toBeGreaterThan(500);
+  expect(found).toBeGreaterThan(200);
+});
+
+// Asking for a height the line meets only once must not leave just the graphs that keep rising
+test.each([
+  ['easy', '꺾은선그래프에서 알맞은 때 찾기'],
+  ['hard', '차를 이용하여 때 찾기'],
+] as [Difficulty, string][])(
+  '%s graphs asking for a moment stay varied',
+  (difficulty, subtopic) => {
+    const places = [0, 0, 0, 0, 0];
+    let turning = 0;
+    let total = 0;
+    for (let i = 0; i < 14000; i++) {
+      const p = generateLineGraphsProblem(difficulty);
+      if (p.subtopic !== subtopic) continue;
+      const { items } = p.visual as Visual;
+      const changes = items.slice(1).map((item, k) => Number(item.value) - Number(items[k].value));
+      total++;
+      places[items.findIndex(({ label }) => numbers(label)[0] === p.correctAnswer)]++;
+      if (changes.some((c) => c > 0) && changes.some((c) => c < 0)) turning++;
+    }
+    // About 2000 graphs: 20% for each place and 24 to 28% that turn, with room for chance
+    for (const count of places) expect(count / total).toBeGreaterThan(0.14);
+    expect(turning / total).toBeGreaterThan(0.18);
+  },
+);
 
 test('answers given as a number of a choice are spread over the choices', () => {
   const seen: Record<string, Set<number>> = {};

@@ -303,11 +303,17 @@ interface Chart {
   values: number[];
 }
 
-// Picks another theme on every try, so a theme that never meets the need is just passed over
-function makeChart(fits: (t: Theme) => boolean, ok: (chart: Chart) => boolean = () => true): Chart {
+// Picks another theme after `tries` graphs, so a theme that never meets the need is just passed over.
+// More tries keep the themes that seldom meet it from becoming rare.
+function makeChart(
+  fits: (t: Theme) => boolean,
+  ok: (chart: Chart) => boolean = () => true,
+  tries = 1,
+): Chart {
   const themes = THEMES.filter(fits);
-  for (;;) {
-    const theme = pickOne(themes);
+  let theme = themes[0];
+  for (let n = 0; ; n++) {
+    if (n % tries === 0) theme = pickOne(themes);
     const [from, to, step] = theme.axis;
     const changes = theme.signs.map(
       (sign) => (sign || pickOne([1, -1])) * randomInt(...theme.size),
@@ -364,7 +370,14 @@ function tools(chart: Chart) {
 const PARTS = [0, 1, 2, 3];
 const POINTS = [0, 1, 2, 3, 4];
 const labelNumber = (label: string) => Number(label.match(/\d+/)?.[0]);
-const once = (values: number[], i: number) => values.filter((v) => v === values[i]).length === 1;
+// The line is as high as point i nowhere else, not even between two points: a graph is also read there
+const once = (cells: number[], i: number) =>
+  PARTS.every((k) => {
+    const [a, b] = [cells[k] - cells[i], cells[k + 1] - cells[i]];
+    return k === i || k + 1 === i ? a !== b : a * b > 0;
+  });
+// Graphs that turn meet that less often than those that only rise or only fall
+const ONCE_TRIES = 20;
 // One change stands out by two squares or more
 const standsOut = (sizes: number[]) => {
   const [first, second = 0] = [...sizes].sort((a, b) => b - a);
@@ -611,7 +624,8 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
     const i = pickOne(POINTS);
     const chart = makeChart(
       (theme) => fromZero(theme) && !!theme.ask,
-      ({ values }) => once(values, i),
+      ({ cells }) => once(cells, i),
+      ONCE_TRIES,
     );
     const { what, ask, labels } = chart.theme;
     const t = tools(chart);
@@ -947,6 +961,7 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
   const chart = makeChart(
     (theme) => !!theme.ask && (theme.axis[2] !== 1 || !fromZero(theme)),
     ({ cells }) => once(cells, i) && Math.abs(cells[i] - cells[ref]) > 1,
+    ONCE_TRIES,
   );
   const { what, labels, ask } = chart.theme;
   const t = tools(chart);
