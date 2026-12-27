@@ -27,6 +27,42 @@ interface RoadmapProps {
   onStartQuiz: () => void;
 }
 
+// A rate over fewer answers than this says too little about a unit
+export const PRACTICE_MIN_SOLVED = 5;
+// A unit whose rate is under this gets the "practice more" label
+export const PRACTICE_BELOW_PERCENT = 60;
+
+type TopicCounts = { solvedCount: number; correctCount: number };
+
+// Right answers as a whole percent, or null for a unit with nothing solved
+export function accuracyPercent({ solvedCount, correctCount }: TopicCounts): number | null {
+  if (!(solvedCount > 0)) return null;
+  const correct = Math.min(Math.max(correctCount, 0), solvedCount);
+  return Math.round((correct / solvedCount) * 100);
+}
+
+// Judged on the percent the card shows, so the label never disagrees with the number beside it
+export function needsMorePractice(progress: TopicCounts): boolean {
+  const percent = accuracyPercent(progress);
+  return (
+    percent !== null &&
+    progress.solvedCount >= PRACTICE_MIN_SOLVED &&
+    percent < PRACTICE_BELOW_PERCENT
+  );
+}
+
+// Safari starts a download after the click has returned, and cancels it if the address is gone by then
+export const REVOKE_DELAY_MS = 40_000;
+
+export function saveTextFile(name: string, text: string, type = 'application/json'): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
+}
+
 // [current, goal] per badge, mirroring the unlock conditions in storage.ts
 function badgeProgress(id: string, s: UserStats): [number, number] | null {
   switch (id) {
@@ -142,14 +178,7 @@ export const Roadmap: React.FC<RoadmapProps> = ({
   const theme = SHOP_ITEMS.find((item) => item.id === stats.equipped.theme);
   const bannerGradient = theme?.gradient ?? 'from-indigo-700 via-indigo-600 to-violet-700';
 
-  const handleExport = () => {
-    const url = URL.createObjectURL(new Blob([exportData()], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `mykid-math-${todayKey()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const handleExport = () => saveTextFile(`mykid-math-${todayKey()}.json`, exportData());
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -286,14 +315,22 @@ export const Roadmap: React.FC<RoadmapProps> = ({
               correctCount: 0,
               stars: 0,
             };
+            const percent = accuracyPercent(progress);
+            const practiceMore = needsMorePractice(progress);
 
             return (
               <button
                 type="button"
                 key={topic.id}
                 onClick={() => onSelectTopic(topic.id)}
-                className="bg-white rounded-2xl p-5 border border-slate-200 hover:border-indigo-400 hover:shadow-md transition-all text-left group flex flex-col justify-between"
+                className="relative bg-white rounded-2xl p-5 border border-slate-200 hover:border-indigo-400 hover:shadow-md transition-all text-left group flex flex-col justify-between"
               >
+                {/* Sits on the top edge, so the card keeps its height */}
+                {practiceMore && (
+                  <span className="absolute -top-3 left-4 px-2.5 py-0.5 rounded-full bg-sky-100 border border-sky-300 text-sky-800 text-xs font-bold">
+                    더 연습해요
+                  </span>
+                )}
                 <div className="space-y-3 w-full">
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
@@ -322,12 +359,22 @@ export const Roadmap: React.FC<RoadmapProps> = ({
                   <p className="text-xs text-slate-500 leading-relaxed">{topic.description}</p>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-100 w-full flex items-center justify-between text-xs">
+                <div className="mt-4 pt-3 border-t border-slate-100 w-full flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
                   <span className="text-slate-500">
                     푼 문제: <strong className="text-slate-700">{progress.solvedCount}개</strong>{' '}
-                    (정답 {progress.correctCount}개)
+                    (정답 {progress.correctCount}개
+                    {percent !== null && (
+                      <>
+                        {' · '}
+                        <span className="sr-only">정답률 </span>
+                        <strong className={practiceMore ? 'text-sky-800' : 'text-slate-700'}>
+                          {percent}%
+                        </strong>
+                      </>
+                    )}
+                    )
                   </span>
-                  <span className="font-bold text-indigo-700 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                  <span className="ml-auto font-bold text-indigo-700 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
                     학습 시작 ➔
                   </span>
                 </div>
