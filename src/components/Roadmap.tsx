@@ -9,6 +9,7 @@ import {
   exportData,
   getAttendanceStreak,
   importData,
+  NotSavedError,
   SHOP_ITEMS,
   todayKey,
 } from '../utils/storage';
@@ -114,6 +115,12 @@ function badgeProgress(id: string, s: UserStats): [number, number] | null {
   }
 }
 
+// A good file that the browser would not keep gets its own words, so nobody looks for a fault in the file
+export const importFailureMessage = (error: unknown): string =>
+  error instanceof NotSavedError
+    ? '기록을 저장하지 못했어요. 지금 기록은 그대로 있어요.'
+    : '올바른 기록 파일이 아니에요.';
+
 export const Roadmap: React.FC<RoadmapProps> = ({
   stats,
   selectedTopicId,
@@ -152,8 +159,8 @@ export const Roadmap: React.FC<RoadmapProps> = ({
       importData(await file.text());
       onDataImported();
       alert('기록을 불러왔어요!');
-    } catch {
-      alert('올바른 기록 파일이 아니에요.');
+    } catch (error) {
+      alert(importFailureMessage(error));
     }
   };
 

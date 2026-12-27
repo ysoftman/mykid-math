@@ -58,12 +58,21 @@ type SoundName = keyof typeof SOUNDS;
 
 const STORAGE_KEY = 'mykid_math_sound';
 
+// Tests import components without a browser, where localStorage is missing, and a browser that blocks
+// storage throws on reaching for it. Either way the sound starts on, or this file would stop the app from loading.
+function savedSetting(): string | null {
+  try {
+    return globalThis.localStorage?.getItem(STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export class SoundManager {
   private ctx: AudioContext | null = null;
   // Every sound goes through this one node, so disconnecting it silences them all
   private out: GainNode | null = null;
-  // Tests import components without a browser, where localStorage is missing
-  private soundEnabled = globalThis.localStorage?.getItem(STORAGE_KEY) !== 'false';
+  private soundEnabled = savedSetting() !== 'false';
   private buffers = new Map<SoundName, AudioBuffer>();
   private loadStarted = false;
   private fanfareEnd = 0;
@@ -78,7 +87,11 @@ export class SoundManager {
 
   public toggleSound(): boolean {
     this.soundEnabled = !this.soundEnabled;
-    localStorage.setItem(STORAGE_KEY, String(this.soundEnabled));
+    try {
+      localStorage.setItem(STORAGE_KEY, String(this.soundEnabled));
+    } catch {
+      // Full or blocked storage: the setting still holds until the page is closed
+    }
     if (this.soundEnabled) this.load();
     else this.stop();
     return this.soundEnabled;

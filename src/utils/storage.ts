@@ -473,6 +473,60 @@ export function getAttendanceStreak(stats: UserStats): number {
   return streak;
 }
 
+// What could not be written, with what the browser held under that key at the time. Reading it back keeps the
+// rest of the visit going as if it had been saved, so a full or blocked storage does not stop a problem from
+// being marked or hand out the same badge twice.
+type Unsaved = { value: string; savedThen: string | null | undefined };
+const unsaved = new Map<string, Unsaved>();
+
+// What the browser holds under a key, or undefined when it will not say
+function peek(key: string): string | null | undefined {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return undefined;
+  }
+}
+
+function read(key: string): string | null {
+  const kept = unsaved.get(key);
+  if (!kept) return localStorage.getItem(key);
+  const savedNow = peek(key);
+  if (savedNow === undefined || savedNow === kept.savedThen) return kept.value;
+  // Another tab has saved since. What it saved is the record now: ours was made without it, and saving ours
+  // later would write over it. Checked on every read and not on the storage event, which comes a moment
+  // after the other tab's save.
+  unsaved.delete(key);
+  return savedNow;
+}
+
+// Throws when the browser refuses
+function store(key: string, value: string): void {
+  localStorage.setItem(key, value);
+  unsaved.delete(key);
+}
+
+function write(key: string, value: string): void {
+  try {
+    store(key, value);
+  } catch {
+    unsaved.set(key, { value, savedThen: peek(key) });
+  }
+}
+
+// Undoes a store(). When the browser refuses this too, the old value stays in memory, so the visit goes on
+// with it and the next save writes it back.
+function putBack(key: string, old: string | null, kept: Unsaved | undefined): void {
+  try {
+    if (old === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, old);
+    if (kept) unsaved.set(key, kept);
+  } catch {
+    const value = kept?.value ?? old;
+    if (value !== null) unsaved.set(key, { value, savedThen: peek(key) });
+  }
+}
+
 // Keeps a save that cannot be read under another key, because the next save writes over it.
 // Only the first one is kept, so a later one cannot replace it.
 function keepUnreadable(key: string): void {
@@ -500,7 +554,7 @@ function mend<T>(value: unknown, sample: T): T {
 export function getStats(): UserStats {
   const base = structuredClone(defaultStats);
   try {
-    const raw = localStorage.getItem(STATS_KEY);
+    const raw = read(STATS_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw);
     if (!isObject(parsed)) throw new Error('Not a save');
@@ -517,7 +571,7 @@ export function getStats(): UserStats {
 }
 
 export function saveStats(stats: UserStats): void {
-  localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  write(STATS_KEY, JSON.stringify(stats));
 }
 
 // Every star-giving action ends here: recalculates level, awards badges and saves.
@@ -661,7 +715,7 @@ export function consumePowerUp(id: PowerUpId): boolean {
 
 export function getWrongNotes(): WrongNoteItem[] {
   try {
-    const raw = localStorage.getItem(WRONG_NOTES_KEY);
+    const raw = read(WRONG_NOTES_KEY);
     if (!raw) return [];
     // Only an array has filter, so anything else ends in catch
     return JSON.parse(raw).filter(isWrongNote);
@@ -676,13 +730,13 @@ export function addWrongNote(item: WrongNoteItem): void {
   // Filter out duplicate problem ID
   const filtered = notes.filter((n) => n.problem.id !== item.problem.id);
   filtered.unshift(item); // Put on top
-  localStorage.setItem(WRONG_NOTES_KEY, JSON.stringify(filtered.slice(0, 50))); // max 50
+  write(WRONG_NOTES_KEY, JSON.stringify(filtered.slice(0, 50))); // max 50
 }
 
 export function removeWrongNote(problemId: string): void {
   const notes = getWrongNotes();
   const filtered = notes.filter((n) => n.problem.id !== problemId);
-  localStorage.setItem(WRONG_NOTES_KEY, JSON.stringify(filtered));
+  write(WRONG_NOTES_KEY, JSON.stringify(filtered));
 }
 
 export function exportData(): string {
@@ -742,6 +796,9 @@ function isWrongNote(note: unknown): boolean {
   );
 }
 
+// The backup was a good one, but the browser would not keep it
+export class NotSavedError extends Error {}
+
 export function importData(json: string): void {
   const data = JSON.parse(json);
   if (
@@ -753,6 +810,22 @@ export function importData(json: string): void {
   ) {
     throw new Error('Invalid backup file');
   }
-  saveStats(data.stats);
-  localStorage.setItem(WRONG_NOTES_KEY, JSON.stringify(data.wrongNotes.slice(0, 50)));
+  // Unlike a problem result, a backup that could not be kept must not look restored, so this one throws.
+  // Both parts are kept or neither. The notes go first: they are the larger part, so a full storage refuses
+  // them while nothing has changed yet, and fewer notes leave room for the records.
+  try {
+    // Reading first drops notes held in memory that another tab has saved over, so they are not put back
+    read(WRONG_NOTES_KEY);
+    const keptNotes = unsaved.get(WRONG_NOTES_KEY);
+    const oldNotes = localStorage.getItem(WRONG_NOTES_KEY);
+    store(WRONG_NOTES_KEY, JSON.stringify(data.wrongNotes.slice(0, 50)));
+    try {
+      store(STATS_KEY, JSON.stringify(data.stats));
+    } catch (error) {
+      putBack(WRONG_NOTES_KEY, oldNotes, keptNotes);
+      throw error;
+    }
+  } catch (error) {
+    throw new NotSavedError('The backup could not be saved', { cause: error });
+  }
 }

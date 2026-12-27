@@ -68,6 +68,10 @@ const heard = () =>
     })
     .map((node) => node.buffer?.file ?? 'synth');
 
+const save = (_: string, value: string) => {
+  saved = value;
+};
+
 const fakes = {
   AudioContext: FakeContext,
   OfflineAudioContext: class {
@@ -79,12 +83,7 @@ const fakes = {
     if (!online) throw new Error('offline');
     return { arrayBuffer: async () => file };
   },
-  localStorage: {
-    getItem: () => saved,
-    setItem: (_: string, value: string) => {
-      saved = value;
-    },
-  },
+  localStorage: { getItem: () => saved, setItem: save },
 };
 // Other test files share these globals
 const before = Object.keys(fakes).map(
@@ -197,6 +196,44 @@ test('waking the context makes no sound', async () => {
   sound.wake();
   expect(ctx.resumed).toBe(1);
   expect(started).toEqual([]);
+});
+
+test('the sound still turns off and on when the setting cannot be saved', async () => {
+  fakes.localStorage.setItem = () => {
+    throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+  };
+  try {
+    const sound = await loadedSound();
+    sound.playFanfare();
+    expect(sound.toggleSound()).toBe(false);
+    expect(sound.isEnabled()).toBe(false);
+    expect(heard()).toEqual([]);
+    sound.playCorrect();
+    expect(heard()).toEqual([]);
+
+    expect(sound.toggleSound()).toBe(true);
+    sound.playItem();
+    expect(heard()).toEqual(['item.mp3']);
+    expect(saved).toBeNull();
+  } finally {
+    fakes.localStorage.setItem = save;
+  }
+});
+
+test('a browser that will not hand out localStorage starts with the sound on and can turn it off', async () => {
+  Object.defineProperty(globalThis, 'localStorage', {
+    get() {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    },
+    configurable: true,
+  });
+  const sound = await loadedSound();
+  expect(sound.isEnabled()).toBe(true);
+  sound.playItem();
+  expect(heard()).toEqual(['item.mp3']);
+  expect(sound.toggleSound()).toBe(false);
+  sound.playItem();
+  expect(heard()).toEqual([]);
 });
 
 test('without Web Audio or localStorage nothing throws', () => {
