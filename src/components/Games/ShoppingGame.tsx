@@ -41,7 +41,7 @@ const LEVELS: { id: Difficulty; label: string; desc: string }[] = [
   { id: 'hard', label: '상', desc: '물건 3~4개 · % 할인도' },
 ];
 
-const CartCard: React.FC<{ line: CartLine; hideRate: boolean }> = ({ line, hideRate }) => {
+export const CartCard: React.FC<{ line: CartLine; hideRate: boolean }> = ({ line, hideRate }) => {
   const { goods, qty, discount } = line;
   return (
     <div className="relative rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm">
@@ -52,15 +52,12 @@ const CartCard: React.FC<{ line: CartLine; hideRate: boolean }> = ({ line, hideR
       )}
       <ShopImage id={goods.id} className="h-14 w-14" />
       <div className="mt-1 font-bold text-slate-800">{goods.name}</div>
-      <div
-        className={
-          discount ? 'text-sm text-slate-400 line-through' : 'text-sm font-bold text-slate-700'
-        }
-      >
-        {won(goods.price)}
+      {/* The price before the discount is the one to work with, so it is as easy to read as any other */}
+      <div className="text-sm font-bold text-slate-700">
+        {discount ? `정가 ${won(goods.price)}` : won(goods.price)}
       </div>
       {hideRate && (
-        <div className="text-sm font-black text-rose-600">
+        <div className="text-sm font-black text-rose-700">
           {won(salePrice(goods.price, discount))}에 샀어요
         </div>
       )}
