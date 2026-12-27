@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AxisGraphDiagram } from '../../components/Quiz/AxisGraphDiagram';
 import type { Difficulty, Problem, ProblemVisual } from '../../types/math';
 import { importLabs } from '../testHelpers';
-import { generateProblem } from '.';
+import { generateProblemStrict as generateProblem } from '.';
 import { generateBarGraphsProblem } from './barGraphs';
 
 type Visual = Extract<ProblemVisual, { kind: 'axis-graph' }>;
@@ -410,6 +410,151 @@ test('seven items with names of five letters fit without touching', () => {
   }
 });
 
+// Each sum written out in a text, worked again from left to right: "8 + 6 + 10 = 24", "4 × 5 = 20"
+const worked = (text: string) =>
+  [...text.matchAll(/(\d+(?: [+\-×÷] \d+)+) = (\d+)/g)].map(([, left, right]) => {
+    const [first, ...rest] = left.split(' ');
+    let total = Number(first);
+    for (let i = 0; i < rest.length; i += 2) {
+      const n = Number(rest[i + 1]);
+      if (rest[i] === '+') total += n;
+      else if (rest[i] === '-') total -= n;
+      else if (rest[i] === '×') total *= n;
+      else total /= n;
+    }
+    return { left, total, right: Number(right) };
+  });
+
+test('explanations read the picture one short line at a time', () => {
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateBarGraphsProblem(difficulty);
+      const visual = p.visual as Visual | undefined;
+      const text = [p.question, p.hint, ...p.explanations.map((e) => e.content)].join('\n');
+      // 항목 is not a word of grade 4, and a long "~이므로" sentence is two short ones
+      expect(text).not.toMatch(/항목|므로/);
+      for (const { content } of p.explanations) {
+        for (const line of content.split('\n')) expect(line.length).toBeLessThanOrEqual(48);
+      }
+      for (const { left, total, right } of worked(text)) {
+        expect(`${left} = ${total}`).toBe(`${left} = ${right}`);
+      }
+      if (!visual) continue;
+      const { bars, step } = readPicture(visual);
+      const size = `${step * 5} ÷ 5 = ${step}${visual.unit}`;
+      for (const { title, content } of p.explanations) {
+        if (title.endsWith('눈금 한 칸의 크기 알아보기')) {
+          expect(content).toContain(`눈금 0부터 ${step * 5}까지가 5칸`);
+          expect(content).toContain(size);
+        }
+        if (title.endsWith('한 칸의 크기 구하기')) expect(content).toContain(size);
+        if (!title.endsWith('막대 읽기')) continue;
+        // "수영 6칸: 6 × 5 = 30명", "수영 막대는 6칸이에요", or "수영 6명" on lines of 1
+        const read = bars.filter((bar) => content.includes(bar.label));
+        expect(read.length).toBeGreaterThan(0);
+        for (const { label, value } of read) {
+          const [, count, of] =
+            content.match(new RegExp(`${label}(?: 막대는)? (\\d+)(칸|${visual.unit})`)) ?? [];
+          // A bar that is not drawn has no length to read
+          expect(`${label} ${Number(count) * (of === '칸' ? step : 1)}`).toBe(`${label} ${value}`);
+        }
+      }
+    }
+  }
+});
+
+// The step a child is left to find; a hint that names it gives the method away
+const LAST_STEP: Record<string, RegExp> = {
+  '막대그래프에서 차 구하기': /빼/,
+  '막대그래프에서 합 구하기': /더하|더해/,
+  '자료를 막대그래프로 나타내기': /나누|나눗셈/,
+  '막대그래프 완성하기': /나누|나눗셈/,
+  '모르는 막대의 수 구하기': /빼/,
+  '모르는 막대의 칸 수 구하기': /나누|나눗셈/,
+  '그림그래프를 막대그래프로 나타내기': /나누|나눗셈/,
+};
+
+test('a hint points to the first step and leaves the last calculation out', () => {
+  const seen = new Set<string>();
+  for (let i = 0; i < RUNS * 3; i++) {
+    const p = generateBarGraphsProblem(DIFFICULTIES[i % 3]);
+    if (!LAST_STEP[p.subtopic]) continue;
+    seen.add(p.subtopic);
+    expect(p.hint).not.toMatch(LAST_STEP[p.subtopic]);
+  }
+  expect([...seen].sort()).toEqual(Object.keys(LAST_STEP).sort());
+});
+
+test('counting against a limit asks in a word of the survey and names what it counts', () => {
+  let seen = 0;
+  for (let i = 0; i < RUNS * 4; i++) {
+    const p = generateBarGraphsProblem('medium');
+    if (p.subtopic !== '기준보다 많거나 적은 항목의 수') continue;
+    seen++;
+    // "몇 가지", "몇 곳", "몇 개 반" or "몇 명", and never "항목은 몇 개"
+    expect(p.question).toMatch(
+      /보다 (많은|적은) [가-힣]+[은는] 모두 몇 (가지|곳|개 반|명)인가요\?$/,
+    );
+    const { bars } = readPicture(p.visual as Visual);
+    const ask = p.question.replace(/^.+?막대그래프입니다\. /, '').replace(/\d(반|학년)/g, '');
+    const [limit] = numbers(ask);
+    const more = ask.includes('보다 많은');
+    const wanted = bars.filter(({ value }) =>
+      more ? Number(value) > limit : Number(value) < limit,
+    );
+    const last = p.explanations.at(-1)?.content ?? '';
+    // The bar as long as the limit is told apart, the others are named one by one
+    const [, same] = last.match(/^(.+) 막대는 .+ 같아서 세지 않아요\./) ?? [];
+    expect(bars.find((bar) => bar.label === same)?.value).toBe(limit);
+    const [, names = ''] =
+      last.match(/보다 (?:많은|적은) [가-힣]+[은는] (.+?)(?:이에요|예요)\.\n/) ?? [];
+    expect(names.split(', ').sort()).toEqual(wanted.map((bar) => bar.label).sort());
+    expect(last).toMatch(new RegExp(`모두 ${p.correctAnswer}(가지|곳|개 반|명)(이에요|예요)\\.$`));
+  }
+  expect(seen).toBeGreaterThan(100);
+});
+
+test('each statement about a graph is called right or wrong as the picture shows', () => {
+  for (const difficulty of ['medium', 'hard'] as Difficulty[]) {
+    let seen = 0;
+    for (let i = 0; i < RUNS * 3; i++) {
+      const p = generateBarGraphsProblem(difficulty);
+      if (p.subtopic !== FACTS) continue;
+      seen++;
+      const { bars, step } = readPicture(p.visual as Visual);
+      const shown = bars.map((bar) => ({ label: bar.label, value: bar.value ?? 0 }));
+      const choices = choicesOf(p.question);
+      const verdicts =
+        p.explanations.find((e) => e.title.endsWith('하나씩 확인하기'))?.content.split('\n') ?? [];
+      expect(verdicts).toHaveLength(choices.length);
+      choices.forEach((choice, k) => {
+        const verdict = holds(choice, shown, step) ? '맞아요' : '틀려요';
+        expect(verdicts[k].slice(0, 6)).toBe(`${'①②③'[k]} ${verdict}.`);
+      });
+    }
+    expect(seen).toBeGreaterThan(50);
+  }
+});
+
+test('a missing bar is found from the sum of the bars that are drawn', () => {
+  const seen = new Set<string>();
+  for (let i = 0; i < RUNS * 4; i++) {
+    const p = generateBarGraphsProblem(i % 2 ? 'medium' : 'hard');
+    const step = p.explanations.find((e) =>
+      /그려진 막대의 수 더하기|모르는 두 막대의 합 구하기/.test(e.title),
+    );
+    if (!step) continue;
+    seen.add(p.subtopic);
+    const { bars } = readPicture(p.visual as Visual);
+    const [first] = step.content.split('\n');
+    expect(first).toContain(' + ');
+    expect(numbers(first).at(-1)).toBe(add(bars.map((bar) => bar.value ?? 0)));
+  }
+  expect([...seen].sort()).toEqual(
+    ['모르는 막대 두 개 구하기', '모르는 막대의 수 구하기', '모르는 막대의 칸 수 구하기'].sort(),
+  );
+});
+
 test('the lab shows the same numbers in the graph, the table and the total', async () => {
   const { BarGraphsLab } = await importLabs(() => import('../../components/Lab/BarGraphsLab'));
   const html = renderToStaticMarkup(createElement(BarGraphsLab));
@@ -424,4 +569,8 @@ test('the lab shows the same numbers in the graph, the table and the total', asy
   // The missing bar: 46 - 34
   expect(text).toContain('16 + 8 + 10 + □ = 46명');
   expect(html).toContain('수영 물음표');
+  // The ideas of the unit come before the experiments
+  expect(text).toContain('핵심 개념');
+  expect(text).toContain('5 × 2 = 10명');
+  expect(text.indexOf('핵심 개념')).toBeLessThan(text.indexOf('1. 막대를 눌러'));
 });

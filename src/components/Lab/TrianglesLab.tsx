@@ -5,6 +5,7 @@ import { GAME_ASSETS } from '../../utils/gameAssets';
 import { trianglePoints } from '../../utils/problemGenerators/triangles';
 import { GameIcon } from '../GameIcon';
 import { FigureDiagram } from '../Quiz/FigureDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const BASE = 6;
@@ -189,7 +190,7 @@ function MoveCorner() {
         <div className="mt-2 text-sm leading-relaxed text-slate-200">
           {t.side === 0 && `정삼각형은 세 각의 크기도 모두 ${degrees(60, '로')} 같아요.`}
           {t.side === 1 &&
-            `길이가 같은 두 변과 함께하는 ${list(ANGLE_NAMES, t.equalAngles)}의 크기도 ${degrees(t.angles[t.equalAngles[0]], '로')} 같아요.`}
+            `이등변삼각형은 두 각의 크기도 같아요. ${list(ANGLE_NAMES, t.equalAngles)}의 크기가 ${degrees(t.angles[t.equalAngles[0]], '로')} 같아요.`}
           {t.side === 2 && '세 변의 길이가 모두 다르면 세 각의 크기도 모두 달라요.'}
         </div>
       </div>
@@ -261,9 +262,7 @@ function SortTable() {
       return;
     }
     if (!card) {
-      setMessage(
-        `${SIDE_KINDS[side]}이면서 ${ANGLE_KINDS[angle]}인 삼각형이에요. ${WHY_ANGLE[angle]}`,
-      );
+      setMessage(`${ANGLE_KINDS[angle]}이면서 ${SIDE_KINDS[side]}이에요. ${WHY_ANGLE[angle]}`);
       return;
     }
     if (card.side === side && card.angle === angle) {
@@ -398,6 +397,15 @@ export const TrianglesLab: React.FC = () => (
         변의 길이와 각의 크기에 따라 삼각형의 이름이 어떻게 달라지는지 알아봐요.
       </p>
     </div>
+
+    <LabConcept
+      points={[
+        '두 변의 길이가 같은 삼각형은 이등변삼각형, 세 변의 길이가 같은 삼각형은 정삼각형이에요.',
+        '세 각이 모두 예각이면 예각삼각형, 한 각이 직각이면 직각삼각형, 한 각이 둔각이면 둔각삼각형이에요.',
+        '그래서 삼각형 하나에 변에 따른 이름과 각에 따른 이름을 함께 붙일 수 있어요.',
+      ]}
+      example="두 변의 길이가 같고 한 각이 직각인 삼각형은 이등변삼각형이면서 직각삼각형이에요."
+    />
 
     <LabGuide />
     <MoveCorner />

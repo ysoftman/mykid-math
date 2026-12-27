@@ -63,7 +63,7 @@ export const SMALL_FIGURES: Point[][] = [
     [0, 3],
   ],
 ];
-const FIGURES: Point[][] = [
+export const FIGURES: Point[][] = [
   ...SMALL_FIGURES,
   // Long ㄴ자
   [
@@ -172,6 +172,8 @@ export const CHANGES: Record<Pose, string> = {
 };
 
 const MARKS = ['①', '②', '③'];
+// The result that ends a sentence: "36이에요", "35예요"
+const closed = (n: number) => `${n}${copula(n)}`;
 const grid = (...panels: Panel[]): ProblemVisual => ({ kind: 'grid-move', panels });
 const lines = (choices: string[]) => choices.map((c, i) => `\n${MARKS[i]} ${c}`).join('');
 
@@ -191,7 +193,6 @@ function pickResult(subtopic: string, move: Move, others: Move[], figures = FIGU
   const figure = centered(figures, N);
   const choices = threeMoves([move], others);
   const at = choices.indexOf(move);
-  const rest = choices.flatMap((m, i) => (i === at ? [] : [`${MARKS[i]} ${doneOf(m)}`]));
   return {
     subtopic,
     question: `처음 도형을 ${move.how} ${move.forms[1]}을 때의 도형은 ①~③ 중에서 몇 번인가요?`,
@@ -210,7 +211,11 @@ function pickResult(subtopic: string, move: Move, others: Move[], figures = FIGU
     correctAnswer: at + 1,
     explanations: steps(
       ['어떻게 바뀌는지 알아보기', `${move.how} ${move.forms[1]}을 때, ${CHANGES[move.pose]}`],
-      ['알맞은 도형 찾기', `나머지는 ${rest.join(', ')}이에요. 그래서 답은 ${at + 1}번이에요.`],
+      ['보기 살펴보기', choices.map((m, i) => `${MARKS[i]} ${doneOf(m)}이에요.`).join('\n')],
+      [
+        '알맞은 도형 고르기',
+        `처음 도형을 ${move.how} ${move.forms[2]} 것을 고르면 답은 ${at + 1}번이에요.`,
+      ],
     ),
   };
 }
@@ -233,8 +238,11 @@ function figureBefore(): Draft {
   const move = pickOne([...flips, ...turns(90), ...turns(90)]);
   const after = centered(FIGURES, N);
   const isFlip = move.forms === FLIP;
-  // Flipping back is the same flip; turning back goes the other way round
-  const back = isFlip ? move : turn(move.how.startsWith(CLOCK) ? COUNTER : CLOCK, 90);
+  // Both go back the other way. For a flip that is the same change: 오른쪽 and 왼쪽, 위 and 아래 are next to
+  // each other in the list.
+  const back = isFlip
+    ? flips[flips.indexOf(move) ^ 1]
+    : turn(move.how.startsWith(CLOCK) ? COUNTER : CLOCK, 90);
   // Turning on the same way instead of back is the likely mistake, so it is always offered
   const choices = isFlip
     ? threeMoves([back], [...flips, ...turns(90, 180)])
@@ -251,17 +259,24 @@ function figureBefore(): Draft {
         before: posed(after, m.pose, N),
       })),
     ),
-    hint: '이동한 방향과 반대로 다시 이동하면 처음 도형이 돼요.',
+    hint: `이동한 것을 거꾸로 되돌리면 처음 도형이 돼요. ${
+      isFlip ? '뒤집은 도형을 다시 뒤집으면' : '돌린 도형을 반대 방향으로 돌리면'
+    } 어떻게 될지 생각해 보세요.`,
     correctAnswer: at + 1,
     explanations: steps(
       [
         '거꾸로 생각하기',
-        isFlip
-          ? '뒤집은 도형을 다시 뒤집으면 처음 도형이 돼요.'
-          : `${move.how} 돌린 도형을 ${back.how} 돌리면 처음 도형이 돼요.`,
+        `${move.how} ${move.forms[2]} 도형을 ${back.how} 다시 ${isFlip ? '뒤집으면' : '돌리면'} 처음 도형이 돼요.`,
       ],
       ['어떻게 바뀌는지 알아보기', `${back.how} ${back.forms[1]}을 때, ${CHANGES[back.pose]}`],
-      ['알맞은 도형 찾기', `${move.forms[2]} 도형을 그렇게 바꾼 것은 ${at + 1}번이에요.`],
+      !isFlip && [
+        '헷갈리기 쉬운 도형',
+        `${MARKS[choices.indexOf(move)]} 도형은 같은 방향으로 한 번 더 돌린 것이에요. 처음 도형이 아니에요.`,
+      ],
+      [
+        '알맞은 도형 찾기',
+        `${move.forms[2]} 도형을 이렇게 바꾼 것을 찾으면 답은 ${at + 1}번이에요.`,
+      ],
     ),
   };
 }
@@ -294,9 +309,12 @@ function nameTheMove(difficulty: Difficulty): Draft {
         '두 도형 비교하기',
         move.by
           ? `모눈에서 도형의 위치를 비교하면 ${move.how} 2칸 옮겨 갔어요. 모양과 방향은 그대로예요.`
-          : CHANGES[move.pose],
+          : `처음 도형과 이동한 도형을 비교해요. ${CHANGES[move.pose]}`,
       ],
-      ['이동 방법 고르기', `이렇게 바뀌는 방법은 ${nameOf(move)}이므로 답은 ${at + 1}번이에요.`],
+      [
+        '이동 방법 고르기',
+        `이렇게 바뀌는 방법은 ${nameOf(move)}예요. 그래서 답은 ${at + 1}번이에요.`,
+      ],
     ),
   };
 }
@@ -317,10 +335,12 @@ function turnAngle(): Draft {
     hint: `${direction} 직각만큼씩 돌려 보면서 몇 번 돌려야 돌린 도형과 같아지는지 세어 보세요.`,
     correctAnswer: angle,
     explanations: steps(
-      ['위쪽이 어디로 갔는지 찾기', CHANGES[move.pose]],
+      ['위쪽이 어디로 갔는지 찾기', `처음 도형과 돌린 도형을 비교해요. ${CHANGES[move.pose]}`],
       [
         '돌린 각도 구하기',
-        `${direction} 90°만큼씩 ${quarters} 번 돌린 것과 같으므로 돌린 각도는 ${angle}°예요.`,
+        `${direction} 90°만큼씩 ${quarters} 번 돌린 것과 같아요. ${
+          angle > 90 ? `90 × ${angle / 90} = ${closed(angle)}. ` : ''
+        }그래서 돌린 각도는 ${angle}°예요.`,
       ],
     ),
   };
@@ -340,7 +360,11 @@ function sameTurn(): Draft {
       [`${from} ${angle}°만큼 돌리기`, CHANGES[turn(from, angle).pose]],
       [
         '반대 방향으로 돌리기',
-        `한 바퀴 360°에서 ${angle}°를 뺀 만큼 반대 방향으로 돌리면 모양이 같아져요. 360 - ${angle} = ${answer}이므로 ${to} ${answer}°만큼 돌린 도형과 같아요.`,
+        `한 바퀴는 360°예요. 반대 방향으로는 360°에서 ${angle}°를 뺀 만큼 돌리면 같은 모양이 돼요.`,
+      ],
+      [
+        '각도 구하기',
+        `360 - ${angle} = ${closed(answer)}. 그래서 ${to} ${answer}°만큼 돌린 도형과 같아요.`,
       ],
     ),
   };
@@ -379,7 +403,9 @@ function slideDistance(difficulty: Difficulty): Draft {
       ],
       [
         '이동한 거리 세기',
-        `같은 변끼리 ${distance}칸 떨어져 있어요. 두 도형 사이의 빈칸 ${distance - long}칸만 세면 도형의 ${across ? '가로' : '세로'} ${long}칸을 빠뜨리게 돼요. 그래서 ${distance}${unit} 밀었어요.`,
+        `같은 변끼리 ${distance}칸 떨어져 있어요. 두 도형 사이의 빈칸 ${distance - long}칸만 세면 도형의 ${across ? '가로' : '세로'} ${long}칸을 빠뜨리게 돼요. ${
+          inCm ? `한 칸이 1cm니까 ${distance}칸은 ${distance}cm예요. ` : ''
+        }그래서 ${distance}${unit} 밀었어요.`,
       ],
     ),
   };
@@ -406,18 +432,24 @@ function slideGap(): Draft {
     question: `모눈에 가로가 ${w}칸, 세로가 ${h}칸인 직사각형이 있습니다. 이 직사각형을 ${direction.to} ${
       askGap
         ? `${distance}칸 밀었습니다. ${between}는 몇 칸인가요?`
-        : `밀었더니 ${between}가 ${gap}칸이 되었습니다. 몇 칸 밀었나요?`
+        : `밀었습니다. ${between}가 ${gap}칸입니다. 몇 칸 밀었나요?`
     }`,
     hint: '모눈에 직접 그려 보세요. 민 거리는 처음 직사각형과 민 직사각형의 같은 변끼리 비교한 거리예요.',
     correctAnswer: askGap ? gap : distance,
     explanations: steps(
       [
         '같은 변끼리 비교하기',
-        `${near} 변끼리 비교한 거리가 민 거리예요. 이 거리는 두 직사각형 사이의 간격에 직사각형의 ${name}를 더한 것과 같아요.`,
+        `${near} 변끼리 비교한 거리가 민 거리예요. 민 거리는 직사각형의 ${name} ${long}칸에 두 직사각형 사이의 간격을 더한 것과 같아요.`,
       ],
       askGap
-        ? ['간격 구하기', `민 거리에서 ${name}를 빼면 ${distance} - ${long} = ${gap}칸이에요.`]
-        : ['민 거리 구하기', `간격에 ${name}를 더하면 ${gap} + ${long} = ${distance}칸이에요.`],
+        ? [
+            '간격 구하기',
+            `민 거리 ${distance}칸에서 ${name} ${long}칸을 빼면 간격이에요. ${distance} - ${long} = ${closed(gap)}. 그래서 두 변 사이는 ${gap}칸이에요.`,
+          ]
+        : [
+            '민 거리 구하기',
+            `간격 ${gap}칸에 ${name} ${long}칸을 더하면 민 거리예요. ${gap} + ${long} = ${closed(distance)}. 그래서 ${distance}칸 밀었어요.`,
+          ],
     ),
   };
 }
@@ -475,7 +507,9 @@ function dotMove(difficulty: Difficulty): Draft {
         ['방향 알아보기', `점 ㄴ으로 가려면 점 ㄱ에서 ${part.to} 가야 해요.`],
         [
           '칸 수 세기',
-          `점 ㄱ의 자리는 빼고 한 칸씩 움직이며 세면 ${part.count}칸이에요. 그래서 ${part.to} ${part.count}${unit} 이동하면 돼요.`,
+          `점 ㄱ의 자리는 빼고 한 칸씩 움직이며 세면 ${part.count}칸이에요. ${
+            inCm ? `한 칸이 1cm니까 ${part.count}칸은 ${part.count}cm예요. ` : ''
+          }그래서 ${part.to} ${part.count}${unit} 이동하면 돼요.`,
         ],
       ),
     };
@@ -494,7 +528,7 @@ function dotMove(difficulty: Difficulty): Draft {
     explanations: steps(
       [
         '아는 방향으로 먼저 이동하기',
-        `점 ㄱ을 ${given.to} ${given.count}칸 이동하면 점 ㄴ과 같은 선 위에 놓여요.`,
+        `점 ㄱ을 ${given.to} ${given.count}칸 이동하면 점 ㄴ과 같은 ${given.by[0] ? '세로선' : '가로선'} 위에 놓여요.`,
       ],
       [
         '남은 방향의 칸 수 세기',
@@ -520,7 +554,10 @@ function dotDistance(): Draft {
         '두 방향으로 나누어 세기',
         `점 ㄴ의 위치까지 가려면 ${a.to} ${a.count}cm, ${b.to} ${b.count}cm 이동해야 해요.`,
       ],
-      ['두 거리 더하기', `${a.count} + ${b.count} = ${answer}이므로 모두 ${answer}cm를 이동해요.`],
+      [
+        '두 거리 더하기',
+        `${a.count} + ${b.count} = ${closed(answer)}. 그래서 모두 ${answer}cm를 이동해요.`,
+      ],
     ),
   };
 }
@@ -558,6 +595,10 @@ function dotSpot(subtopic: string, oneWay: boolean, before: boolean): Draft {
     const answer = spots.indexOf(to) + 1;
     const path = pathOf(before ? [-dx, -dy] : [dx, dy]);
     const back = pathOf([dx, dy]);
+    // "오른쪽으로 간 것은 왼쪽으로, 위로 간 것은 아래로"
+    const turnedBack = partsOf([-dx, -dy])
+      .map((part, i) => `${part.to} 간 것은 ${partsOf([dx, dy])[i].to}`)
+      .join(', ');
     return {
       subtopic,
       question: before
@@ -573,7 +614,7 @@ function dotSpot(subtopic: string, oneWay: boolean, before: boolean): Draft {
         ? steps(
             [
               '반대 방향으로 되돌아가기',
-              '이동하기 전의 위치는 점 ㄱ에서 이동한 방향과 반대로 가면 찾을 수 있어요.',
+              `이동하기 전의 위치는 점 ㄱ에서 거꾸로 되돌아가면 찾을 수 있어요. ${turnedBack} 되돌아가요.`,
             ],
             ['위치 찾기', `점 ㄱ에서 ${back} 되돌아가면 ${answer}번 점이에요.`],
           )
@@ -636,7 +677,7 @@ const facts: Record<'medium' | 'hard', Fact[]> = {
       question: `어떤 도형이든 ${from} 180°만큼 돌린 모양과 항상 같은 것은 무엇인가요?`,
       right: `${to} 180°만큼 돌린 모양`,
       wrong: [`${to} 90°만큼 돌린 모양`, `${to} 270°만큼 돌린 모양`],
-      why: '180°는 한 바퀴의 절반이라서 어느 방향으로 돌려도 위쪽이 아래쪽으로 가고 모양이 같아요.',
+      why: '180°는 한 바퀴의 절반이에요. 그래서 어느 방향으로 돌려도 위쪽이 아래쪽으로 가서 모양이 같아요.',
     })),
   ],
 };
@@ -652,7 +693,10 @@ function moveFact(difficulty: 'medium' | 'hard'): Draft {
     correctAnswer: answer,
     explanations: steps(
       ['이동한 모양 떠올리기', fact.why],
-      ['알맞은 것 고르기', `그래서 답은 ${answer}번이에요.`],
+      [
+        '알맞은 것 고르기',
+        `알맞은 것은 ${fact.right}${copula(fact.right)}. 그래서 답은 ${answer}번이에요.`,
+      ],
     ),
   };
 }
@@ -683,7 +727,7 @@ function patternRule(): Draft {
           ? `모양과 방향은 그대로예요. 1번째 모양을 ${move.how} 밀면 2번째 모양의 자리에 와요.`
           : `다음 모양으로 갈 때마다 ${CHANGES[move.pose]}`,
       ],
-      ['규칙 고르기', `${nameOf(move)}를 반복한 무늬이므로 답은 ${answer}번이에요.`],
+      ['규칙 고르기', `${nameOf(move)}를 반복해서 만든 무늬예요. 그래서 답은 ${answer}번이에요.`],
     ),
   };
 }
@@ -692,6 +736,8 @@ function patternStage(): Draft {
   const move = pickOne(turns(90));
   const n = randomInt(5, 16);
   const answer = ((n - 1) % 4) + 1;
+  // Whole rounds of four shapes before the one asked for
+  const rounds = (n - answer) / 4;
   return {
     subtopic: '무늬에서 모양 찾기',
     question: `도형을 ${move.how}씩 돌리는 규칙으로 무늬를 만듭니다. ${n}번째 모양은 1번째부터 4번째까지의 모양 중에서 몇 번째 모양과 같나요?`,
@@ -701,11 +747,12 @@ function patternStage(): Draft {
     explanations: steps(
       [
         '반복되는 모양의 수 찾기',
-        '90°만큼씩 네 번 돌리면 360°를 돌려 처음 모양이 돼요. 그래서 모양 4개가 반복돼요.',
+        '90°만큼씩 네 번 돌리면 360°, 한 바퀴예요. 한 바퀴를 돌면 처음 모양으로 돌아와요. 그래서 모양 4개가 차례로 되풀이돼요.',
       ],
+      ['4개씩 묶기', `모양을 4개씩 묶으면 ${rounds}묶음이 ${rounds * 4}번째까지예요.`],
       [
         '같은 모양 찾기',
-        `4개씩 묶음을 빼면 ${n} - ${n - answer} = ${answer}이므로 ${answer}번째 모양과 같아요.`,
+        `${n} - ${rounds * 4} = ${closed(answer)}. ${n}번째 모양은 다음 묶음의 ${answer}번째예요. 그래서 ${answer}번째 모양과 같아요.`,
       ],
     ),
   };

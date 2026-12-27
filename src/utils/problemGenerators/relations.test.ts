@@ -312,6 +312,7 @@ test('the reason for the number in □ goes the way the numbers of the equation 
   for (let i = 0; i < 6000; i++) {
     const p = generateRelationsProblem(DIFFICULTIES[i % 3]);
     const reason = stepOf(p, '□ 안의 수 구하기');
+    const rule = stepOf(p, '크기가 같아지는 규칙');
     const compared = stepOf(p, '같은 자리의 수 비교하기');
     if (!compared) continue;
     const texts = [p.question, ...p.explanations.map((e) => e.content)].map(plain);
@@ -324,18 +325,28 @@ test('the reason for the number in □ goes the way the numbers of the equation 
     const [known, match] = { [a]: [b, d], [b]: [a, c], [c]: [d, b], [d]: [c, a] }['□'].map(Number);
     const grew = known > match;
     try {
+      // The numbers compared are the ones in the place where □ is not
+      expect(compared.startsWith(a === '□' || c === '□' ? '뒤의 수끼리' : '앞의 수끼리')).toBe(
+        true,
+      );
       expect(numbers(compared).slice(0, 2)).toEqual([known, match]);
       expect(larger(compared)).toBe(grew);
       if (op === '-') {
-        expect(reason).toContain('똑같이 커지거나 똑같이 작아져야');
+        expect(rule).toContain('똑같이 커지거나 똑같이 작아져야');
       } else {
-        const [, one, other] = reason.match(/한 수[가를] (.+?) 다른 수는 (.+?)요\./) ?? [];
+        const [, one, other] = rule.match(/한 수[가를] (.+?) 다른 수는 (.+?)요\./) ?? [];
         expect([larger(one), larger(other)]).toEqual([grew, !grew]);
       }
       const result = reason.match(/□는 \d+보다 \d+만큼 (\S+) 수/)?.[1];
-      if (op !== '×') expect(larger(result ?? '')).toBe(op === '+' ? !grew : grew);
+      if (op === '×') expect(larger(reason.split('. ')[0])).toBe(!grew);
+      else expect(larger(result ?? '')).toBe(op === '+' ? !grew : grew);
+      // The step ends with the calculation that gives the number for □
+      const [found] = equationsOf(reason).slice(-1);
+      expect(reason.endsWith(found)).toBe(true);
+      expect(holds(found)).toBe(true);
+      expect(value(found.split(' = ')[1])).toBe(fill(equation));
     } catch (e) {
-      throw new Error(`${equation}: ${compared} ${reason}\n${e}`);
+      throw new Error(`${equation}: ${compared} ${rule} ${reason}\n${e}`);
     }
     found.add(`${op} ${grew}`);
   }
@@ -431,13 +442,104 @@ test('growing gaps between numbers are left to hard', () => {
   let growing = 0;
   for (let i = 0; i < 1500; i++) {
     const p = generateRelationsProblem('hard');
-    if (p.subtopic !== '수의 배열에서 규칙 찾기' || !p.explanations[0].content.includes('차가'))
+    if (p.subtopic !== '수의 배열에서 규칙 찾기' || !p.explanations[0].title.endsWith('차 구하기'))
       continue;
     growing++;
     // Five numbers show four gaps, enough to tell the rule
     expect(numbers(p.question)).toHaveLength(5);
   }
   expect(growing).toBeGreaterThan(20);
+});
+
+test('a calculation array marks the rows it leaves out with …', () => {
+  const found = new Set<string>();
+  const results = new Set<number>();
+  for (let i = 0; i < 6000; i++) {
+    const p = generateRelationsProblem(DIFFICULTIES[i % 3]);
+    if (!/^(계산식|곱셈식)의 배열에서/.test(p.subtopic)) continue;
+    const question = plain(p.question);
+    const shown = equationsOf(question);
+    const rows = shown.map((e) => e.replace('□', String(p.correctAnswer)));
+    const sizes = rows.map((r) => numbers(r.split(' = ')[0]).length);
+    // Where a row stands: by how many numbers it adds when the sums get longer, or else by its second number
+    const longer = sizes[1] > sizes[0];
+    const at = longer ? sizes : rows.map((r) => numbers(r)[1]);
+    const even = at[2] - at[1] === at[1] - at[0];
+    // 40, 20, 10 goes on by halving, not by a steady step
+    const next = even ? at[2] + (at[2] - at[1]) : (at[2] * at[2]) / at[1];
+    const skipped = at[3] !== next;
+    try {
+      // Without the mark, 4, 9, 16 would be read on to 25 although the last row is two rows further
+      expect(question.includes('…')).toBe(skipped);
+      if (skipped) expect(question).toContain(`, …, ${shown[3]}`);
+      // The explanation works from the row itself, never from a row the question does not show
+      const last = plain(p.explanations.at(-1)?.content ?? '');
+      if (skipped && longer) {
+        expect(last).toMatch(/□가 있는 식은/);
+        results.add(Number(p.correctAnswer));
+      }
+    } catch (e) {
+      throw new Error(`${question}\n${e}`);
+    }
+    found.add(`${p.subtopic.slice(0, 3)} ${longer ? 'longer' : 'same'} ${skipped}`);
+  }
+  expect([...found].sort()).toEqual([
+    '계산식 longer false',
+    '계산식 longer true',
+    '계산식 same false',
+    '곱셈식 same false',
+    '곱셈식 same true',
+  ]);
+  // More than the two results 36 and 49
+  expect(results.size).toBeGreaterThanOrEqual(6);
+});
+
+test('explanations are told in short lines of plain 해요체 and end by saying the answer', () => {
+  for (let i = 0; i < 6000; i++) {
+    const p = generateRelationsProblem(DIFFICULTIES[i % 3]);
+    try {
+      for (const text of [p.hint, ...p.explanations.map((e) => e.content)].map(plain)) {
+        expect(text).not.toMatch(/니다|므로|하여야/);
+      }
+      for (const { content } of p.explanations) {
+        for (const line of plain(content).split('\n')) expect(line.length).toBeLessThanOrEqual(55);
+      }
+      // The last line is a full sentence with the answer in it, not a bare calculation
+      const last = plain(p.explanations.at(-1)?.content ?? '')
+        .split('\n')
+        .at(-1);
+      expect(last).toMatch(/요\.$/);
+      expect(numbers(last ?? '')).toContain(Number(p.correctAnswer));
+    } catch (e) {
+      throw new Error(`${p.subtopic}: ${JSON.stringify(p.explanations)}\n${e}`);
+    }
+  }
+});
+
+test('judging equations shows both sides of every choice', () => {
+  let judged = 0;
+  for (let i = 0; i < 1500; i++) {
+    const p = generateRelationsProblem(i % 2 ? 'easy' : 'hard');
+    if (p.subtopic !== '옳은 식인지 판단하기') continue;
+    judged++;
+    const options = plain(p.question)
+      .split('\n')
+      .slice(1)
+      .map((l) => l.slice(2));
+    const lines = stepOf(p, '양쪽의 크기 비교하기').split('\n');
+    expect(lines).toHaveLength(3);
+    lines.forEach((line, k) => {
+      const [left, right] = options[k].split(' = ');
+      expect(line.startsWith(`${'①②③'[k]} 왼쪽 ${left}`)).toBe(true);
+      expect(line).toContain(`오른쪽 ${right}`);
+      // Each side is worked out, and the line says whether the two results are the same
+      for (const e of equationsOf(line)) expect(holds(e)).toBe(true);
+      expect(numbers(line.split('오른쪽')[0]).at(-1)).toBe(value(left));
+      expect(numbers(line).at(-1)).toBe(value(right));
+      expect(line.endsWith(holds(options[k]) ? '같아요.' : '달라요.')).toBe(true);
+    });
+  }
+  expect(judged).toBeGreaterThan(100);
 });
 
 test('every stage keeps the squares of the one before and has no square twice', () => {
@@ -494,4 +596,16 @@ test('the lab shows both activities', async () => {
   expect(html).toContain('왼쪽 12 + 8 = 20, 오른쪽 10 + 8 = 18');
   expect(html).toContain('사각형으로 만든 모양의 배열: 첫째 1개, 둘째 3개, 셋째 5개');
   expect(html).not.toMatch(/NaN|undefined/);
+
+  // The concept card comes before the activities and speaks of the calculation chosen in the first one
+  const seen = html.replace(/<[^>]+>/g, '').replaceAll('\u2060', '');
+  expect(seen.indexOf('핵심 개념')).toBeGreaterThan(0);
+  expect(seen.indexOf('핵심 개념')).toBeLessThan(seen.indexOf('1. 양쪽의 크기가 같을까요?'));
+  expect(seen).toContain('덧셈에서는 한 수가 커진 만큼 다른 수가 작아지면 더한 값이 같아요.');
+  const [example] = equationsOf(seen.slice(seen.indexOf('핵심 개념'), seen.indexOf('값을 바꿔요')));
+  expect(example).toBe('12 + 8 = 10 + 10');
+  expect(holds(example)).toBe(true);
+  // The shapes are counted in squares, the word the problems use
+  expect(seen).toContain('셋째 모양은 둘째 모양보다 사각형이 2개 많아요.');
+  expect(seen).not.toMatch(/\d칸/);
 });

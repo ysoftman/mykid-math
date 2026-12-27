@@ -310,6 +310,137 @@ test('explanations read the points of the picture', () => {
   expect(found).toBeGreaterThan(200);
 });
 
+// Each calculation written out in a text, worked again: "20 - 18 = 2", "2.1 + 1.3 = 3.4"
+const worked = (text: string) =>
+  [...text.matchAll(/(\d+(?:\.\d+)?) ([+\-×÷]) (\d+(?:\.\d+)?) = (\d+(?:\.\d+)?)/g)].map(
+    ([sum, left, sign, right, result]) => {
+      const [a, b] = [Number(left), Number(right)];
+      const value = sign === '+' ? a + b : sign === '-' ? a - b : sign === '×' ? a * b : a / b;
+      return { sum, right: close(value, Number(result)) };
+    },
+  );
+
+test('explanations take one short step at a time and stay true to the picture', () => {
+  let cells = 0;
+  let heights = 0;
+  for (let i = 0; i < 4500; i++) {
+    const p = generateLineGraphsProblem(DIFFICULTIES[i % 3]);
+    const text = [p.question, p.hint, ...p.explanations.map((e) => e.content)].join('\n');
+    // A long "~이므로" sentence is two short ones
+    expect(text).not.toContain('므로');
+    // A decimal is not divided in grade 4, so squares of 0.1 are counted
+    expect(text).not.toMatch(/\d\.\d ÷|÷ \d+\.\d/);
+    for (const { content } of p.explanations) {
+      for (const line of content.split('\n')) expect(line.length).toBeLessThanOrEqual(48);
+    }
+    for (const { sum, right } of worked(text)) expect(`${sum}: ${right}`).toBe(`${sum}: true`);
+    // A hint only repeats numbers of the question, so it cannot hold an answer worked out from them
+    for (const n of numbers(p.hint)) expect(numbers(p.question)).toContain(n);
+    if (!p.visual) continue;
+
+    const { step, from = 0, unit } = p.visual as Visual;
+    for (const { title, content } of p.explanations) {
+      if (title.endsWith('세로 눈금 한 칸의 크기 알아보기')) {
+        cells++;
+        // "세로 눈금 0과 10 사이가 5칸이에요." and "… 한 칸은 10 ÷ 5 = 2회예요."
+        const [, low, high] = content.match(/세로 눈금 (\S+?)[과와] (\S+) 사이가 5칸/) ?? [];
+        expect([Number(low), Number(high)]).toEqual([from, round(from + step * 5)]);
+        const size = `${step}${unit}`.replace('.', '\\.');
+        expect(content).toMatch(new RegExp(`한 칸은 (?:\\d+ ÷ 5 = )?${size}(이에요|예요)\\.$`));
+        expect(content.includes('물결선')).toBe(from > 0);
+      }
+      if (title.endsWith('한 칸의 크기 구하기')) {
+        expect(content).toContain(`${step * 5} ÷ 5 = ${step}${unit}`);
+      }
+      if (title.endsWith('점의 높이 읽기')) {
+        heights++;
+        // "… 세로 눈금 10에서 2칸 위에 있어요." or "… 세로 눈금 20에 있어요."
+        const [, base, extra = '0'] =
+          content.match(/세로 눈금 (\d+)에(?:서 (\d+)칸 위에)? 있어요/) ?? [];
+        // Counted from a line with a number on it, four squares at most
+        expect(Number(base) % (step * 5)).toBe(0);
+        expect(Number(extra)).toBeLessThan(5);
+        expect(Number(base) + Number(extra) * step).toBe(p.correctAnswer as number);
+      }
+    }
+  }
+  expect(cells).toBeGreaterThan(500);
+  expect(heights).toBeGreaterThan(100);
+});
+
+test('choices are judged one by one, as the question and the picture show', () => {
+  const seen: Record<string, number> = {};
+  for (let i = 0; i < 3000; i++) {
+    const p = generateLineGraphsProblem(i % 2 ? 'easy' : 'medium');
+    const [body, ...lines] = p.question.split('\n');
+    const choices = lines.map((line) => line.slice(2));
+    const answer = p.correctAnswer as number;
+    const [first, second] = p.explanations.map((e) => e.content);
+
+    if (p.subtopic === FEATURES) {
+      const verdicts = first.split('\n');
+      expect(verdicts).toHaveLength(3);
+      choices.forEach((choice, k) => {
+        const verdict = TRUE_STATEMENTS.includes(choice) ? '맞아요' : '틀려요';
+        expect(verdicts[k].slice(0, 6)).toBe(`${'①②③'[k]} ${verdict}.`);
+      });
+    } else if (p.subtopic === WAVE) {
+      const values = [...body.matchAll(/ (\d+(?:\.\d+)?)(?:cm|°C)(?=[,입])/g)].map((m) =>
+        Number(m[1]),
+      );
+      const least = Math.min(...values);
+      expect(first).toMatch(new RegExp(`^가장 작은 값은 ${least}(cm|°C)예요\\.$`));
+      // The other two parts are turned down because the smallest value lies in them
+      expect(second.startsWith(`${choices[answer - 1]}에는 자료의 값이 하나도 없어요.`)).toBe(true);
+      choices.forEach((choice, k) => {
+        const [low, high] = numbers(choice);
+        expect(low < least && least < high).toBe(k + 1 !== answer);
+      });
+    } else if (p.subtopic === STEEP) {
+      const { items, unit } = p.visual as Visual;
+      const sizes = items
+        .slice(1)
+        .map((item, k) => Math.abs(Number(item.value) - Number(items[k].value)));
+      // "① 60개, ② 변화 없음, ③ 10개, ④ 20개"
+      expect(second.split('\n')[1].split(', ')).toEqual(
+        sizes.map((size, k) => `${'①②③④'[k]} ${size ? `${size}${unit}` : '변화 없음'}`),
+      );
+    } else continue;
+    seen[p.subtopic] = (seen[p.subtopic] ?? 0) + 1;
+  }
+  for (const subtopic of [FEATURES, WAVE, STEEP]) expect(seen[subtopic]).toBeGreaterThan(50);
+});
+
+test('a steeper part that goes the other way is pointed out as not the answer', () => {
+  let traps = 0;
+  let plain = 0;
+  for (let i = 0; i < 4000; i++) {
+    const p = generateLineGraphsProblem(i % 2 ? 'medium' : 'hard');
+    if (p.subtopic !== '가장 많이 변한 때의 변한 양') continue;
+    const { items } = p.visual as Visual;
+    const values = items.map((item) => item.value as number);
+    const rising = RISE.test(p.question);
+    // Changes the other way, as sizes
+    const against = values.slice(1).map((v, k) => round(rising ? values[k] - v : v - values[k]));
+    const biggest = Math.max(...against);
+    const [first] = p.explanations.map((e) => e.content);
+    const told = first.includes('더 많이 기울어졌어요');
+    expect(told).toBe(biggest > (p.correctAnswer as number) + 1e-9);
+    if (!told) {
+      plain++;
+      continue;
+    }
+    traps++;
+    const k = against.indexOf(biggest);
+    const [, where, why] = first.split('\n');
+    expect(where.startsWith(items[k].label)).toBe(true);
+    expect(where).toContain(items[k + 1].label);
+    expect(why).toContain(rising ? '오른쪽 아래로 내려간' : '오른쪽 위로 올라간');
+  }
+  expect(traps).toBeGreaterThan(50);
+  expect(plain).toBeGreaterThan(50);
+});
+
 // Asking for a height the line meets only once must not leave just the graphs that keep rising
 test.each([
   ['easy', '꺾은선그래프에서 알맞은 때 찾기'],
@@ -371,4 +502,9 @@ test('the lab renders both activities', async () => {
   expect(html).toContain('변화가 가장 커요');
   expect(html).toContain('물결선');
   expect(html.match(/<svg[^>]*role="img"/g)?.length).toBeGreaterThanOrEqual(2);
+  // The ideas of the unit come before the experiments
+  const text = html.replace(/<[^>]*>/g, '');
+  expect(text).toContain('핵심 개념');
+  expect(text).toContain('14 - 12 = 2°C');
+  expect(text.indexOf('핵심 개념')).toBeLessThan(text.indexOf('점을 위아래로 옮겨 봐요'));
 });

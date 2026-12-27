@@ -21,6 +21,7 @@ import {
 } from '../../utils/problemGenerators/polygons';
 import { GameIcon } from '../GameIcon';
 import { FigureDiagram } from '../Quiz/FigureDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 type Point = [number, number];
@@ -249,7 +250,7 @@ function MakePolygon() {
           triangle
             ? `삼각형은 ${sides ? '변의 길이' : '각의 크기'}만 모두 같게 해도 ${sides ? '각의 크기' : '변의 길이'}까지 모두 같아져요. 그래서 정다각형이에요.`
             : isRegular
-              ? '변의 길이가 모두 같고 각의 크기도 모두 같으므로 정다각형이에요.'
+              ? '변의 길이가 모두 같고 각의 크기도 모두 같아서 정다각형이에요.'
               : sides
                 ? '변의 길이는 모두 같지만 각의 크기가 달라서 정다각형이 아니에요.'
                 : angles
@@ -261,14 +262,15 @@ function MakePolygon() {
       </Result>
       <p className="text-sm leading-relaxed text-orange-950">
         {n === 3 ? (
-          '삼각형은 세 꼭짓점이 모두 서로 이웃하므로 대각선을 그을 수 없어요.'
+          '삼각형은 세 꼭짓점이 모두 서로 이웃해서 대각선을 그을 수 없어요.'
         ) : (
           <>
-            한 꼭짓점에서는 자기 자신과 이웃한 두 꼭짓점을 뺀{' '}
+            한 꼭짓점에서 자기 자신과 이웃한 두 꼭짓점으로는 대각선을 그을 수 없어요. 그래서 한
+            꼭짓점에서 그을 수 있는 대각선은{' '}
             <Keep>
               {n} - 3 = {n - 3}개
             </Keep>
-            의 대각선을 그을 수 있어요. 꼭짓점 ㄱ부터 차례로 새로 그을 수 있는 대각선의 수를 더하면{' '}
+            예요. 꼭짓점 ㄱ부터 차례로, 새로 그을 수 있는 대각선만 세어 더하면 모두{' '}
             <Keep>
               {added.join(' + ')} = {all.length}개
             </Keep>
@@ -557,7 +559,7 @@ function FillShape() {
         )}
       </Result>
       <p className="text-sm leading-relaxed text-orange-950">
-        작은 정삼각형 1칸을 기준으로 하면 마름모 조각은 2칸, 사다리꼴 조각은 3칸, 정육각형 조각은
+        작은 정삼각형 1칸으로 세면 마름모 조각은 2칸, 사다리꼴 조각은 3칸, 정육각형 조각은
         6칸이에요. 그래서 정육각형 조각 1개의 자리에는 마름모 조각 3개나 사다리꼴 조각 2개를 놓을 수
         있어요.
       </p>
@@ -582,14 +584,24 @@ export const PolygonsLab: React.FC = () => (
       </p>
     </div>
 
+    <LabConcept
+      points={[
+        '다각형은 선분으로만 둘러싸인 도형이에요. 변의 수에 따라 이름을 붙여요.',
+        '정다각형은 변의 길이가 모두 같고 각의 크기도 모두 같은 다각형이에요.',
+        '대각선은 서로 이웃하지 않는 두 꼭짓점을 이은 선분이에요.',
+      ]}
+      example="변이 6개인 다각형은 육각형이에요. 변의 길이와 각의 크기가 모두 같으면 정육각형이에요."
+    />
+
     <LabGuide />
 
+    {/* The card above says what a polygon is; this one says what is not */}
     <div className="flex items-start gap-3 rounded-xl border border-orange-100 bg-orange-50 p-4">
       <GameIcon name="uiBulb" className="h-10 w-10 shrink-0" />
       <p className="text-sm leading-relaxed text-orange-950">
-        선분으로만 둘러싸인 도형을 <strong>다각형</strong>이라고 해요. 변의 길이가 모두 같고 각의
-        크기도 모두 같은 다각형은 <strong>정다각형</strong>이에요. 서로 이웃하지 않는 두 꼭짓점을
-        이은 선분은 <strong>대각선</strong>이에요.
+        <strong>다각형이 아닌 도형</strong>도 있어요. 원처럼 굽은 선이 있는 도형은 다각형이
+        아니에요. 선분이 끊어져 열린 곳이 있는 도형도 다각형이 아니에요. 삼각형과 사각형은
+        선분으로만 둘러싸여 있어서 다각형이에요.
       </p>
     </div>
 

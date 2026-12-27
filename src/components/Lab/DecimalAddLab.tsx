@@ -6,9 +6,10 @@ import { addGrids, subtractGrids } from '../../utils/problemGenerators/decimalAd
 import { GameIcon } from '../GameIcon';
 import { Fraction } from '../MathText';
 import { cellSize, DecimalGridDiagram, Squares } from '../Quiz/DecimalGridDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
-const Section: React.FC<{ title: string; intro: string; children: React.ReactNode }> = ({
+const Section: React.FC<{ title: React.ReactNode; intro: string; children: React.ReactNode }> = ({
   title,
   intro,
   children,
@@ -207,7 +208,7 @@ function GridSums() {
             {text(a)} {sign} {text(b)} = {text(result)}
           </p>
           <p className="text-sm leading-relaxed text-slate-200">
-            0.01이 {a}개{adding ? '와' : '에서'} {b}개{adding ? '이므로 모두' : '를 빼면'}{' '}
+            0.01이 {a}개{adding ? '와' : '에서'} {b}개{adding ? '라서 모두' : '를 빼면'}{' '}
             <span className="whitespace-nowrap">{result}개예요.</span>
             {result > 0 && result % 10 === 0 && (
               <>
@@ -289,7 +290,11 @@ function PlaceMover() {
 
   return (
     <Section
-      title="2. 10배, 1/10이 되면 숫자가 자리를 옮겨요"
+      title={
+        <>
+          2. 10배, <Fraction num={1} den={10} />이 되면 숫자가 자리를 옮겨요
+        </>
+      }
       intro="소수점은 그대로 있고 숫자가 움직여요. 단추를 눌러 처음 수와 지금 수의 자리를 비교해 봐요."
     >
       <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
@@ -400,9 +405,19 @@ export const DecimalAddLab: React.FC = () => (
         소수의 덧셈과 뺄셈 연구실
       </h3>
       <p className="mt-1 text-sm text-slate-500">
-        모눈을 색칠하며 소수를 더하고 빼 보고, 숫자가 자리를 옮기면 수가 어떻게 달라지는지 알아봐요.
+        모눈을 색칠하며 소수를 더하고 빼 봐요. 숫자가 자리를 옮기면 수가 어떻게 달라지는지도
+        알아봐요.
       </p>
     </div>
+
+    <LabConcept
+      points={[
+        '0.01이 몇 개인지 세면 소수도 자연수처럼 더하고 뺄 수 있어요.',
+        '세로로 쓸 때는 소수점끼리 맞추고 같은 자리끼리 계산해요.',
+        '10배가 되면 숫자가 왼쪽으로, 1/10이 되면 오른쪽으로 한 자리씩 가요.',
+      ]}
+      example="0.62 + 0.25는 0.01이 62개와 25개라서 모두 87개, 0.87이에요."
+    />
 
     <LabGuide />
     <GridSums />
@@ -411,7 +426,7 @@ export const DecimalAddLab: React.FC = () => (
     <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
       <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
       <p>
-        <strong>기억해요:</strong> 소수를 더하거나 뺄 때는 오른쪽 끝이 아니라 소수점을 맞추어 써요.{' '}
+        <strong>기억해요:</strong> 자리 수가 다르면 끝에 0을 붙여 자리 수를 같게 해요.{' '}
         <span className="whitespace-nowrap">0.5 + 0.25는</span> 0.5를 0.50으로 생각하면{' '}
         <span className="whitespace-nowrap">0.75예요.</span>
       </p>

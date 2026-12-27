@@ -44,6 +44,8 @@ const SUBTOPICS: Record<Difficulty, string[]> = {
   ],
 };
 const CHOICES = ['수직인 직선 찾기', '평행한 직선 찾기', '사각형의 성질'];
+// Letters in one sentence of a hint or an explanation. Only a list of sides or of pairs comes near it.
+const MAX_SENTENCE = 70;
 
 // Such as "변 ㄱㄴ의 길이는 5cm", "선분 ㄴㅁ은 변 ㄱㄹ과 같은 5cm"
 const LENGTH = /(?:변|선분) ([ㄱ-ㅎ]{2})(?:의 길이)?[은는이가](?: 변 [ㄱ-ㅎ]{2}과 같은)? (\d+)cm/g;
@@ -197,6 +199,10 @@ function solve(
       expect(parts).toHaveLength(whole ? 1 : 2);
       const answer = whole ? whole - parts[0] : parts[0] + parts[1];
       expect(answer).toBe(Math.abs(height[a] - height[b]));
+      // A slanted length is never the number of a distance, so the wrong segment cannot give the answer
+      const distances = [height.가 - height.나, height.나 - height.다, height.가 - height.다];
+      for (const l of dashed.filter((other) => !upright.includes(other)))
+        expect(distances).not.toContain(numbers(l.text ?? '')[0]);
       return answer;
     }
     case '도형에서 평행한 변 사이의 거리': {
@@ -221,6 +227,11 @@ function solve(
       const kind = head.match(/은 (.+)입니다/)?.[1] ?? '';
       expect(NAMED[kind](shape.points)).toBe(true);
       const wanted = !head.includes('옳지 않은');
+      // The explanation says of each choice whether it is right
+      const verdicts = [...explanations[1].content.matchAll(/([①②③]) (옳아요|옳지 않아요)\./g)];
+      expect(verdicts.map((m) => m[1] + (m[2] === '옳아요'))).toEqual(
+        choices.map((c) => c[0] + holds(c, shape)),
+      );
       return only(choices, (c) => holds(c, shape) === wanted);
     }
     case '서로 수직인 변': {
@@ -269,6 +280,9 @@ function solve(
     case '사다리꼴을 나눈 도형': {
       expect(isParallel(pic.side('ㄱㄴ'), pic.side('ㄹㅁ'))).toBe(true);
       expect(isParallel(pic.side('ㄱㄹ'), pic.side('ㄴㄷ'))).toBe(true);
+      // Both pairs of parallel sides are given: one alone does not make 사각형 ㄱㄴㅁㄹ a 평행사변형
+      expect(head).toContain('변 ㄱㄹ과 변 ㄴㄷ이 서로 평행한 사다리꼴 ㄱㄴㄷㄹ');
+      expect(head).toContain('변 ㄱㄴ과 평행한 선분 ㄹㅁ');
       // Every length needed is in the words
       const told = Object.fromEntries(
         [...head.matchAll(LENGTH)].map(([, name, length]) => [name, Number(length)]),
@@ -279,6 +293,8 @@ function solve(
     }
     case '이어 붙인 도형의 변의 길이': {
       const whole = head.match(/사각형 ([ㄱ-ㅎ]{4})을/)?.[1] ?? '';
+      // With four equal sides the 평행사변형 would be drawn like the 마름모 next to it
+      expect(pic.length('ㄱㄴ')).not.toBeCloseTo(pic.length('ㄴㄷ'), 1);
       return [0, 1, 2, 3].reduce((sum, i) => sum + pic.length(whole[i] + whole[(i + 1) % 4]), 0);
     }
   }
@@ -364,9 +380,8 @@ const PROPERTIES: [RegExp, (points: Vec[], n: number) => boolean][] = [
   [/평행한 변이 한 쌍이라도 있/, (p) => parallelPairs(p) > 0],
   [/평행한 변이 한 쌍 있/, (p) => parallelPairs(p) === 1],
   [/평행한 변이 한 쌍도 없/, (p) => parallelPairs(p) === 0],
-  [/마주 보는 변의 길이와 마주 보는 각의 크기가 각각 같/, (p) => facingSides(p) && facingAngles(p)],
   [/마주 보는 변의 길이가 같/, facingSides],
-  [/마주 보는 각의 크기가 같/, facingAngles],
+  [/마주 보는 각의 크기[가도] 같/, facingAngles],
   [
     /이웃한 두 각의 크기의 합[은이] (\d+)°/,
     (p, sum) => cornersOf(p).every((d, i) => nearly(d + cornersOf(p)[(i + 1) % 4], sum)),
@@ -379,26 +394,33 @@ const ALWAYS_TRUE = [
   '두 변이 만나서 이루는 각이 직각이면 두 변은 서로 수직이에요',
   '이때 한 직선을 다른 직선에 대한 수선이라고 해요',
   '모눈의 가로선과 세로선이 만나는 각은 직각이에요',
-  '한 직선에 수직인 두 직선처럼 서로 만나지 않는 두 직선을 평행하다고 하고, 평행한 두 직선을 평행선이라고 해요',
+  '모눈의 가로선과 세로선은 직각으로 만나요',
+  '아무리 길게 늘여도 서로 만나지 않는 두 직선을 평행하다고 해요',
+  '평행한 두 직선을 평행선이라고 해요',
   '간격이 점점 좁아지면 길게 늘였을 때 만나요',
-  '두 직선은 아무리 길게 늘여도 만나지 않아서 평행',
+  '간격이 같은 두 직선은 아무리 길게 늘여도 만나지 않아서 평행해요',
   '길게 늘여도 서로 만나지 않는 두 변은 평행해요',
+  '같은 쪽으로 같은 만큼 기울어진 두 변이 평행해요',
   '칸 수가 같아도 기울어진 쪽이 다르면 평행하지 않아요',
-  '평행선의 한 직선에서 다른 직선에 수선을 그었을 때, 이 수선의 길이가 평행선 사이의 거리예요',
+  '평행선의 한 직선에서 다른 직선에 수선(직각으로 만나는 선분)을 그어요',
+  '이 수선의 길이가 평행선 사이의 거리예요',
   '평행선 사이의 거리는 비스듬한 선분이 아니라 두 직선에 수직인 선분의 길이예요',
   '평행한 두 변 사이의 거리는 두 변에 수직인 선분의 길이예요',
   '평행한 두 변 사이의 거리는 두 변에 수직인 변의 길이예요',
   '직각 표시가 있는 선분의 길이만 거리예요',
+  // Every right angle of these pictures has its mark, which the answer of 서로 수직인 변 is checked by
+  '직각 표시 하나에 수직인 두 변이 한 쌍 있어요',
   '정삼각형은 세 변의 길이가 모두 같',
-  '이웃한 두 변의 길이의 합은 네 변의 길이의 합의 절반이에요',
+  '이등변삼각형은 두 각의 크기가 같아요',
   '네 변의 길이의 합의 절반은 이웃한 두 변의 길이의 합이에요',
   '철사의 길이는 마름모의 네 변의 길이의 합과 같아요',
+  '큰 각에서 더 큰 만큼을 덜어 내면 두 각의 크기가 같아져요',
 ];
 const CLAIM = /평행|수직|직각|수선|만나|마주|이웃|비스듬|기울|간격|같|달라|다르|다른/;
 
 // What a sentence can say about sides, angles and lines by their names, and whether that is so in the picture
 function namedClaims(
-  { question }: Problem,
+  { question, correctAnswer }: Problem,
   shape: FigureShape,
 ): [string, (...m: string[]) => boolean][] {
   const { at, side, angle, length } = read(shape);
@@ -425,9 +447,101 @@ function namedClaims(
   const askedPair = namesIn(question).slice(-2);
   const uprightTo = (name: string) =>
     askedPair.every((other) => isPerpendicular(side(name), side(other)));
+  // Corners of the outline that have a right angle mark
+  const marked = (letter: string) =>
+    Boolean(shape.rightAngles?.includes((shape.names ?? '').indexOf(letter)));
+  const written = (name: string) => shape.sides?.[outline.indexOf([...name].toSorted().join(''))];
+  const allParallel = (list: string) =>
+    pairsOf(list.split(', ')).every(([a, b]) =>
+      isParallel(lineNamed(shape, a), lineNamed(shape, b)),
+    );
+  // Whether a line on the grid follows the 가로선 or the 세로선
+  const follows = (name: string, way: string) =>
+    lineNamed(shape, name)[way === '가로' ? 1 : 0] === 0;
+  const onLine = (q: Vec, name: string) => {
+    const line = lines.find((l) => l.text === name);
+    return line ? distanceTo(q, [line.from, line.to]) < 0.01 : false;
+  };
+  const corner = shape.points.length === 4 ? cornersOf(shape.points) : [];
+  const [smallest, largest] = [Math.min(...corner), Math.max(...corner)];
 
   const J = '([ㄱ-ㅎ]{2,4})';
+  const L = '([가-마])';
   return [
+    [
+      `직선 ${L}는 모눈의 (가로|세로)선을, 직선 ${L}는 모눈의 (가로|세로)선을 따라 그었어요`,
+      (a, wayA, b, wayB) => wayA !== wayB && follows(a, wayA) && follows(b, wayB),
+    ],
+    [`직선 ${L}[는도] 모눈의 (가로|세로)선을 따라 그었어요`, (a, way) => follows(a, way)],
+    [
+      `직선 ${L}[는도] 오른쪽으로 (\\d+)칸 갈 때 (위로|아래로) (\\d+)칸 (?:올라|내려)가요`,
+      (a, across, way, up) => {
+        const [x, y] = lineNamed(shape, a);
+        const [dx, dy] = x < 0 ? [-x, -y] : [x, y];
+        return dx === Number(across) && dy === Number(up) * (way === '위로' ? 1 : -1);
+      },
+    ],
+    [
+      `직각 표시가 있는 곳에서 직선 ${L}와 직선 ${L}가 만나요`,
+      (a, b) => [a, b].every((name) => onLine(shape.rightMarks?.[0].at as Vec, name)),
+    ],
+    [
+      '직선 ((?:[가-마], )+[가-마])[는도] (?:같은 쪽으로 같은 만큼 기울어서 )?서로 평행해요',
+      allParallel,
+    ],
+    [
+      '직선 ((?:[가-마], )+[가-마])처럼 3개가 평행하면 둘씩 짝 지어 3쌍이에요',
+      (list) => list.split(', ').length === 3 && allParallel(list),
+    ],
+    [`변 ${J}은 비스듬해요`, (a) => !uprightTo(a)],
+    [
+      `직각 표시가 있는 변 ${J}은 평행한 두 변에 수직이에요`,
+      (a) => uprightTo(a) && [...a].every(marked),
+    ],
+    [
+      `두 변에 수직인 변 ${J}의 길이가 두 변 사이의 거리예요`,
+      (a) => uprightTo(a) && nearly(length(a), Number(correctAnswer)),
+    ],
+    [`변 ${J}의 길이는 적혀 있지 않아요`, (a) => !written(a)],
+    [
+      `변 ${J}과 변 ${J}을 (?:위아래로|옆으로) 이으면 변 ${J}과 길이가 같아요`,
+      (a, b, c) =>
+        [a, b, c].every(uprightTo) &&
+        [a, b].every((name) => /\d/.test(written(name) ?? '')) &&
+        nearly(length(a) + length(b), length(c)),
+    ],
+    [
+      `각 ${J}과 각 ${J}[은도] 이웃한 각이라서 크기의 합이 (\\d+)°`,
+      (a, b, sum) => a[1] !== b[1] && a.includes(b[1]) && nearly(angle(a) + angle(b), Number(sum)),
+    ],
+    [`각 ${J}은 각 ${J}보다 (\\d+)° 더 커요`, (a, b, n) => nearly(angle(a) - angle(b), Number(n))],
+    ['큰 각은 작은 각 (\\d+)개와 크기가 같아요', (n) => nearly(largest, smallest * Number(n))],
+    ['두 각을 더한 180°는 작은 각 (\\d+)개와 같아요', (n) => nearly(180, smallest * Number(n))],
+    [
+      '180°에서 이 (\\d+)°를 먼저 빼면 크기가 같은 각 2개가 남아요',
+      (n) => nearly(180 - Number(n), smallest * 2),
+    ],
+    ['큰 각은 작은 각보다 (\\d+)° 더 커요', (n) => nearly(largest - smallest, Number(n))],
+    [
+      `네 변의 길이의 합을 반으로 나누면 변 ${J}과 변 ${J}의 길이의 합이에요`,
+      (a, b) => facingSides(shape.points) && a !== b && [...a].some((name) => b.includes(name)),
+    ],
+    [
+      `변 ${J}과 변 ${J}의 길이의 합은 (\\d+)cm`,
+      (a, b, n) => nearly(length(a) + length(b), Number(n)),
+    ],
+    [
+      `변 ${J}[은도] 변 ${J}과 변 ${J}을 이은 변이에요`,
+      (a, b, c) => nearly(length(a), length(b) + length(c)),
+    ],
+    [
+      `변 ${J}, 변 ${J}, 변 ${J}도 (\\d+)cm`,
+      (a, b, c, n) => [a, b, c].every((name) => nearly(length(name), Number(n))),
+    ],
+    [
+      `변 ${J}과 변 ${J}[은도] (?:모두 )?(\\d+)cm`,
+      (a, b, n) => [a, b].every((name) => nearly(length(name), Number(n))),
+    ],
     [
       `변 ${J}과 변 ${J}은 서로 평행(해요|하지 않아요)`,
       (a, b, end) => isParallel(side(a), side(b)) === (end === '해요'),
@@ -452,47 +566,37 @@ function namedClaims(
       `각 ${J}과 각 ${J}의 크기는 모두 (\\d+)°`,
       (a, b, n) => [a, b].every((name) => nearly(angle(name), Number(n))),
     ],
-    [`각 ${J}의 크기는 (\\d+)°`, (a, n) => nearly(angle(a), Number(n))],
+    [`각 ${J}의 크기[는가도]? (\\d+)°`, (a, n) => nearly(angle(a), Number(n))],
     [`변 ${J}의 길이는 변 ${J}의 길이와 같`, (a, b) => nearly(length(a), length(b))],
     [
       `(?:변|선분) ${J}은 변 ${J}과 같은 (\\d+)cm`,
       (a, b, n) => [a, b].every((name) => nearly(length(name), Number(n))),
     ],
-    [`(?:변|선분) ${J}(?:의 길이)?[은는이가] (\\d+)cm`, (a, n) => nearly(length(a), Number(n))],
+    [`(?:변|선분) ${J}(?:의 길이)?[은는이가도]? (\\d+)cm`, (a, n) => nearly(length(a), Number(n))],
     [`변 ${J}과 마주 보는 변은 변 ${J}`, (a, b) => ![...a].some((name) => b.includes(name))],
     [`각 ${J}과 마주 보는 각은 각 ${J}`, (a, b) => a[1] !== b[1] && !a.includes(b[1])],
-    [`각 ${J}과 각 ${J}은 이웃한 각`, (a, b) => a[1] !== b[1] && a.includes(b[1])],
+    ['그림에서 직각 표시는 (\\d+)개예요', (n) => (shape.rightAngles?.length ?? 0) === Number(n)],
     [
-      `변 ${J}은 비스듬하고, 변 ${J}은 평행한 두 변에 수직`,
-      (a, b) => !uprightTo(a) && uprightTo(b),
+      `변 ${J}의 양쪽 끝을 살펴보면 직각 표시가 (\\d+)개 있어요`,
+      (a, n) => [...a].filter(marked).length === Number(n),
     ],
     [
-      `두 변에 수직이면서 길이를 아는 변은 변 ${J}과 변 ${J}이고, 길이는 (\\d+)cm와 (\\d+)cm`,
-      (a, b, m, n) =>
-        uprightTo(a) &&
-        uprightTo(b) &&
-        nearly(length(a), Number(m)) &&
-        nearly(length(b), Number(n)),
-    ],
-    [
-      `변 ${J}과 직각을 이루는 변은 ([^.]+)이므로 모두 (\\d+)개`,
-      (own, list, n) => {
+      `변 ${J}과 직각을 이루는 변은 ([^.]+)이에요`,
+      (own, list) => {
         const all = outline.filter((name) => isPerpendicular(side(name), side(own)));
-        return (
-          String(namesIn(list).toSorted()) === String(all.toSorted()) && all.length === Number(n)
-        );
+        return String(namesIn(list).toSorted()) === String(all.toSorted());
       },
     ],
     [
-      '직각을 이루는 두 변은 ([^.]+)이므로',
+      '직각을 이루는 두 변은 ([^.]+)이에요',
       (list) => pairNames(namesIn(list)) === pairsThat(isPerpendicular),
     ],
     [
-      '서로 평행한 변은 ([^.]+)이므로',
+      '서로 평행한 변은 ([^.]+)이에요',
       (list) => pairNames(namesIn(list)) === pairsThat(isParallel),
     ],
     [
-      `변 ${J}과 변 ${J}은 움직인 칸 수가 같지만 서로 다른 쪽으로 기울어서 평행하지 않아요`,
+      `변 ${J}과 변 ${J}은 칸 수는 같지만 서로 다른 쪽으로 기울어서 평행하지 않아요`,
       (a, b) => sameSteps(side(a), side(b)) && !isParallel(side(a), side(b)),
     ],
     [
@@ -508,12 +612,16 @@ function namedClaims(
       (n) => !isPerpendicular(lineNamed(shape, `${n}cm`), lineNamed(shape, '가')),
     ],
     [
-      '직각 표시가 있는 수선의 길이가 (\\d+)cm이므로 평행선 사이의 거리는 (\\d+)cm',
-      (a, b) => a === b && isPerpendicular(lineNamed(shape, `${a}cm`), lineNamed(shape, '가')),
+      '직각 표시가 있는 수선의 길이는 (\\d+)cm',
+      (n) => isPerpendicular(lineNamed(shape, `${n}cm`), lineNamed(shape, '가')),
     ],
-    ['직각 표시(?:를|가 있는 선분을) 보면', () => Boolean(shape.rightMarks?.length)],
+    [
+      '수선의 길이가 거리니까 평행선 사이의 거리는 (\\d+)cm',
+      (n) => nearly(between('가', '나'), Number(n)),
+    ],
+    ['직각 표시가 있는 선분의 길이를 읽어요', () => Boolean(shape.rightMarks?.length)],
     ['같은 길이가 두 번씩 있', () => facingSides(shape.points)],
-    ['두 각의 크기가 같으므로 \\d+ ÷ 2', () => nearly(angle('ㄴㄱㄷ'), angle('ㄴㄷㄱ'))],
+    ['나머지 두 각은 크기가 같으니까', () => nearly(angle('ㄴㄱㄷ'), angle('ㄴㄷㄱ'))],
     [
       '직선 ([가-마])와 직선 ([가-마]) 사이의 간격은 어디에서나 같',
       (a, b) => isParallel(lineNamed(shape, a), lineNamed(shape, b)),
@@ -523,7 +631,7 @@ function namedClaims(
       (a, b) => isPerpendicular(lineNamed(shape, a), lineNamed(shape, b)),
     ],
     [
-      '평행선은 ([^.]+)이므로 모두 (\\d+)쌍',
+      '평행선은 ([^.]+)로 모두 (\\d+)쌍',
       (list, n) => {
         const all = pairsOf([...'가나다라마']).filter(([a, b]) =>
           isParallel(lineNamed(shape, a), lineNamed(shape, b)),
@@ -543,8 +651,9 @@ function checkClaims(p: Problem, { shapes }: Visual) {
   // The shapes a sentence without a subject goes on about
   let subject: Vec[][] = [];
   for (const text of [p.question, p.hint, ...p.explanations.map((e) => e.content)]) {
-    const [head] = text.split('\n');
-    for (const sentence of head.split(/(?<=[.?]) /)) {
+    // The choices under a question may be wrong on purpose. Every line of a hint or an explanation counts.
+    const lines = text === p.question ? text.split('\n').slice(0, 1) : text.split('\n');
+    for (const sentence of lines.flatMap((line) => line.split(/(?<=[.?]) /))) {
       let rest = ALWAYS_TRUE.reduce((left, known) => left.replace(known, ''), sentence);
       for (const [pattern, is] of rules)
         rest = rest.replace(new RegExp(pattern, 'g'), (whole, ...groups) => {
@@ -633,6 +742,17 @@ test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficu
     expect(new Set(lines).size).toBe(lines.length);
 
     expect(numbers(p.explanations.at(-1)?.content ?? '')).toContain(answer);
+    // The last step says the answer with what it counts, and no step stops at a bare sum
+    expect(p.explanations.at(-1)?.content).toMatch(
+      new RegExp(`(?<!\\d)${answer}(cm|°|번|쌍|개)(예요|이에요)\\.$`),
+    );
+    for (const { content } of p.explanations)
+      for (const line of content.split('\n')) expect(line).toMatch(/요\.$/);
+    // Short sentences joined by 그래서 and 니까, not chained with 이므로
+    const told = [p.hint, ...p.explanations.map((e) => e.content)].join(' ');
+    expect(told).not.toMatch(/므로|이고,|으며|하며/);
+    for (const sentence of told.split(/(?<=[.?])[ \n]/))
+      if (sentence.length > MAX_SENTENCE) throw new Error(`too long: ${sentence}`);
     // The hint gives a rule, never the number asked for
     if (answer > 4) expect(numbers(p.hint)).not.toContain(answer);
 
@@ -710,6 +830,16 @@ test('the lab renders both activities', async () => {
   for (const word of ['수직', '평행선 사이의 거리', '사다리꼴', '평행사변형', '마름모', '정사각형'])
     expect(html).toContain(word);
   expect(html.match(/type="range"/g)?.length).toBeGreaterThanOrEqual(5);
+  // The ideas of the unit come before the first activity
+  expect(html).toContain('핵심 개념');
+  expect(html.indexOf('핵심 개념')).toBeLessThan(html.indexOf('1. 직선을 돌려 봐요'));
+  expect(html).not.toContain('므로');
+  // The box at the end warns of one slip for each activity and leaves the ideas to the card above
+  const reminder = html.slice(html.indexOf('기억해요:')).replace(/<[^>]+>/g, '');
+  expect(reminder).toContain('길게 늘였을 때 만나면 평행이 아니에요.');
+  expect(reminder).toContain('비스듬한 선분이 아니라 수선의 길이로 재요.');
+  expect(reminder).toContain('크기가 같은 각은 마주 보는 각이고');
+  expect(reminder).not.toContain('직각으로 만나면 수직');
   for (const [svg] of html.matchAll(/<svg[^>]*>/g)) {
     expect(svg).toContain('role="img"');
     expect(svg).toMatch(/aria-label="[^"]*[가-힣]/);

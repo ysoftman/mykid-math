@@ -281,6 +281,99 @@ test('remainders in the explanations are smaller than the divisor', () => {
   }
 });
 
+const linesOf = (p: Problem) => p.explanations.flatMap((e) => e.content.split('\n'));
+
+test('explanations are short everyday sentences that end by saying the answer', () => {
+  for (const p of ALL) {
+    const lines = linesOf(p);
+    for (const line of lines) {
+      // "…입니다. …하므로 몫은 5예요" mixed two ways of speaking in one step
+      expect(line).not.toMatch(/므로|입니다|습니다/);
+      if (line.length > 50) throw new Error(`${p.subtopic}: ${line.length} letters in "${line}"`);
+    }
+    expect(p.hint).not.toMatch(/므로|입니다|습니다/);
+    // A step says what it works out: "40 × 4 = 160" alone left the child to guess why
+    for (const { content } of p.explanations) expect(content).toMatch(/[가-힣]/);
+    // Not a bare "19 - 1 = 18"
+    expect(lines.at(-1)).toMatch(/요\.$/);
+  }
+});
+
+test('nothing is taken away before it has been worked out', () => {
+  let checked = 0;
+  for (const p of ALL) {
+    // "160 - 154 = 6" came from nowhere: 14 × 11 = 154 was never shown
+    const text = [p.question, ...linesOf(p)].join('\n');
+    for (const step of text.matchAll(/(\d+) - (\d+) = \d+/g)) {
+      const known = numbers(text.slice(0, step.index));
+      for (const n of step.slice(1, 3)) {
+        if (n !== '1' && !known.includes(Number(n))) {
+          throw new Error(`${n} in "${step[0]}" of "${p.question}"`);
+        }
+      }
+      checked++;
+    }
+  }
+  expect(checked).toBeGreaterThan(RUNS);
+});
+
+test('multiplying by 10 is explained by the 0 it adds, not by 1 × 10', () => {
+  let seen = 0;
+  for (const p of ALL) {
+    if (!/ × 10은 얼마인가요\?$/.test(p.question)) continue;
+    const text = [p.hint, ...p.explanations.map((e) => e.content)].join('\n');
+    // "110 × 1 = 110. 10은 1의 10배이므로 곱도 10배가 돼요" explained nothing
+    expect(text).not.toMatch(/1의 10배|× 1 =/);
+    expect(text).toContain('끝에 0이');
+    seen++;
+  }
+  expect(seen).toBeGreaterThan(20);
+});
+
+test('answers of one type are spread out', () => {
+  const share = (problems: Problem[]) => {
+    const counts: Record<string, number> = {};
+    for (const p of problems) counts[String(p.correctAnswer)] = (counts[p.correctAnswer] ?? 0) + 1;
+    return Math.max(...Object.values(counts)) / problems.length;
+  };
+  // □ was 10 in almost half of them, and the estimate 6000 in more than a third
+  expect(
+    share(SAMPLES.medium.filter((p) => p.subtopic === '부분 곱으로 나누어 곱하기')),
+  ).toBeLessThan(0.35);
+  expect(share(SAMPLES.easy.filter((p) => p.subtopic === '어림하여 곱 구하기'))).toBeLessThan(0.3);
+});
+
+test('the slip in a worked product is found by checking in order', () => {
+  for (const p of ALL) {
+    if (p.subtopic !== '잘못 계산한 곳 찾기') continue;
+    const [, b, , ones] = numbers(p.question);
+    const tens = b - ones;
+    const checks = p.explanations.filter((e) => e.title.includes('확인하기'));
+    // One check for each line up to the wrong one, and none after it
+    expect(checks).toHaveLength(Number(p.correctAnswer));
+    expect(checks.at(-1)?.content).toContain('틀렸어요');
+    for (const { content } of checks.slice(0, -1)) expect(content).toContain('맞아요');
+    // "14의 십의 자리 숫자는 10을 나타내요" left the digit out
+    if (checks.length > 1) {
+      expect(checks[1].content).toMatch(
+        new RegExp(`${b}의 십의 자리 숫자 ${tens / 10}[은는] ${tens}`),
+      );
+    }
+  }
+});
+
+test('stories keep their units and their numbers apart', () => {
+  for (const p of ALL) {
+    const n = numbers(p.question);
+    if (p.question.includes('남김없이')) {
+      // "남은 20개가 24가 되면" lost the unit of the second number
+      expect(p.explanations.at(-1)?.content).toContain(`${n[1]}개가 되면`);
+    }
+    // "60을 뺐더니 60이 되었습니다"
+    if (p.question.includes('뺐더니')) expect(n[2]).not.toBe(n[1]);
+  }
+});
+
 test('the lab draws each cell to the size of its product', async () => {
   const { AreaModel, MulDivLab, TakeAwayRows } = await importLabs(
     () => import('../../components/Lab/MulDivLab'),
@@ -288,6 +381,11 @@ test('the lab draws each cell to the size of its product', async () => {
   const page = renderToStaticMarkup(createElement(MulDivLab));
   expect(page).toContain('120 × 23 = 2760');
   expect(page).not.toMatch(/NaN|undefined/);
+  // The ideas of the unit come before the steps of the experiment, with the product first shown
+  expect(page.indexOf('핵심 개념')).toBeGreaterThan(0);
+  expect(page.indexOf('핵심 개념')).toBeLessThan(page.indexOf('실험 순서'));
+  expect(page).toContain('몫은 나누는 수를 몇 번 덜어 낼 수 있는지 나타내요.');
+  expect(page.replace(/<[^>]+>/g, '')).toContain('120 × 20 = 2400과 120 × 3 = 360을 더한 2760');
 
   const attribute = (rect: string, name: string) =>
     Number(rect.match(new RegExp(` ${name}="([\\d.]+)"`))?.[1]);

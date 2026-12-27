@@ -3,6 +3,7 @@ import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
 import { AxisGraphDiagram } from '../Quiz/AxisGraphDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const HOURS = ['오전 9시', '오전 10시', '오전 11시', '낮 12시', '오후 1시'];
@@ -308,7 +309,7 @@ function CutAxis() {
           ? `0cm와 ${CUT}cm 사이에는 점이 하나도 없는데 그래프의 반을 차지해요. 여기에서 눈금 한 칸을 2cm로 하면 ${PLAIN_TOP / 2}칸이나 필요해서 그리기 어려워요. 물결선을 켜 보세요.`
           : step === 10
             ? `0cm와 ${CUT}cm 사이를 물결선으로 줄였어요. 필요 없는 부분이 줄어 자리가 생겼으니 눈금 한 칸을 더 작게 해 보세요.`
-            : `키는 그대로인데 눈금 한 칸이 ${step}cm로 작아져서 ${diff}cm가 ${diff / 10}칸에서 ${diff / step}칸으로 늘었어요. 선이 더 많이 기울어져 변화가 잘 보여요.`}
+            : `키는 그대로예요. 눈금 한 칸이 ${step}cm로 작아져서 ${diff}cm가 ${diff / 10}칸에서 ${diff / step}칸으로 늘었어요. 선이 더 많이 기울어져 변화가 잘 보여요.`}
       </p>
     </div>
   );
@@ -328,17 +329,27 @@ export function LineGraphsLab() {
           꺾은선그래프 연구실
         </h3>
         <p className="mt-1 text-sm text-slate-500">
-          점을 옮기며 선의 기울어진 모양과 변한 양을 견주어 보고, 물결선을 쓰는 까닭을 알아봐요.
+          점을 옮기며 선의 기울어진 모양과 변한 양을 비교해 보고, 물결선을 쓰는 까닭을 알아봐요.
         </p>
       </div>
+
+      <LabConcept
+        points={[
+          '꺾은선그래프는 시간에 따라 변하는 모습을 점과 선분으로 나타내요.',
+          '선이 많이 기울어질수록 변화가 크고, 기울어지지 않으면 변화가 없어요.',
+          '물결선은 값이 없는 부분을 줄여서 변화가 더 잘 보이게 해 줘요.',
+        ]}
+        example="12°C에서 14°C가 되면 선이 오른쪽 위로 올라가요. 변한 양은 14 - 12 = 2°C예요."
+      />
 
       <LabGuide />
 
       <div className="flex items-start gap-3 rounded-xl border border-lime-200 bg-lime-50 p-4">
         <GameIcon name="grSurvey" className="h-10 w-10 shrink-0" />
         <p className="text-sm leading-relaxed text-lime-950">
-          <strong>꺾은선그래프</strong>는 시간에 따라 변하는 양을 점으로 찍고, 그 점들을 선분으로
-          이어 그린 그래프예요. 가로에는 시각이나 날짜를, 세로에는 변하는 양을 나타내요.
+          <strong>꺾은선그래프</strong>의 가로에는 시각이나 날짜를, 세로에는 변하는 양을 나타내요.
+          종류별 수를 비교할 때는 막대그래프가, 시간에 따라 변하는 모습을 볼 때는 꺾은선그래프가
+          알맞아요.
         </p>
       </div>
 
@@ -348,8 +359,8 @@ export function LineGraphsLab() {
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
-          <strong>기억해요:</strong> 선이 많이 기울어질수록 변화가 크고, 기울어지지 않은 곳은 변화가
-          없어요. 조사하지 않은 때의 값은 두 점을 이은 선을 보고 짐작할 수 있어요.
+          <strong>기억해요:</strong> 변한 양은 두 점의 값의 차로 구해요. 조사하지 않은 때의 값은 두
+          점을 이은 선을 보고 짐작할 수 있어요.
         </p>
       </div>
     </section>

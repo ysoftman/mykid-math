@@ -87,24 +87,34 @@ function solveEqual({ op, left, right }: Pair, hidden: number): Step[] {
   const grew = known > match;
   const gap = Math.abs(known - match);
   const size = calc(op, left);
+  // The two numbers that are compared stand in the place where □ is not
+  const place = at === 0 ? '뒤의 수' : '앞의 수';
   const check: Step = [
     '양쪽의 크기 확인하기',
-    `${expr(op, other)} = ${size}이고 ${expr(op, own)} = ${size}이므로 □ 안에 알맞은 수는 ${is(answer)}.`,
+    `왼쪽은 ${expr(op, left)} = ${size}, 오른쪽은 ${expr(op, right)} = ${josa(size, '으로')} 같아요.\n□ 안에 알맞은 수는 ${is(answer)}.`,
   ];
   if (op === '×') {
     const f = grew ? known / match : match / known;
     return [
       [
         '같은 자리의 수 비교하기',
+        `${place}끼리 비교해요. ${
+          grew
+            ? `${josa(known, '은')} ${match}의 ${f}배예요.`
+            : `${josa(known, '은')} ${josa(match, '을')} ${josa(f, '으로')} 나눈 수예요.`
+        }`,
+      ],
+      [
+        '크기가 같아지는 규칙',
         grew
-          ? `${josa(known, '은')} ${match}의 ${f}배예요.`
-          : `${josa(known, '은')} ${josa(match, '을')} ${josa(f, '으로')} 나눈 수예요.`,
+          ? `곱한 값이 같으려면 한 수가 ${f}배가 될 때 다른 수는 ${josa(f, '으로')} 나눈 수가 되어야 해요.`
+          : `곱한 값이 같으려면 한 수를 ${josa(f, '으로')} 나눌 때 다른 수는 ${f}배가 되어야 해요.`,
       ],
       [
         '□ 안의 수 구하기',
         grew
-          ? `곱한 값이 같으려면 한 수가 ${f}배가 될 때 다른 수는 ${josa(f, '으로')} 나눈 수가 되어야 해요. ${twin} ÷ ${f} = ${answer}`
-          : `곱한 값이 같으려면 한 수를 ${josa(f, '으로')} 나눌 때 다른 수는 ${f}배가 되어야 해요. ${twin} × ${f} = ${answer}`,
+          ? `그래서 □는 ${josa(twin, '을')} ${josa(f, '으로')} 나눈 수예요. ${twin} ÷ ${f} = ${answer}`
+          : `그래서 □는 ${twin}의 ${f}배예요. ${twin} × ${f} = ${answer}`,
       ],
       check,
     ];
@@ -113,15 +123,17 @@ function solveEqual({ op, left, right }: Pair, hidden: number): Step[] {
   return [
     [
       '같은 자리의 수 비교하기',
-      `${josa(known, '은')} ${match}보다 ${gap}만큼 ${grew ? '커요' : '작아요'}.`,
+      `${place}끼리 비교해요. ${josa(known, '은')} ${match}보다 ${gap}만큼 ${grew ? '커요' : '작아요'}.`,
+    ],
+    [
+      '크기가 같아지는 규칙',
+      op === '+'
+        ? `더한 값이 같으려면 한 수가 ${grew ? '커진 만큼 다른 수는 작아져야' : '작아진 만큼 다른 수는 커져야'} 해요.`
+        : '뺀 값이 같으려면 앞의 수와 빼는 수가 똑같이 커지거나 똑같이 작아져야 해요.',
     ],
     [
       '□ 안의 수 구하기',
-      `${
-        op === '+'
-          ? `더한 값이 같으려면 한 수가 ${grew ? '커진 만큼 다른 수는 작아져야' : '작아진 만큼 다른 수는 커져야'} 해요.`
-          : '뺀 값이 같으려면 앞의 수와 빼는 수가 똑같이 커지거나 똑같이 작아져야 해요.'
-      } □는 ${twin}보다 ${gap}만큼 ${up ? '큰' : '작은'} 수이므로 ${twin} ${up ? '+' : '-'} ${gap} = ${answer}`,
+      `그래서 □는 ${twin}보다 ${gap}만큼 ${up ? '큰' : '작은'} 수예요. ${twin} ${up ? '+' : '-'} ${gap} = ${answer}`,
     ],
     check,
   ];
@@ -129,7 +141,8 @@ function solveEqual({ op, left, right }: Pair, hidden: number): Step[] {
 
 const FRIENDS = ['지우', '서연이', '민준이'];
 
-function story(pair: Pair): { text: string; ask: string } {
+// same: why the two sides are equal, said before the equation in the explanation
+function story(pair: Pair): { text: string; ask: string; same: string } {
   const [a, b, c] = [...pair.left, pair.right[0]];
   const friend = pickOne(FRIENDS);
   if (pair.op === '×') {
@@ -141,26 +154,31 @@ function story(pair: Pair): { text: string; ask: string } {
     return {
       text: `${josa(thing, '이')} 한 줄에 ${a}${unit}씩 ${b}줄로 놓여 있습니다. 이 ${josa(thing, '을')} 모두 한 줄에 ${c}${unit}씩 다시 놓으려고 합니다.`,
       ask: '몇 줄이 되나요?',
+      same: `다시 놓아도 ${thing} 수는 그대로예요.`,
     };
   }
   if (pair.op === '-') {
     return {
       text: `${josa(KID_CALL, '은')} 색종이 ${a}장 중에서 ${b}장을 쓰고, ${josa(friend, '은')} 색종이 ${c}장 중에서 몇 장을 썼더니 두 사람에게 남은 색종이 수가 같습니다.`,
       ask: `${josa(friend, '이')} 쓴 색종이는 몇 장인가요?`,
+      same: '두 사람에게 남은 색종이 수가 같아요.',
     };
   }
   return pickOne([
     {
       text: `${josa(KID_CALL, '은')} 딱지를 어제 ${a}장, 오늘 ${b}장 모았고 ${josa(friend, '은')} 어제 ${c}장, 오늘 몇 장을 모았습니다. 두 사람이 모은 딱지 수는 같습니다.`,
       ask: `${josa(friend, '이')} 오늘 모은 딱지는 몇 장인가요?`,
+      same: '두 사람이 모은 딱지 수가 같아요.',
     },
     {
       text: `무게가 모두 같은 구슬을 저울의 왼쪽에 빨간색 ${a}개와 파란색 ${b}개, 오른쪽에 빨간색 ${c}개와 파란색 몇 개를 올렸더니 저울이 어느 쪽으로도 기울지 않았습니다.`,
       ask: '오른쪽에 올린 파란색 구슬은 몇 개인가요?',
+      same: '저울이 기울지 않았으니 양쪽의 구슬 수가 같아요.',
     },
     {
       text: `가 바구니에는 사과 ${a}개와 배 ${b}개가 있고 나 바구니에는 사과 ${c}개와 배 몇 개가 있습니다. 두 바구니에 든 과일 수는 같습니다.`,
       ask: '나 바구니에 든 배는 몇 개인가요?',
+      same: '두 바구니에 든 과일 수가 같아요.',
     },
   ]);
 }
@@ -173,6 +191,8 @@ const claim = (op: Op, left: Two, right: Two): Claim => ({
   text: `${expr(op, left)} = ${expr(op, right)}`,
   sizes: [calc(op, left), calc(op, right)],
 });
+// "28 + 11 = 39" for a side that is a calculation, "41" for a side that is one number
+const sideText = (side: string, size: number) => (side.includes(' ') ? `${side} = ${size}` : side);
 const inRange = (numbers: number[]) => Math.min(...numbers) > 1 && Math.max(...numbers) < 100;
 
 function trueClaim(difficulty: Difficulty): Claim {
@@ -314,27 +334,39 @@ function shapeRuleSteps(rule: ShapeRule): Step[] {
     ['사각형의 수 세기', `${counts}예요.`],
     [
       '규칙 찾기',
-      more === 0
-        ? `모양이 한 단계 바뀔 때마다 사각형이 ${added[0]}개씩 늘어나요.`
-        : `늘어나는 사각형이 ${added.map((n) => `${n}개`).join(', ')}로, 한 단계마다 ${more}개씩 많아져요.`,
+      `바로 앞 모양보다 ${added.map((n) => `${n}개`).join(', ')} 늘어났어요.\n${
+        more === 0
+          ? `한 단계마다 사각형이 ${added[0]}개씩 늘어나는 규칙이에요.`
+          : `늘어나는 수가 한 단계마다 ${more}개씩 많아지는 규칙이에요.`
+      }`,
     ],
   ];
 }
-// "다섯째 10 + 3 = 13, 여섯째 13 + 3 = 16"
-const shapeSums = (rule: ShapeRule, to: number) =>
-  times(to - SHOWN, (i) => {
+// "다섯째 10 + 3 = 13", "여섯째 13 + 3 = 16" on a line each, after what is added from stage to stage
+function shapeSums(rule: ShapeRule, to: number) {
+  const all = additions(rule, to);
+  const steady = all[2] === all[1];
+  const lead = steady
+    ? `사각형을 ${all[1]}개씩 더해 가요.`
+    : `늘어나는 수는 ${all[SHOWN - 1]}개 다음에 ${all
+        .slice(SHOWN)
+        .map((n) => `${n}개`)
+        .join(', ')}로 이어져요.`;
+  const sums = times(to - SHOWN, (i) => {
     const [before, after] = [rule(SHOWN + i).length, rule(SHOWN + i + 1).length];
     return `${ORDINALS[SHOWN + i]} ${before} + ${after - before} = ${after}`;
-  }).join(', ');
+  });
+  return [lead, ...sums].join('\n');
+}
 
 // ---- 계산식의 배열 ----
 
-// "앞의 수는 10씩 커지고, 뒤의 수는 그대로예요. 그래서 계산 결과는 10씩 커져요."
+// "앞의 수는 10씩 커지고, 뒤의 수는 그대로예요.\n그래서 계산 결과는 10씩 커져요."
 function trend(first: number, second: number, result: number) {
   const by = (delta: number) => `${Math.abs(delta)}씩 ${delta > 0 ? '커' : '작아'}`;
   return [
     first ? `앞의 수는 ${by(first)}지고, ` : '앞의 수는 그대로이고, ',
-    second ? `뒤의 수는 ${by(second)}져요. ` : '뒤의 수는 그대로예요. ',
+    second ? `뒤의 수는 ${by(second)}져요.\n` : '뒤의 수는 그대로예요.\n',
     result ? `그래서 계산 결과는 ${by(result)}져요.` : '그래서 계산 결과는 항상 같아요.',
   ].join('');
 }
@@ -410,7 +442,15 @@ interface CalcRows {
   answer: number;
   rule: string;
   last: string;
+  // The row with □ is not the one right after the third row
+  skipped?: boolean;
+  hint?: string;
 }
+// "54에 10을 더해요. 54 + 10 = 64" or "36에서 10을 빼요. 36 - 10 = 26"
+const moveBy = (from: number, step: number) =>
+  step > 0
+    ? `${from}에 ${josa(step, '을')} 더해요. ${from} + ${step} = ${from + step}`
+    : `${from}에서 ${josa(-step, '을')} 빼요. ${from} - ${-step} = ${from + step}`;
 
 function rowsArray(kinds: (() => Rows)[]): CalcRows {
   for (;;) {
@@ -431,12 +471,12 @@ function rowsArray(kinds: (() => Rows)[]): CalcRows {
     const texts =
       rows.op === '÷'
         ? {
-            rule: '첫째 식과 비교하면 나누어지는 수와 나누는 수가 똑같이 2배, 3배, 4배가 돼요. 그래서 몫은 항상 같아요.',
-            last: `나누는 수는 ${rows.start[1]}의 4배이므로 ${rows.start[1]} × 4 = ${answer}`,
+            rule: '첫째 식과 비교하면 나누어지는 수와 나누는 수가 똑같이 2배, 3배, 4배가 돼요.\n그래서 몫은 항상 같아요.',
+            last: `넷째 식에서는 나누는 수도 첫째 식의 4배예요. ${rows.start[1]} × 4 = ${answer}`,
           }
         : {
             rule: trend(...rows.delta, change),
-            last: `${before} ${step > 0 ? '+' : '-'} ${Math.abs(step)} = ${answer}`,
+            last: `${askResult ? '계산 결과는' : '뒤의 수는'} ${Math.abs(step)}씩 ${step > 0 ? '커지니까' : '작아지니까'} ${moveBy(before, step)}`,
           };
     return {
       shown: [
@@ -466,19 +506,19 @@ const HALVES: Two[] = [
 const plus = (numbers: number[]) => numbers.join(' + ');
 const sum = (numbers: number[]) => numbers.reduce((s, n) => s + n, 0);
 
-// Sums that get longer in a regular way; the answer is the row after `rows` shown ones
-function sumArray(ahead: number): CalcRows {
+// Sums that get longer in a regular way. The row with □ is the next one, or a far one that skips rows.
+function sumArray(far: boolean): CalcRows {
   const kind = pickOne(['mirror', 'odd', 'even', 'next'] as const);
   if (kind === 'next') {
-    const count = ahead > 1 ? 5 : 3;
-    const from = randomInt(1, ahead > 1 ? 10 : 12);
+    const count = far ? 5 : 3;
+    const from = randomInt(1, far ? 10 : 12);
     const all = times(4, (i) => times(count, (k) => from + i + k));
     const [before, answer] = [sum(all[2]), sum(all[3])];
     return {
       shown: all.map((r, i) => `${plus(r)} = ${i < 3 ? sum(r) : '□'}`),
       answer,
-      rule: `더하는 수 ${count}개가 모두 1씩 커져요. 그래서 계산 결과는 ${count}씩 커져요.`,
-      last: `${before} + ${count} = ${answer}`,
+      rule: `더하는 수 ${count}개가 모두 1씩 커져요.\n그래서 계산 결과는 ${count}씩 커져요.`,
+      last: `계산 결과는 ${count}씩 커지니까 ${moveBy(before, count)}`,
     };
   }
   const make = (n: number) =>
@@ -490,38 +530,48 @@ function sumArray(ahead: number): CalcRows {
     const other = kind === 'even' ? n + 1 : n;
     return `${n} × ${other} = ${n * other}`;
   };
-  const target = 4 + ahead;
+  // A sum of odd or even numbers stays short enough to go on to the ninth row
+  const target = far ? randomInt(6, kind === 'mirror' ? 7 : 9) : 5;
   const all = [2, 3, 4, target].map(make);
   const numbers = kind === 'odd' ? '홀수' : '짝수';
+  const results = `계산 결과는 ${[2, 3, 4].map(product).join(', ')}${copula(kind === 'even' ? 20 : 16)}.`;
   return {
     shown: all.map((r, i) => `${plus(r)} = ${i < 3 ? sum(r) : '□'}`),
     answer: sum(all[3]),
-    rule: `${
+    skipped: far,
+    hint:
       kind === 'mirror'
-        ? '한가운데 수가 2, 3, 4일 때'
-        : `${kind === 'odd' ? 1 : 2}부터 ${josa(numbers, '을')} 2개, 3개, 4개 더한`
-    } 계산 결과는 ${josa([2, 3, 4].map(product).join(', '), '과')} 같아요.`,
-    last: `${
+        ? '식마다 한가운데 수가 얼마인지 보고, 계산 결과와 어떤 관계가 있는지 찾아보세요.'
+        : '식마다 더하는 수가 몇 개인지 세어 보고, 계산 결과와 어떤 관계가 있는지 찾아보세요.',
+    rule:
       kind === 'mirror'
-        ? `한가운데 수가 ${target}이므로`
-        : `${josa(numbers, '을')} ${target}개 더했으므로`
+        ? `한가운데 수가 2, 3, 4로 커져요.\n${results}\n계산 결과는 한가운데 수를 두 번 곱한 수와 같아요.`
+        : `${kind === 'odd' ? 1 : 2}부터 ${josa(numbers, '을')} 2개, 3개, 4개 더했어요.\n${results}\n계산 결과는 ${
+            kind === 'odd'
+              ? '더한 개수를 두 번 곱한 수와 같아요.'
+              : '더한 개수에 그보다 1만큼 큰 수를 곱한 수와 같아요.'
+          }`,
+    last: `□가 있는 식은 ${
+      kind === 'mirror'
+        ? `한가운데 수가 ${is(target)}.`
+        : `${josa(numbers, '을')} ${target}개 더했어요.`
     } ${product(target)}`,
   };
 }
 
 function calcArray(difficulty: Difficulty): CalcRows {
   if (difficulty === 'easy') return rowsArray(EASY_ROWS);
-  if (difficulty === 'hard') return sumArray(pickOne([2, 3]));
+  if (difficulty === 'hard') return sumArray(true);
   const kind = Math.random();
   if (kind < 0.6) return rowsArray(MEDIUM_ROWS);
-  if (kind < 0.8) return sumArray(1);
+  if (kind < 0.8) return sumArray(false);
   const [a, b] = pickOne(HALVES);
   const answer = b / 8;
   return {
     shown: times(4, (i) => `${a * 2 ** i} × ${i < 3 ? b / 2 ** i : '□'} = ${a * b}`),
     answer,
-    rule: '앞의 수는 2배씩 커지고, 뒤의 수는 2로 나눈 수가 돼요. 그래서 계산 결과는 항상 같아요.',
-    last: `${b / 4} ÷ 2 = ${answer}`,
+    rule: '앞의 수는 2배씩 커지고, 뒤의 수는 2로 나눈 수가 돼요.\n그래서 계산 결과는 항상 같아요.',
+    last: `뒤의 수 ${josa(b / 4, '을')} 2로 나눠요. ${b / 4} ÷ 2 = ${answer}`,
   };
 }
 
@@ -532,7 +582,7 @@ const TABLES = [
     step: 3,
     most: 9,
     from: 1,
-    look: '계산 결과는 같은 숫자가 세 번 나오면서 111씩 커져요.',
+    look: '계산 결과는 111씩 커져요.\n계산 결과는 모두 같은 숫자가 세 번 나오는 수예요.',
   },
   { a: 25, step: 4, most: 9, from: 1, look: '계산 결과는 100씩 커져요.' },
   {
@@ -540,7 +590,7 @@ const TABLES = [
     step: 1,
     most: 9,
     from: 2,
-    look: '계산 결과의 백의 자리 숫자는 1씩 커지고, 십의 자리 숫자는 항상 9이고, 일의 자리 숫자는 1씩 작아져요.',
+    look: '계산 결과의 백의 자리 숫자는 1씩 커져요.\n십의 자리 숫자는 항상 9이고, 일의 자리 숫자는 1씩 작아져요.',
   },
 ];
 
@@ -549,6 +599,7 @@ interface DigitRule {
   rows: [string, string][];
   next: [string, string];
   look: string;
+  build: string; // how the next result is written down from the rule
   count?: number; // a digit to count in the next result
   middle?: boolean; // the digit in the middle can be asked as well
 }
@@ -568,7 +619,8 @@ function digitRule(): DigitRule {
     return {
       rows: [2, 3, 4].map((n) => [repeat(1, n), repeat(1, n)]),
       next: [repeat(1, 5), repeat(1, 5)],
-      look: '1의 개수가 2개, 3개, 4개로 늘어나면 계산 결과의 한가운데 숫자는 2, 3, 4가 되고, 자리 수는 3자리, 5자리, 7자리로 2자리씩 늘어나요.',
+      look: '1이 2개, 3개, 4개일 때 계산 결과의 한가운데 숫자는 2, 3, 4예요.\n숫자가 1부터 한가운데 숫자까지 커졌다가 다시 1까지 작아져요.',
+      build: '1이 5개이니까 1부터 5까지 커졌다가 다시 1까지 작아지게 써요.',
       middle: true,
     };
   }
@@ -576,7 +628,8 @@ function digitRule(): DigitRule {
     return {
       rows: [1, 2, 3].map((n) => [repeat(9, n), repeat(9, n)]),
       next: [repeat(9, 4), repeat(9, 4)],
-      look: '9의 개수가 한 개씩 늘어날 때마다 계산 결과에 9와 0이 한 개씩 더 들어가서 2자리씩 늘어나요.',
+      look: '9가 한 개씩 늘어날 때마다 계산 결과에 9와 0이 한 개씩 더 들어가요.\n그래서 계산 결과는 2자리씩 늘어나요.',
+      build: '998001에 9와 0을 한 개씩 더 넣어요.',
       count: 0,
     };
   }
@@ -584,7 +637,8 @@ function digitRule(): DigitRule {
     return {
       rows: [1, 2, 3].map((n) => [repeat(6, n), `${repeat(6, n - 1)}7`]),
       next: [repeat(6, 4), '6667'],
-      look: '6이 한 개씩 늘어날 때마다 계산 결과에 4와 2가 한 개씩 더 들어가서 2자리씩 늘어나요.',
+      look: '6이 한 개씩 늘어날 때마다 계산 결과에 4와 2가 한 개씩 더 들어가요.\n그래서 계산 결과는 2자리씩 늘어나요.',
+      build: '444222에 4와 2를 한 개씩 더 넣어요.',
       count: 4,
     };
   }
@@ -594,7 +648,8 @@ function digitRule(): DigitRule {
   return {
     rows: [1, 2, 3].map((n) => [repeat(digit, n), String(by)]),
     next: [repeat(digit, 4), String(by)],
-    look: `곱해지는 수에 ${josa(digit, '이')} 한 개씩 늘어날 때마다 계산 결과의 가운데에 ${josa(filler, '이')} 한 개씩 더 들어가요.`,
+    look: `곱해지는 수에 ${josa(digit, '이')} 한 개씩 늘어나요.\n그때마다 계산 결과의 가운데에 ${josa(filler, '이')} 한 개씩 더 들어가요.`,
+    build: `${Number(repeat(digit, 3)) * by}의 가운데에 ${josa(filler, '을')} 한 개 더 넣어요.`,
     count: filler,
   };
 }
@@ -645,7 +700,7 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
       difficulty === 'easy' ? '+' : pickOne(['+', '-', '×'] as const),
       difficulty,
     );
-    const { text, ask } = story(pair);
+    const { text, ask, same } = story(pair);
     const equation = pairText(pair, 3);
     return {
       ...base,
@@ -657,7 +712,10 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
           : `${text} ${ask}`,
       hint: '크기가 같은 두 양을 등호(=)의 왼쪽과 오른쪽에 하나씩 쓰고, 모르는 수는 □로 나타내 보세요.',
       correctAnswer: pair.right[1],
-      explanations: steps(['등호를 사용하여 식으로 나타내기', equation], ...solveEqual(pair, 3)),
+      explanations: steps(
+        ['등호를 사용하여 식으로 나타내기', `${same}\n모르는 수를 □라고 하면 ${equation}`],
+        ...solveEqual(pair, 3),
+      ),
     };
   }
 
@@ -682,9 +740,10 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
             `등호의 왼쪽과 오른쪽에 ${josa(same, '이')} 똑같이 있어요.`,
           ],
           [
-            '□ 안의 수 구하기',
-            `양쪽의 크기가 같으려면 □는 나머지 두 수의 합과 같아야 해요. ${expr('+', rest)} = ${answer}`,
+            '남은 수 비교하기',
+            `똑같은 ${josa(same, '을')} 빼고 보면 왼쪽에는 ${expr('+', rest)}, 오른쪽에는 □가 남아요.\n이 둘의 크기가 같아야 해요.`,
           ],
+          ['□ 안의 수 구하기', `${expr('+', rest)} = ${answer}\n□ 안에 알맞은 수는 ${is(answer)}.`],
         ),
       };
     }
@@ -725,10 +784,17 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
         question: `등호(=)의 왼쪽에 수가 하나만 있어도 양쪽의 크기는 같습니다. □ 안에 알맞은 수를 구하세요.  ${keep(`${size} = ${a} + □`)}`,
         hint,
         correctAnswer: b,
-        explanations: steps(NOT_A_SIGNAL, [
-          '□ 안의 수 구하기',
-          `${josa(a, '과')} □를 더하면 ${josa(size, '이')} 되어야 해요. ${size} - ${a} = ${b}`,
-        ]),
+        explanations: steps(
+          NOT_A_SIGNAL,
+          [
+            '양쪽의 크기 비교하기',
+            `왼쪽은 ${is(size)}.\n그러니까 오른쪽 ${a} + □도 ${josa(size, '이')} 되어야 해요.`,
+          ],
+          [
+            '□ 안의 수 구하기',
+            `${a}에 □를 더해서 ${josa(size, '이')} 되니까 ${size}에서 ${josa(a, '을')} 빼요. ${size} - ${a} = ${b}\n□ 안에 알맞은 수는 ${is(b)}.`,
+          ],
+        ),
       };
     }
     return {
@@ -741,11 +807,15 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
         NOT_A_SIGNAL,
         [
           '양쪽의 크기 비교하기',
-          `왼쪽은 ${expr(op, left)} = ${size}이므로 오른쪽 ${expr(op, ['□', other])}도 ${josa(size, '이')} 되어야 해요.`,
+          `왼쪽을 계산하면 ${expr(op, left)} = ${is(size)}.\n그러니까 오른쪽 ${expr(op, ['□', other])}도 ${josa(size, '이')} 되어야 해요.`,
         ],
         [
           '□ 안의 수 구하기',
-          `${size} ${op === '+' ? '-' : '+'} ${other} = ${answer}이므로 □ 안에 알맞은 수는 ${is(answer)}.`,
+          `${
+            op === '+'
+              ? `□에 ${josa(other, '을')} 더해서 ${josa(size, '이')} 되니까 ${size}에서 ${josa(other, '을')} 빼요. ${size} - ${other} = ${answer}`
+              : `□에서 ${josa(other, '을')} 빼서 ${josa(size, '이')} 되니까 ${size}에 ${josa(other, '을')} 더해요. ${size} + ${other} = ${answer}`
+          }\n□ 안에 알맞은 수는 ${is(answer)}.`,
         ],
       ),
     };
@@ -774,11 +844,11 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
         [
           '양쪽의 크기 비교하기',
           options
-            .map(
-              ({ sizes: [l, r] }, i) =>
-                `${MARKS[i]} 왼쪽 ${l}, 오른쪽 ${josa(r, '으로')} ${l === r ? '같아요' : '달라요'}.`,
-            )
-            .join(' '),
+            .map(({ text, sizes: [l, r] }, i) => {
+              const [left, right] = text.split(' = ');
+              return `${MARKS[i]} 왼쪽 ${sideText(left, l)}, 오른쪽 ${josa(sideText(right, r), '으로')} ${l === r ? '같아요' : '달라요'}.`;
+            })
+            .join('\n'),
         ],
         ['번호 찾기', `${josa(name, '은')} ${number}번이에요.`],
       ),
@@ -808,7 +878,11 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
       const target = expr(op, left);
       const gap = right[0] - a;
       const moved = (by: number) => `${Math.abs(by)}만큼 ${by > 0 ? '커지고' : '작아지고'}`;
-      const movedTo = (by: number) => `${Math.abs(by)}만큼 ${by > 0 ? '커져서' : '작아져서'}`;
+      const movedTo = (by: number) => `${Math.abs(by)}만큼 ${by > 0 ? '커졌어요' : '작아졌어요'}`;
+      const reason =
+        op === '+'
+          ? `한 수가 ${gap > 0 ? '커진 만큼 다른 수가 작아졌으니' : '작아진 만큼 다른 수가 커졌으니'} 더한 값이 같아요.`
+          : `두 수가 똑같이 ${gap > 0 ? '커졌으니' : '작아졌으니'} 뺀 값이 같아요.`;
       return {
         ...base,
         subtopic: '크기가 같은 두 양 찾기',
@@ -824,9 +898,9 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
           ],
           [
             '두 수 비교하기',
-            `${expr(op, right)}에서는 앞의 수가 ${moved(gap)} 뒤의 수가 ${movedTo(right[1] - b)} ${josa(target, '과')} 크기가 같아요.`,
+            `${josa(target, '과')} ${josa(expr(op, right), '을')} 비교해요.\n앞의 수는 ${moved(gap)}, 뒤의 수${op === '+' ? '는' : '도'} ${movedTo(right[1] - b)}.\n${reason}`,
           ],
-          ['번호 찾기', `${target} = ${expr(op, right)}이므로 ${number}번이에요.`],
+          ['번호 찾기', `${target} = ${expr(op, right)}\n알맞은 것은 ${number}번이에요.`],
         ),
       };
     }
@@ -851,24 +925,28 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
         explanations: steps(
           [
             '옳지 않은 까닭',
-            `왼쪽은 ${expr(op, [a, b])} = ${calc(op, [a, b])}, 오른쪽은 ${expr(op, [c, wrong])} = ${josa(sides[1], '으로')} 크기가 달라요. ${wrong} 대신 쓸 수를 □라고 해요.`,
+            `왼쪽은 ${expr(op, [a, b])} = ${calc(op, [a, b])}, 오른쪽은 ${expr(op, [c, wrong])} = ${josa(sides[1], '으로')} 크기가 달라요.`,
           ],
-          ...solveEqual(pair, 3).slice(0, 2),
-          ['옳은 식 쓰기', `${expr(op, [a, b])} = ${expr(op, [c, answer])}`],
+          ['□로 나타내기', `${wrong} 대신 쓸 수를 □라고 하면 ${pairText(pair, 3)}`],
+          ...solveEqual(pair, 3).slice(0, 3),
+          [
+            '옳은 식 쓰기',
+            `옳은 식은 ${expr(op, [a, b])} = ${expr(op, [c, answer])}${copula(answer)}.\n${wrong} 대신 ${josa(answer, '을')} 써야 해요.`,
+          ],
         ),
       };
     }
   }
 
   if (type === 'numbers') {
-    const { shown, answer, look, last } = numberArray(difficulty);
+    const { shown, answer, hint, solution } = numberArray(difficulty);
     return {
       ...base,
       subtopic: '수의 배열에서 규칙 찾기',
       question: `수의 배열에서 규칙을 찾아 □ 안에 알맞은 수를 구하세요.  ${keep(shown.join(', '))}`,
-      hint: '이웃한 두 수를 비교해 보세요. 얼마씩 커지거나 작아지는지, 몇 배가 되는지 살펴보면 돼요.',
+      hint,
       correctAnswer: answer,
-      explanations: steps(['규칙 찾기', look], ['□ 안의 수 구하기', last]),
+      explanations: steps(...solution),
     };
   }
 
@@ -900,8 +978,14 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
               : '오른쪽 아래로 한 칸 가는 것은 아래쪽으로 한 칸, 오른쪽으로 한 칸 가는 것과 같아요.',
           ],
           [
-            '규칙 찾기',
-            `아래쪽으로 가면 ${down}만큼 커지고, ${back ? `왼쪽으로 가면 ${right}만큼 작아져요` : `오른쪽으로 가면 ${right}만큼 커져요`}. ${down} ${back ? '-' : '+'} ${right} = ${answer}`,
+            '수가 바뀌는 크기 알아보기',
+            back
+              ? `아래쪽으로 한 칸 가면 ${down}만큼 커져요.\n왼쪽은 오른쪽과 반대 방향이라서 한 칸 가면 ${right}만큼 작아져요.`
+              : `아래쪽으로 한 칸 가면 ${down}만큼 커지고, 오른쪽으로 한 칸 가면 ${right}만큼 더 커져요.`,
+          ],
+          [
+            '답 구하기',
+            `${down} ${back ? '-' : '+'} ${right} = ${answer}\n한 칸 갈 때마다 ${answer}씩 커져요.`,
           ],
         ),
       };
@@ -922,11 +1006,34 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
           : `수 배열표의 첫째 줄은 ${line.slice(0, 4).join(', ')}, …이고, 아래쪽으로 한 칸 갈 때마다 ${down}씩 커집니다. ${ORDINALS[below]} 줄의 다섯째 수는 얼마인가요?`,
       hint,
       correctAnswer: answer,
-      explanations: steps(
-        ['오른쪽으로 가기', `${right}씩 커지므로 ${line.join(' → ')}`],
-        ['아래쪽으로 가기', `${down}씩 커지므로 ${column.join(' → ')}`],
-        ['답 구하기', `${place} 수는 ${is(answer)}.`],
-      ),
+      explanations:
+        form === 'walk'
+          ? steps(
+              [
+                '오른쪽으로 가기',
+                `오른쪽으로 한 칸 갈 때마다 ${right}씩 커져요.\n${along}칸 가면 ${line.join(' → ')}`,
+              ],
+              [
+                '아래쪽으로 가기',
+                `아래쪽으로 한 칸 갈 때마다 ${down}씩 커져요.\n${below}칸 가면 ${column.join(' → ')}`,
+              ],
+              ['답 구하기', `${place} 수는 ${is(answer)}.`],
+            )
+          : steps(
+              [
+                '첫째 줄의 규칙 찾기',
+                `${line[1]} - ${line[0]} = ${right}, ${line[2]} - ${line[1]} = ${right}${copula(right)}.\n첫째 줄은 오른쪽으로 갈수록 ${right}씩 커져요.`,
+              ],
+              [
+                '첫째 줄의 다섯째 수 구하기',
+                `넷째 수 ${line[3]}에 ${josa(right, '을')} 더해요. ${line[3]} + ${right} = ${line[4]}`,
+              ],
+              [
+                '아래쪽으로 가기',
+                `${ORDINALS[below]} 줄은 첫째 줄에서 아래쪽으로 ${below}칸이에요.\n${down}씩 커지니까 ${column.join(' → ')}`,
+              ],
+              ['답 구하기', `${place} 수는 ${is(answer)}.`],
+            ),
     };
   }
 
@@ -961,10 +1068,14 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
         visual: picture(target === 5),
         hint,
         correctAnswer: number,
-        explanations: steps(...look, [
-          '식으로 나타내기',
-          `첫째 모양의 ${first}개에 늘어나는 수를 차례로 더하면 ${plus(terms)}이므로 ${number}번이에요.`,
-        ]),
+        explanations: steps(
+          ...look,
+          [
+            '식으로 나타내기',
+            `${ORDINALS[target - 1]} 모양은 첫째 모양에서 ${target - 1}번 늘어난 모양이에요.\n첫째 모양의 ${first}개에 늘어난 수를 차례로 더하면 ${plus(terms)}`,
+          ],
+          ['번호 찾기', `알맞은 식은 ${number}번이에요.`],
+        ),
       };
     }
 
@@ -986,7 +1097,7 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
         correctAnswer: more,
         explanations: steps(...look, [
           '답 구하기',
-          `같은 규칙으로 이어지므로 다섯째 모양은 넷째 모양보다 ${more}개 더 많아요.`,
+          `다섯째 모양도 같은 규칙으로 늘어나요.\n다섯째 모양은 넷째 모양보다 ${more}개 더 많아요.`,
         ]),
       };
     }
@@ -1025,14 +1136,20 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
   }
 
   if (type === 'calc') {
-    const { shown, answer, rule, last } = calcArray(difficulty);
+    const { shown, answer, rule, last, skipped, hint } = calcArray(difficulty);
     return {
       ...base,
       subtopic: '계산식의 배열에서 규칙 찾기',
-      question: `계산식의 배열에서 규칙을 찾아 □ 안에 알맞은 수를 구하세요.  ${list(shown)}`,
-      hint: '계산식을 차례로 보며 수가 어떻게 바뀌는지, 그때 계산 결과는 어떻게 바뀌는지 찾아보세요.',
+      // "…" stands for the rows left out, so the row with □ is not taken for the next one
+      question: `계산식의 배열에서 규칙을 찾아 □ 안에 알맞은 수를 구하세요.  ${list(shown.slice(0, 3))}, ${skipped ? '…, ' : ''}${keep(shown[3])}`,
+      hint:
+        hint ??
+        '계산식을 차례로 보며 수가 어떻게 바뀌는지, 그때 계산 결과는 어떻게 바뀌는지 찾아보세요.',
       correctAnswer: answer,
-      explanations: steps(['규칙 찾기', rule], ['□ 안의 수 구하기', last]),
+      explanations: steps(
+        ['규칙 찾기', rule],
+        ['□ 안의 수 구하기', `${last}\n□ 안에 알맞은 수는 ${is(answer)}.`],
+      ),
     };
   }
 
@@ -1059,6 +1176,11 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
       const options = shuffle([right, ...shuffle(texts).slice(0, 2)]);
       const number = options.indexOf(right) + 1;
       const change = calc(rows.op, at(1, 1)) - calc(rows.op, at(0, 0));
+      const [a, b] = at(2, 2);
+      const goesOn = (name: string, from: number, step: number) =>
+        step === 0
+          ? `${name}는 그대로 ${from}`
+          : `${name}는 ${from} ${step > 0 ? '+' : '-'} ${Math.abs(step)} = ${from + step}`;
       return {
         ...base,
         subtopic: '다음에 이어질 계산식 찾기',
@@ -1067,7 +1189,10 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
         correctAnswer: number,
         explanations: steps(
           ['규칙 찾기', trend(da, db, change)],
-          ['다음 계산식 찾기', `다음에 이어질 계산식은 ${right}`],
+          [
+            '다음 계산식 찾기',
+            `${goesOn('앞의 수', a, da)}\n${goesOn('뒤의 수', b, db)}\n그래서 다음 계산식은 ${right}`,
+          ],
           ['번호 찾기', `알맞은 계산식은 ${number}번이에요.`],
         ),
       };
@@ -1094,21 +1219,24 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
         ['규칙 찾기', `곱하는 수가 ${step}씩 커지면 ${look}`],
         [
           '차례로 이어 보기',
-          `곱하는 수: ${times(at + 1, by).join(' → ')}, 계산 결과: ${results.join(' → ')}`,
+          `곱하는 수: ${times(at + 1, by).join(' → ')}\n계산 결과: ${results.join(' → ')}`,
         ],
-        ['□ 안의 수 구하기', `${a} × ${by(at)} = ${a * by(at)}`],
+        [
+          '□ 안의 수 구하기',
+          `${a} × ${by(at)} = ${a * by(at)}\n□ 안에 알맞은 수는 ${is(askResult ? a * by(at) : by(at))}.`,
+        ],
       ),
     };
   }
 
-  const { rows, next, look, count, middle } = digitRule();
+  const { rows, next, look, build, count, middle } = digitRule();
   const result = String(Number(next[0]) * Number(next[1]));
   const nextText = keep(`${next[0]} × ${next[1]}`);
   const forms = [
     {
       ask: '계산 결과는 몇 자리 수인가요?',
       answer: result.length,
-      last: `계산 결과는 ${result}이므로 ${result.length}자리 수예요.`,
+      last: `${josa(result, '은')} ${result.length}자리 수예요.`,
     },
   ];
   if (middle) {
@@ -1116,7 +1244,7 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
     forms.push({
       ask: '계산 결과에서 한가운데 숫자는 얼마인가요?',
       answer: digit,
-      last: `계산 결과는 ${result}이므로 한가운데 숫자는 ${is(digit)}.`,
+      last: `${result}의 한가운데 숫자는 ${is(digit)}.`,
     });
   }
   if (count !== undefined) {
@@ -1124,7 +1252,7 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
     forms.push({
       ask: `계산 결과에 숫자 ${josa(count, '은')} 모두 몇 번 나오나요?`,
       answer: found,
-      last: `계산 결과는 ${result}이므로 숫자 ${josa(count, '은')} 모두 ${found}번 나와요.`,
+      last: `${result}에 숫자 ${josa(count, '은')} 모두 ${found}번 나와요.`,
     });
   }
   const { ask, answer, last } = pickOne(forms);
@@ -1134,18 +1262,78 @@ export function generateRelationsProblem(difficulty: Difficulty): Problem {
     question: `계산식의 배열에서 규칙을 찾아보세요. ${list(rows.map(([x, y]) => `${x} × ${y} = ${Number(x) * Number(y)}`))}입니다. 규칙에 따라 추측하면 ${nextText}의 ${ask}`,
     hint: '직접 계산하지 않아도 돼요. 곱해지는 수의 자리가 하나씩 늘어날 때 계산 결과의 모양이 어떻게 바뀌는지 살펴보세요.',
     correctAnswer: answer,
-    explanations: steps(['규칙 찾기', look], ['계산 결과 추측하기', last]),
+    explanations: steps(
+      ['규칙 찾기', look],
+      [
+        '계산 결과 추측하기',
+        `${build}\n${next[0]} × ${next[1]}의 계산 결과는 ${is(Number(result))}.`,
+      ],
+      ['답 구하기', last],
+    ),
   };
 }
 
 // ---- 수의 배열 ----
 
-function numberArray(difficulty: Difficulty) {
-  const show = (numbers: number[], hidden: number) => ({
-    shown: numbers.map((n, i) => (i === hidden ? '□' : n)),
-    answer: numbers[hidden],
-  });
+const NUMBERS_HINT =
+  '이웃한 두 수를 비교해 보세요. 얼마씩 커지거나 작아지는지, 몇 배가 되는지 살펴보면 돼요.';
 
+// Steps for a list where every number comes from the one before by the same calculation
+function listSteps(
+  numbers: number[],
+  hidden: number,
+  op: Op,
+  by: number,
+  rule: string,
+): { shown: (number | string)[]; answer: number; hint: string; solution: Step[] } {
+  const answer = numbers[hidden];
+  const before = numbers[hidden - 1];
+  const sums = op === '+' || op === '-';
+  // Two pairs of neighbours that are both printed show the rule: [calculation, its result]
+  const seen = times(numbers.length - 1, (i) => i)
+    .filter((i) => i !== hidden && i + 1 !== hidden)
+    .slice(0, 2)
+    .map((i): [string, number] => {
+      const [one, two] = [numbers[i], numbers[i + 1]];
+      return sums
+        ? [`${Math.max(one, two)} - ${Math.min(one, two)}`, by]
+        : [`${one} ${op} ${by}`, two];
+    });
+  const how = {
+    '+': `${before}에 ${josa(by, '을')} 더해요`,
+    '-': `${before}에서 ${josa(by, '을')} 빼요`,
+    '×': `${before}에 ${josa(by, '을')} 곱해요`,
+    '÷': `${josa(before, '을')} ${josa(by, '으로')} 나눠요`,
+  }[op];
+  const find = `□ 바로 앞의 수 ${how}. ${before} ${op} ${by} = ${answer}`;
+  const said = `□ 안에 알맞은 수는 ${is(answer)}.`;
+  const after = numbers[hidden + 1];
+  return {
+    shown: numbers.map((n, i) => (i === hidden ? '□' : n)),
+    answer,
+    hint: NUMBERS_HINT,
+    solution: [
+      [
+        '규칙 찾기',
+        `${sums ? '이웃한 두 수의 차를 구하면' : '이웃한 두 수를 비교하면'} ${seen
+          .map(([text, result]) => `${text} = ${result}`)
+          .join(', ')}${copula(seen[seen.length - 1][1])}.\n${rule}`,
+      ],
+      ...(after === undefined
+        ? [['□ 안의 수 구하기', `${find}\n${said}`] as Step]
+        : [
+            ['□ 안의 수 구하기', find] as Step,
+            // A number in the middle must also lead to the one after it
+            [
+              '뒤의 수로 확인하기',
+              `${answer} ${op} ${by} = ${josa(after, '으로')} □ 뒤의 수와도 맞아요.\n${said}`,
+            ] as Step,
+          ]),
+    ],
+  };
+}
+
+function numberArray(difficulty: Difficulty) {
   if (difficulty === 'hard' && Math.random() < 0.6) {
     // The gap itself grows: 3, 4, 6, 9, 13. Five numbers are shown, so four gaps give the rule away.
     for (;;) {
@@ -1155,12 +1343,30 @@ function numberArray(difficulty: Difficulty) {
       for (let i = 0; i < 5; i++) numbers.push(numbers[i] + way * (gap + more * i));
       if (numbers[5] < 2) continue;
       const gaps = times(4, (i) => gap + more * i);
-      const word = way > 0 ? '커져요' : '작아져요';
+      const next = gap + more * 4;
       const [before, answer] = numbers.slice(4);
       return {
-        ...show(numbers, 5),
-        look: `이웃한 두 수를 비교하면 차례로 ${gaps.join(', ')}만큼 ${word}. 두 수의 차가 ${more}씩 커지는 규칙이에요.`,
-        last: `다음에는 ${gap + more * 4}만큼 ${word}. ${before} ${way > 0 ? '+' : '-'} ${gap + more * 4} = ${answer}`,
+        shown: numbers.map((n, i) => (i === 5 ? '□' : n)),
+        answer,
+        hint: '이웃한 두 수의 차를 차례로 적어 보세요. 차가 똑같지 않으면 그 차가 어떻게 바뀌는지 살펴보세요.',
+        solution: [
+          [
+            '이웃한 두 수의 차 구하기',
+            `이웃한 두 수의 차를 차례로 구하면 ${gaps.join(', ')}${copula(gaps[3])}.`,
+          ],
+          [
+            '규칙 찾기',
+            `차가 ${more}씩 커지는 규칙이에요. 다음 차는 ${gaps[3]} + ${more} = ${is(next)}.`,
+          ],
+          [
+            '□ 안의 수 구하기',
+            `${
+              way > 0
+                ? `수가 점점 커지니까 ${before}에 ${josa(next, '을')} 더해요. ${before} + ${next} = ${answer}`
+                : `수가 점점 작아지니까 ${before}에서 ${josa(next, '을')} 빼요. ${before} - ${next} = ${answer}`
+            }\n□ 안에 알맞은 수는 ${is(answer)}.`,
+          ],
+        ] as Step[],
       };
     }
   }
@@ -1173,13 +1379,15 @@ function numberArray(difficulty: Difficulty) {
     const numbers = grows ? up : up.reverse();
     // Hard may leave out a number in the middle
     const hidden = difficulty === 'hard' ? pickOne([2, 3, 4]) : 4;
-    return {
-      ...show(numbers, hidden),
-      look: grows
+    return listSteps(
+      numbers,
+      hidden,
+      grows ? '×' : '÷',
+      f,
+      grows
         ? `앞의 수에 ${josa(f, '을')} 곱하면 바로 뒤의 수가 되는 규칙이에요.`
         : `앞의 수를 ${josa(f, '으로')} 나누면 바로 뒤의 수가 되는 규칙이에요.`,
-      last: `${numbers[hidden - 1]} ${grows ? '×' : '÷'} ${f} = ${numbers[hidden]}`,
-    };
+    );
   }
 
   const easy = difficulty === 'easy';
@@ -1189,9 +1397,11 @@ function numberArray(difficulty: Difficulty) {
   const from = grows ? randomInt(1, 40) : gap * (count - 1) + randomInt(2, 40);
   const numbers = times(count, (i) => from + (grows ? gap : -gap) * i);
   const hidden = easy ? 4 : pickOne([2, 3, 5]);
-  return {
-    ...show(numbers, hidden),
-    look: `이웃한 두 수의 차가 ${josa(gap, '으로')} 같아요. ${gap}씩 ${grows ? '커지는' : '작아지는'} 규칙이에요.`,
-    last: `${numbers[hidden - 1]} ${grows ? '+' : '-'} ${gap} = ${numbers[hidden]}`,
-  };
+  return listSteps(
+    numbers,
+    hidden,
+    grows ? '+' : '-',
+    gap,
+    `${gap}씩 ${grows ? '커지는' : '작아지는'} 규칙이에요.`,
+  );
 }

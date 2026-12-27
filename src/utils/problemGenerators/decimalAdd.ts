@@ -1,5 +1,14 @@
 import type { Difficulty, Problem, ProblemVisual } from '../../types/math';
-import { copula, josa, pickOne, randomInt, type Step, shuffle, steps } from '../mathHelpers';
+import {
+  because,
+  copula,
+  josa,
+  pickOne,
+  randomInt,
+  type Step,
+  shuffle,
+  steps,
+} from '../mathHelpers';
 import { KID_CALL } from '../profile';
 
 type Grids = Extract<ProblemVisual, { kind: 'decimal-grid' }>['grids'];
@@ -14,11 +23,11 @@ const dec = (count: number, places = 2) => String(count / 10 ** places);
 const is = (text: number | string) =>
   `${text}${String(text).endsWith('kg') ? '이에요' : copula(text)}`;
 
-// "0.63이에요." or, with a 0 left at the end, "0.60이고, 소수 끝자리 0을 생략하면 0.6이에요."
+// "0.63이에요." or, with a 0 left at the end, "0.60이에요. 끝자리 0을 생략하면 0.6이에요."
 function written(count: number, places: number): string {
   const full = (count / 10 ** places).toFixed(places);
   const short = dec(count, places);
-  return full === short ? `${is(full)}.` : `${full}이고, 소수 끝자리 0을 생략하면 ${is(short)}.`;
+  return full === short ? `${is(full)}.` : `${is(full)}. 끝자리 0을 생략하면 ${is(short)}.`;
 }
 
 // A count whose last digit is not 0, so all of its decimal places are written
@@ -31,6 +40,22 @@ function countIn(min: number, max: number): number {
 const PLACES = ['일의 자리', '소수 첫째 자리', '소수 둘째 자리', '소수 셋째 자리'];
 const UNITS = ['1', '0.1', '0.01', '0.001'];
 const HOW_MANY = ['', '한', '두'];
+
+const WHOLE_PLACES = ['일의 자리', '십의 자리', '백의 자리'];
+
+// The first digit of a written number that is not 0, and the place it sits in:
+// 4 in 소수 둘째 자리 for "0.045", 6 in 십의 자리 for "62.5"
+function leading(text: string) {
+  const [whole, part = ''] = text.split('.');
+  return {
+    digit: (whole + part).match(/[1-9]/)?.[0] ?? '0',
+    place: Number(whole) > 0 ? WHOLE_PLACES[whole.length - 1] : PLACES[part.search(/[1-9]/) + 1],
+  };
+}
+
+// A word in quotes with its particle: ‘이십오’는, ‘영’은
+const quoted = (word: string, particle: Parameters<typeof josa>[1]) =>
+  `‘${word}’${josa(word, particle).slice(word.length)}`;
 
 // "이라고" after 0.3 or "이오"-like readings that end in a consonant, "라고" after the others
 const called = (said: string) => (josa(said, '이').endsWith('이') ? '이라고' : '라고');
@@ -100,53 +125,63 @@ function pickPair(
   return [a, b];
 }
 
-// "소수 둘째 자리는 7 + 6 = 13이므로 3을 쓰고 1을 받아올림해요. ..." from the right to the left
-function byPlace(a: number, b: number, op: Op): string {
+// A line for each place, from the right to the left; a and b are whole counts of 1 / 10^places:
+// "소수 둘째 자리는 7 + 6 = 13이에요. 3을 쓰고 1을 윗자리로 받아올림해요."
+export function byPlace(a: number, b: number, op: Op, places = 2): string {
   let moved = 0;
   const lines: string[] = [];
-  for (const place of [2, 1, 0]) {
-    const unit = 10 ** (2 - place);
-    const [x, y] = [a, b].map((n) => Math.floor(n / unit) % 10);
-    if (place === 0 && x + y === 0 && moved === 0) continue;
-    const name = josa(PLACES[place], '은');
+  // Down to the ones place at least, and on to the tens when a number has them
+  const top = Math.max(places, String(Math.max(a, b)).length - 1);
+  for (let i = 0; i <= top; i++) {
+    const [x, y] = [a, b].map((n) => Math.floor(n / 10 ** i) % 10);
+    const whole = i >= places;
+    // No line for a ones place neither number reaches: 0.3 + 0.4
+    if (whole && Math.max(a, b) < 10 ** i && moved === 0) continue;
+    const name = josa(whole ? WHOLE_PLACES[i - places] : PLACES[places - i], '은');
     if (op === '+') {
       const sum = x + y + moved;
-      const expression = `${x} + ${y}${moved ? ' + 1' : ''} = ${sum}`;
-      moved = Number(place > 0 && sum > 9);
-      lines.push(
-        moved
-          ? `${name} ${expression}이므로 ${josa(sum - 10, '을')} 쓰고 1을 받아올림해요.`
-          : `${name} ${is(expression)}.`,
-      );
+      const line = `${name} ${moved ? `받아올림한 1도 더해 ${x} + ${y} + 1` : `${x} + ${y}`} = ${is(sum)}.`;
+      // The highest place keeps both digits of its sum
+      moved = Number(i < top && sum > 9);
+      lines.push(moved ? `${line} ${josa(sum - 10, '을')} 쓰고 1을 윗자리로 받아올림해요.` : line);
     } else {
-      const lent = moved ? ' - 1' : '';
-      const borrow = place > 0 && x - moved < y;
-      const top = borrow ? x + 10 : x;
+      const borrow = i < top && x - moved < y;
+      const from = borrow ? x + 10 : x;
+      const lent = moved ? '아랫자리로 1을 받아내림했으니 ' : '';
+      const line = `${from}${moved ? ' - 1' : ''} - ${y} = ${is(from - moved - y)}.`;
       lines.push(
-        `${name} ${borrow ? '받아내림하여 ' : ''}${top}${lent} - ${y} = ${is(top - moved - y)}.`,
+        borrow
+          ? `${name} ${lent}${moved ? '더는' : `${x}에서`} ${josa(y, '을')} 뺄 수 없어요. 윗자리에서 10을 받아내림해 ${line}`
+          : `${name} ${lent}${line}`,
       );
       moved = Number(borrow);
     }
   }
-  return lines.join(' ');
+  return lines.join('\n');
 }
 
-// The answer is repeated with its unit when there is one
-function working(a: number, b: number, op: Op, unit = ''): Step[] {
+// said: what follows the result, such as " 답은 0.2초예요."
+function working(
+  a: number,
+  b: number,
+  op: Op,
+  said: (result: string) => string = () => '',
+): Step[] {
   const [x, y] = [dec(a), dec(b)];
   const result = op === '+' ? a + b : a - b;
-  const answer = unit && ` 답은 ${is(`${dec(result)}${unit}`)}.`;
+  const answer = dec(result);
   if (a % 10 === 0 && b % 10 === 0) {
+    const count = result / 10;
     return [
       [
         '0.1의 개수로 생각하기',
         `${josa(x, '은')} 0.1이 ${a / 10}개, ${josa(y, '은')} 0.1이 ${b / 10}개예요.`,
       ],
+      ['개수 계산하기', `${a / 10} ${op} ${b / 10} = ${because(count)} 0.1이 ${count}개예요.`],
       [
-        '개수 계산하기',
-        `${a / 10} ${op} ${b / 10} = ${result / 10}이므로 0.1이 ${result / 10}개예요.`,
+        '소수로 나타내기',
+        `0.1이 ${count}개이면 ${is(answer)}. 그래서 ${x} ${op} ${y} = ${is(answer)}.${said(answer)}`,
       ],
-      ['소수로 나타내기', `${x} ${op} ${y} = ${written(result / 10, 1)}${answer}`],
     ];
   }
   const short = [a, b].find((n) => n % 10 === 0);
@@ -154,11 +189,14 @@ function working(a: number, b: number, op: Op, unit = ''): Step[] {
     [
       '소수점 맞추기',
       short === undefined
-        ? '소수점끼리 맞추어 쓰면 같은 자리 숫자끼리 계산할 수 있어요.'
-        : `${josa(dec(short), '은')} ${josa((short / 100).toFixed(2), '으로')} 생각하고 소수점끼리 맞추어 써요.`,
+        ? '소수점끼리 맞추어 세로로 써요. 그러면 같은 자리 숫자끼리 계산할 수 있어요.'
+        : `${josa(dec(short), '은')} 끝에 0을 붙여 ${josa((short / 100).toFixed(2), '으로')} 생각해요. 그리고 소수점끼리 맞추어 써요.`,
     ],
-    [`같은 자리끼리 ${op === '+' ? '더하기' : '빼기'}`, byPlace(a, b, op)],
-    ['답 구하기', `${x} ${op} ${y} = ${written(result, 2)}${answer}`],
+    [
+      `같은 자리끼리 ${op === '+' ? '더하기' : '빼기'}`,
+      `오른쪽 끝자리부터 차례로 계산해요.\n${byPlace(a, b, op)}`,
+    ],
+    ['답 구하기', `${x} ${op} ${y} = ${written(result, 2)}${said(answer)}`],
   ];
 }
 
@@ -187,6 +225,10 @@ function calculation(
   };
 }
 
+// "한 줄에 10칸씩 3줄과 5칸이 있어요. " for 35 squares; nothing to say below a full row
+const rows = (count: number) =>
+  count < 10 ? '' : `한 줄에 10칸씩 ${Math.floor(count / 10)}줄과 ${count % 10}칸이 있어요. `;
+
 function gridReading(difficulty: Difficulty): Body {
   const n = countIn(difficulty === 'easy' ? 3 : 11, 99);
   const empty = difficulty === 'medium' && Math.random() < 0.5;
@@ -202,19 +244,21 @@ function gridReading(difficulty: Difficulty): Body {
     explanations: steps(
       [
         '한 칸의 크기 알아보기',
-        '모눈 한 장을 똑같이 100칸으로 나눈 것 중의 한 칸은 1/100이고, 소수로 0.01이에요.',
+        '모눈 한 장을 똑같이 100칸으로 나누었어요. 한 칸은 1/100이고, 소수로 0.01이에요.',
       ],
       [
         '칸 수 세기',
         full
-          ? `모두 색칠한 모눈 한 장은 1이고, 다른 한 장은 ${count}칸을 색칠했으므로 ${is(dec(count))}.`
-          : `${empty ? '색칠하지 않은' : '색칠한'} 칸은 ${count}칸이에요.`,
+          ? `모두 색칠한 모눈 한 장은 1이에요. 다른 한 장은 ${count}칸을 색칠했으니 ${is(dec(count))}.`
+          : empty
+            ? `색칠한 칸은 ${n}칸이에요. 색칠하지 않은 칸은 100 - ${n} = ${count}칸이에요.`
+            : `${rows(n)}색칠한 칸은 모두 ${count}칸이에요.`,
       ],
       [
         '소수로 나타내기',
         full
           ? `${josa(1, '과')} ${josa(dec(count), '을')} 더하면 ${is(dec(total))}.`
-          : `0.01이 ${count}개이므로 ${is(dec(count))}.`,
+          : `0.01이 ${count}개라서 ${is(dec(count))}.`,
       ],
     ),
   };
@@ -234,13 +278,14 @@ function writing(difficulty: Difficulty): Body {
     correctAnswer: Number(`${whole}.${part}`),
     explanations: steps(
       [
-        '소수점 위의 수 쓰기',
-        `‘${readWhole(whole)}’에 맞게 ${josa(whole, '을')} 쓰고 소수점을 찍어요.`,
+        '소수점 왼쪽의 수 쓰기',
+        `‘점’ 앞의 ${quoted(readWhole(whole), '은')} ${is(whole)}. ${josa(whole, '을')} 쓰고 소수점을 찍어요.`,
       ],
       [
         '소수점 아래 숫자 쓰기',
-        `소수점 아래는 읽은 차례대로 ${josa([...part].join(', '), '을')} 쓰므로 ${is(`${whole}.${part}`)}.`,
+        `‘점’ 뒤의 ${quoted(readDigits(part), '은')} 숫자를 하나씩 읽은 거예요. 차례대로 ${josa([...part].join(', '), '을')} 써요.`,
       ],
+      ['답 구하기', `숫자로 쓰면 ${is(`${whole}.${part}`)}.`],
     ),
   };
 }
@@ -271,11 +316,17 @@ function reading(difficulty: Difficulty): Body {
     correctAnswer: answer,
     explanations: steps(
       [
-        '소수점 위의 수 읽기',
-        `소수점 위의 ${josa(whole, '은')} ‘${readWhole(whole)}’, 소수점은 ‘점’이라고 읽어요.`,
+        '소수점 왼쪽의 수 읽기',
+        `소수점 왼쪽의 ${josa(whole, '은')} ‘${readWhole(whole)}’${called(readWhole(whole))} 읽어요. 소수점은 ‘점’이라고 읽어요.`,
       ],
-      ['소수점 아래 숫자 읽기', `소수점 아래는 숫자를 하나씩 ‘${readDigits(part)}’ 하고 읽어요.`],
-      ['답 고르기', `따라서 ${josa(number, '을')} 바르게 읽은 것은 ${answer}번이에요.`],
+      [
+        '소수점 아래 숫자 읽기',
+        `소수점 아래는 십, 백을 붙이지 않아요. 숫자만 하나씩 ‘${readDigits(part)}’${called(readDigits(part))} 읽어요.`,
+      ],
+      [
+        '답 고르기',
+        `${josa(number, '을')} 바르게 읽으면 ‘${right}’${copula(right)}. 답은 ${answer}번이에요.`,
+      ],
     ),
   };
 }
@@ -302,6 +353,15 @@ function composing(difficulty: Difficulty): Body {
   const total = parts.reduce((sum, [place, n]) => sum + n * 10 ** (3 - place), 0);
   const values = parts.map(([place, n]) => dec(n, place));
   const many = parts.find(([, n]) => n > 9);
+  // 24 of 0.1 are 20 of them (2) and 4 of them (0.4)
+  const worth = ([place, n]: [number, number]) => {
+    const said = `${UNITS[place]}이 ${n}개이면`;
+    if (n < 10) return `${said} ${is(dec(n, place))}.`;
+    const tens = n - (n % 10);
+    return `${said} ${tens}개는 ${dec(tens, place)}, ${n % 10}개는 ${because(dec(n % 10, place))} ${is(dec(n, place))}.`;
+  };
+  const used = parts.map(([place]) => place);
+  const empty = PLACES.slice(0, Math.max(...used)).filter((_, place) => !used.includes(place));
   return {
     subtopic: '자릿값을 모아 소수 만들기',
     question: `${parts.map(([place, n]) => `${UNITS[place]}이 ${n}개`).join(', ')}인 수는 얼마인가요?`,
@@ -310,9 +370,10 @@ function composing(difficulty: Difficulty): Body {
       : `각각 어느 자리의 숫자인지 생각해 보세요.${difficulty === 'medium' ? ' 빈자리에는 0을 써요.' : ''}`,
     correctAnswer: total / 1000,
     explanations: steps(
-      [
-        '각각 나타내는 수 알아보기',
-        `${is(parts.map(([place, n], i) => `${UNITS[place]}이 ${n}개이면 ${values[i]}`).join(', '))}.`,
+      ['각각 나타내는 수 알아보기', parts.map(worth).join('\n')],
+      empty.length > 0 && [
+        '빈자리 살펴보기',
+        `${empty.join(', ')}는 비어 있어요. 그 자리에는 0을 써요.`,
       ],
       ['모두 더하기', `${values.join(' + ')} = ${is(dec(total, 3))}.`],
     ),
@@ -329,12 +390,12 @@ function placeValue(difficulty: Difficulty): Body {
     return {
       subtopic: '소수의 자릿값',
       question: `${number}에서 ${PLACES[at]} 숫자는 무엇인가요?`,
-      hint: '소수점 바로 아래부터 소수 첫째 자리, 소수 둘째 자리예요.',
+      hint: '소수점 바로 오른쪽부터 차례로 소수 첫째 자리, 소수 둘째 자리예요.',
       correctAnswer: digit,
       explanations: steps(
         [
           '자리 이름 알아보기',
-          '소수점 바로 아래가 소수 첫째 자리이고, 그다음이 소수 둘째 자리예요.',
+          '소수점 바로 오른쪽이 소수 첫째 자리예요. 그다음이 소수 둘째 자리예요.',
         ],
         ['숫자 찾기', `${number}에서 ${PLACES[at]} 숫자는 ${is(digit)}.`],
       ),
@@ -349,7 +410,7 @@ function placeValue(difficulty: Difficulty): Body {
       ['자리 알아보기', `${number}에서 숫자 ${josa(digit, '은')} ${PLACES[at]} 숫자예요.`],
       [
         '나타내는 수 알아보기',
-        `${PLACES[at]} 숫자는 ${josa(UNITS[at], '이')} 몇 개인지 나타내므로 ${UNITS[at]}이 ${digit}개인 ${is(dec(digit, at))}.`,
+        `${PLACES[at]} 숫자는 ${josa(UNITS[at], '이')} 몇 개인지 알려 줘요. ${UNITS[at]}이 ${digit}개라서 ${is(dec(digit, at))}.`,
       ],
     ),
   };
@@ -375,8 +436,12 @@ function sameDigit(): Body {
         `${PLACES[high]} 숫자 ${josa(digit, '은')} ${josa(big, '을')}, ${PLACES[low]} 숫자 ${josa(digit, '은')} ${josa(small, '을')} 나타내요.`,
       ],
       [
+        '10배씩 커지는지 살펴보기',
+        `숫자가 왼쪽으로 한 자리 옮겨지면 나타내는 수가 10배가 돼요.${gap === 2 ? ` ${small}의 10배는 ${dec(digit, high + 1)}, ${dec(digit, high + 1)}의 10배는 ${is(big)}.` : ''}`,
+      ],
+      [
         '몇 배인지 알아보기',
-        `숫자가 왼쪽으로 한 자리 옮겨질 때마다 나타내는 수가 10배가 돼요. ${HOW_MANY[gap]} 자리 차이이므로 ${josa(big, '은')} ${small}의 ${10 ** gap}배예요.`,
+        `${gap === 2 ? '10배를 두 번 했으니' : '한 자리 차이라서'} ${josa(big, '은')} ${small}의 ${10 ** gap}배예요.`,
       ],
     ),
   };
@@ -399,13 +464,19 @@ function relation(difficulty: Difficulty): Body {
   const from = dec(n, places);
   const to = dec(n, up ? places - zeros : places + zeros);
   const part = `1/${times}`;
-  const move = (left: boolean) =>
-    `소수점을 기준으로 숫자가 ${left ? '왼쪽' : '오른쪽'}으로 ${HOW_MANY[zeros]} 자리씩 옮겨져요.`;
+  const direction = (bigger: boolean) =>
+    `${bigger ? `${times}배가` : josa(part, '이')} 되면 숫자가 모두 ${bigger ? '왼쪽' : '오른쪽'}으로 ${HOW_MANY[zeros]} 자리씩 옮겨져요.`;
+  // Where the first digit of `source` sits once the number has become `target`
+  const moving = (source: string, target: string) => {
+    const [before, after] = [leading(source), leading(target)];
+    return `${source}의 ${before.place} 숫자 ${josa(before.digit, '은')} ${after.place}로 옮겨져요.${Number(target) < Number(source) && Number(target) < 1 ? ' 빈자리에는 0을 써요.' : ''}`;
+  };
   const subtopic = '소수 사이의 관계';
   const hint = '10배가 되면 숫자가 왼쪽으로 한 자리, 1/10이 되면 오른쪽으로 한 자리씩 옮겨져요.';
 
   if (hard && Math.random() < 0.5) {
     const [big, small] = up ? [to, from] : [from, to];
+    const [low, high] = [leading(small), leading(big)];
     return {
       subtopic,
       question: `${josa(big, '은')} ${small}의 몇 배인가요?`,
@@ -413,12 +484,16 @@ function relation(difficulty: Difficulty): Body {
       correctAnswer: times,
       explanations: steps(
         [
-          '자리 비교하기',
-          `${small}의 숫자를 왼쪽으로 ${HOW_MANY[zeros]} 자리씩 옮기면 ${josa(big, '이')} 돼요.`,
+          '숫자의 자리 비교하기',
+          `${small}의 ${low.place} 숫자 ${josa(low.digit, '은')} ${big}에서 ${high.place}에 있어요.`,
+        ],
+        [
+          '몇 자리 옮겨졌는지 알아보기',
+          `숫자가 왼쪽으로 ${HOW_MANY[zeros]} 자리 옮겨졌어요. 한 자리 옮겨질 때마다 10배가 돼요.`,
         ],
         [
           '몇 배인지 알아보기',
-          `한 자리 옮겨질 때마다 10배가 되므로 ${josa(big, '은')} ${small}의 ${times}배예요.`,
+          `${zeros === 2 ? '두 자리라서 10배를 두 번 한 100배예요. ' : ''}${josa(big, '은')} ${small}의 ${times}배예요.`,
         ],
       ),
     };
@@ -433,9 +508,14 @@ function relation(difficulty: Difficulty): Body {
       explanations: steps(
         [
           '거꾸로 생각하기',
-          `어떤 수의 ${josa(said, '이')} ${to}이므로 어떤 수는 ${to}의 ${is(up ? part : `${times}배`)}.`,
+          `어떤 수의 ${josa(said, '이')} ${is(to)}. 거꾸로 ${to}의 ${josa(up ? part : `${times}배`, '을')} 구하면 어떤 수가 나와요.`,
         ],
-        ['숫자 옮기기', `${move(!up)} 따라서 어떤 수는 ${is(from)}.`],
+        ['숫자가 옮겨지는 방향 알아보기', direction(!up)],
+        ['숫자 옮기기', moving(to, from)],
+        [
+          '답 구하기',
+          `${to}의 ${josa(up ? part : `${times}배`, '은')} ${is(from)}. 어떤 수는 ${is(from)}.`,
+        ],
       ),
     };
   }
@@ -452,13 +532,15 @@ function relation(difficulty: Difficulty): Body {
     hint,
     correctAnswer: Number(to),
     explanations: steps(
-      [
-        '숫자가 옮겨지는 방향 알아보기',
-        `수가 ${up ? `${times}배가` : josa(part, '이')} 되면 ${move(up)}`,
+      story && [
+        '몇 배인지 알아보기',
+        `한 개가 ${from}kg이고, 똑같은 것이 ${times}개 있어요. 그래서 ${from}의 ${times}배를 구해요.`,
       ],
+      ['숫자가 옮겨지는 방향 알아보기', direction(up)],
+      ['숫자 옮기기', moving(from, to)],
       [
         '수로 나타내기',
-        `${from}의 ${josa(up ? `${times}배` : part, '은')} ${is(`${to}${story ? 'kg' : ''}`)}.`,
+        `${from}의 ${josa(up ? `${times}배` : part, '은')} ${is(to)}.${story ? ` 답은 ${to}kg이에요.` : ''}`,
       ],
     ),
   };
@@ -470,6 +552,7 @@ const COMPARE_STORIES = [
     context: '제자리멀리뛰기',
     unit: 'm',
     bigger: true,
+    why: '멀리 뛸수록 수가 커요.',
     fine: false,
     whole: [1, 1],
     ask: (a: string, b: string) =>
@@ -479,6 +562,7 @@ const COMPARE_STORIES = [
     context: '달리기 기록',
     unit: '초',
     bigger: false,
+    why: '걸린 시간이 짧을수록 빨라요.',
     fine: false,
     whole: [8, 9],
     ask: (a: string, b: string) =>
@@ -488,6 +572,7 @@ const COMPARE_STORIES = [
     context: '가까운 곳 찾기',
     unit: 'km',
     bigger: false,
+    why: '거리가 짧을수록 가까워요.',
     fine: true,
     whole: [0, 3],
     ask: (a: string, b: string) =>
@@ -497,6 +582,7 @@ const COMPARE_STORIES = [
     context: '무게 비교하기',
     unit: 'kg',
     bigger: true,
+    why: '무거울수록 수가 커요.',
     fine: true,
     whole: [0, 4],
     ask: (a: string, b: string) =>
@@ -506,6 +592,7 @@ const COMPARE_STORIES = [
     context: '물의 양 비교하기',
     unit: 'L',
     bigger: false,
+    why: '물이 적을수록 수가 작아요.',
     fine: true,
     whole: [0, 2],
     ask: (a: string, b: string) =>
@@ -531,7 +618,10 @@ function comparing(difficulty: Difficulty): Body {
 
   const [x, y] = [big, small].map((n) => (n / 10 ** places).toFixed(places).replace('.', ''));
   const at = [...x].findIndex((digit, i) => digit !== y[i]);
-  const short = [a, b].find((n) => n % 10 === 0);
+  // Only a number that ends before the place that decides needs a 0 written after it
+  const short = at === places ? [a, b].find((n) => n % 10 === 0) : undefined;
+  const [bigger, smaller] = [dec(big, places), dec(small, places)];
+  const word = story.bigger ? '큰' : '작은';
   return {
     subtopic: '소수로 나타낸 양 비교하기',
     context: story.context,
@@ -539,13 +629,18 @@ function comparing(difficulty: Difficulty): Body {
     hint: '숫자의 개수가 많다고 큰 수가 아니에요. 높은 자리부터 같은 자리 숫자끼리 비교해 보세요.',
     correctAnswer: answer / 10 ** places,
     explanations: steps(
+      ['찾는 수 알아보기', `${story.why} 그래서 두 수 중 더 ${word} 수를 찾아요.`],
+      short !== undefined && [
+        '자리 수 맞추기',
+        `${josa(dec(short, places), '은')} 끝에 0을 붙여 ${josa((short / 10 ** places).toFixed(places), '으로')} 생각해요. 크기는 그대로예요.`,
+      ],
       [
         '높은 자리부터 비교하기',
-        `${short !== undefined && at === places ? `${josa(dec(short, places), '은')} ${josa((short / 10 ** places).toFixed(places), '으로')} 생각해요. ` : ''}${at > 0 ? `${PLACES.slice(0, at).join(', ')} 숫자가 같으므로 ` : ''}${PLACES[at]} 숫자를 비교하면 ${x[at]} > ${is(y[at])}.`,
+        `${at > 0 ? `${PLACES.slice(0, at).join(', ')} 숫자는 서로 같아요.\n` : ''}${PLACES[at]} 숫자는 ${josa(bigger, '이')} ${x[at]}, ${josa(smaller, '이')} ${is(y[at])}.\n${x[at]} > ${because(y[at])} ${josa(bigger, '이')} 더 커요.`,
       ],
       [
         '답 구하기',
-        `${dec(big, places)} > ${dec(small, places)}이므로 답은 ${is(`${dec(answer, places)}${story.unit}`)}.`,
+        `${bigger} > ${because(smaller)} 더 ${word} 수는 ${is(dec(answer, places))}. 답은 ${is(`${dec(answer, places)}${story.unit}`)}.`,
       ],
     ),
   };
@@ -578,14 +673,20 @@ function blankDigit(difficulty: Difficulty): Body {
     correctAnswer: fits.length,
     explanations: steps(
       [
-        `${medium ? '소수 둘째' : '소수 첫째'} 자리 숫자 비교하기`,
-        `□가 ${limit}보다 ${word} ${beyond.join(', ')}이면 ${left('□')} ${sign} ${is(right)}.`,
+        '같은 자리 숫자 살펴보기',
+        medium
+          ? `일의 자리 숫자도, 소수 첫째 자리 숫자도 서로 같아요. 그래서 소수 둘째 자리 숫자 □와 ${josa(c, '을')} 비교해요.`
+          : `일의 자리 숫자가 ${josa(whole, '으로')} 같아요. 그래서 소수 첫째 자리 숫자 □와 ${josa(b, '을')} 먼저 비교해요.`,
+      ],
+      [
+        '□에 들어갈 숫자 찾기',
+        `${left('□')} ${sign} ${josa(right, '이')} 되려면 □가 ${limit}보다 ${sign === '>' ? '커야' : '작아야'} 해요. ${limit}보다 ${word} 숫자는 ${is(beyond.join(', '))}.`,
       ],
       !medium && [
         `□가 ${limit}일 때 확인하기`,
-        `□가 ${limit}이면 ${left(limit)} ${a > c ? '>' : '<'} ${right}이므로 ${josa(limit, '은')} 들어갈 수 ${edge ? '있어요' : '없어요'}.`,
+        `□가 ${limit}이면 ${josa(left(limit), '과')} ${josa(right, '을')} 비교해요. 소수 둘째 자리 숫자가 ${a} ${a > c ? '>' : '<'} ${because(c)} ${left(limit)} ${a > c ? '>' : '<'} ${is(right)}. ${josa(limit, '은')} 들어갈 수 ${edge ? '있어요' : '없어요'}.`,
       ],
-      ['개수 세기', `들어갈 수 있는 숫자는 ${fits.join(', ')}이므로 모두 ${fits.length}개예요.`],
+      ['개수 세기', `들어갈 수 있는 숫자는 ${because(fits.join(', '))} 모두 ${fits.length}개예요.`],
     ),
   };
 }
@@ -605,12 +706,13 @@ function lastZero(): Body {
       explanations: steps(
         [
           '크기가 같은 수 찾기',
-          `소수의 오른쪽 끝자리 0은 생략할 수 있으므로 ${josa(same, '과')} ${josa(plain, '은')} 크기가 같아요.`,
+          `소수의 오른쪽 끝자리 0은 지워도 크기가 같아요. 그래서 ${josa(same, '과')} ${josa(plain, '은')} 크기가 같아요.`,
         ],
         [
-          '크기가 다른 수 찾기',
-          `${other}에서 ${josa(digit, '은')} 소수 둘째 자리 숫자이므로 나머지 두 수와 크기가 달라요. 답은 ${answer}번이에요.`,
+          '0이 가운데에 있는 수 살펴보기',
+          `${other}의 0은 끝자리가 아니라서 지울 수 없어요. ${other}의 ${josa(digit, '은')} 소수 둘째 자리 숫자라서 ${josa(`0.0${digit}`, '을')} 나타내요.`,
         ],
+        ['답 고르기', `${other}만 크기가 달라요. 답은 ${answer}번이에요.`],
       ),
     };
   }
@@ -627,12 +729,12 @@ function lastZero(): Body {
     correctAnswer: answer,
     explanations: steps(
       [
-        '0의 자리 살펴보기',
-        `${josa(middle, '과')} ${tens}에서 0을 지우면 다른 숫자의 자리가 바뀌어 크기가 달라져요.`,
+        '0을 지워 보기',
+        `${middle}에서 0을 지우면 ${josa(middle.replace('0', ''), '이')} 돼요.\n${tens}에서 0을 지우면 ${josa(tens.replace('0', ''), '이')} 돼요.\n둘 다 다른 숫자의 자리가 바뀌어 크기가 달라져요.`,
       ],
       [
         '생략할 수 있는 0 찾기',
-        `${josa(right, '은')} 오른쪽 끝자리 0을 생략해 ${josa(front, '으로')} 쓸 수 있어요. 답은 ${answer}번이에요.`,
+        `${right}의 0은 오른쪽 끝자리에 있어요. 지워서 ${josa(front, '으로')} 써도 크기가 같아요. 답은 ${answer}번이에요.`,
       ],
     ),
   };
@@ -698,10 +800,12 @@ function fixing(difficulty: Difficulty): Body {
   const op = pickOne<Op>(['+', '-']);
   // The number with fewer places comes first
   let [a, b] = unevenPair(difficulty, op);
-  while (a % 10 !== 0) [a, b] = unevenPair(difficulty, op);
+  // + lines up the right ends (0.6 + 0.25 = 0.31); - just brings the last digit down (0.8 - 0.35 = 0.55)
+  const mistaken = () => (op === '+' ? a / 10 + b : a - b + 2 * (b % 10));
+  // Not 0.5 + 0.25 = 0.30, which is written 0.3 and no longer shows what the friend did
+  while (a % 10 !== 0 || mistaken() % 10 === 0) [a, b] = unevenPair(difficulty, op);
   const [x, y] = [dec(a), dec(b)];
-  // + lines up the right ends (0.5 + 0.25 = 0.3); - just brings the last digit down (0.8 - 0.35 = 0.55)
-  const wrong = dec(op === '+' ? a / 10 + b : a - b + 2 * (b % 10));
+  const wrong = dec(mistaken());
   return {
     subtopic: '잘못된 계산 바르게 고치기',
     question: `친구가 ${x} ${op} ${josa(y, '을')} ${wrong}${called(wrong)} 잘못 계산했습니다. 바르게 계산하면 얼마인가요?`,
@@ -711,8 +815,8 @@ function fixing(difficulty: Difficulty): Body {
       [
         '잘못된 까닭 찾기',
         op === '+'
-          ? `소수점을 맞추지 않고 오른쪽 끝을 맞추어 ${josa(a / 10, '과')} ${josa(b, '을')} 더했어요.`
-          : `${x}의 소수 둘째 자리에 0이 있다고 생각하지 않고 ${josa(b % 10, '을')} 그대로 내려 썼어요.`,
+          ? `친구는 소수점이 아니라 오른쪽 끝을 맞추어 썼어요. 그래서 ${x}의 ${josa((a / 10) % 10, '을')} ${y}의 ${josa(b % 10, '과')} 더했어요. 자리가 다른 숫자끼리는 더하면 안 돼요.`
+          : `${josa(x, '은')} 소수 둘째 자리가 비어 있어요. 친구는 ${y}의 ${josa(b % 10, '을')} 그대로 내려 썼어요. 빈자리를 0으로 생각하고 빼야 해요.`,
       ],
       ...working(a, b, op),
     ),
@@ -733,11 +837,15 @@ function cards(): Body {
     hint: `소수 두 자리 수는 일의 자리, 소수 첫째 자리, 소수 둘째 자리로 되어 있어요. 어느 자리에 가장 ${word} 숫자를 놓아야 할까요?`,
     correctAnswer: Number(`${x}.${y}${z}`),
     explanations: steps(
-      ['숫자의 크기 비교하기', `${word} 숫자부터 차례로 쓰면 ${x}, ${y}, ${is(z)}.`],
       [
-        '높은 자리부터 놓기',
-        `높은 자리의 숫자가 ${big ? '클수록 큰' : '작을수록 작은'} 수이므로 일의 자리부터 차례로 놓으면 ${is(`${x}.${y}${z}`)}.`,
+        '높은 자리부터 생각하기',
+        `높은 자리 숫자가 ${big ? '클수록 큰' : '작을수록 작은'} 수예요. 그래서 가장 높은 일의 자리에 가장 ${word} 숫자를 놓아요.`,
       ],
+      [
+        '숫자 차례로 놓기',
+        `${word} 숫자부터 차례로 쓰면 ${x}, ${y}, ${is(z)}. 일의 자리에 ${x}, 소수 첫째 자리에 ${y}, 소수 둘째 자리에 ${josa(z, '을')} 놓아요.`,
+      ],
+      ['답 구하기', `가장 ${word} 수는 ${is(`${x}.${y}${z}`)}.`],
     ),
   };
 }
@@ -764,9 +872,9 @@ function unknown(): Body {
     explanations: steps(
       [
         '거꾸로 생각하기',
-        `어떤 수${told} ${josa(given, '이')} 되었으므로 어떤 수는 ${given} ${op} ${josa(moved, '으로')} 구해요.`,
+        `어떤 수${told} ${josa(given, '이')} 되었어요. 거꾸로 ${given}${added ? '에서' : '에'} ${josa(moved, '을')} ${added ? '빼면' : '더하면'} 어떤 수가 나와요.`,
       ],
-      ...working(a, b, op),
+      ...working(a, b, op, (result) => ` 어떤 수는 ${is(result)}.`),
     ),
   };
 }
@@ -779,6 +887,8 @@ const STORIES: {
   a: [number, number];
   b: [number, number];
   ask: (a: string, b: string) => string;
+  // Why the two numbers are added or subtracted
+  why: string;
 }[] = [
   {
     op: '+',
@@ -788,6 +898,7 @@ const STORIES: {
     b: [11, 90],
     ask: (a, b) =>
       `지난달에 강아지의 무게는 ${a}kg이었습니다. 한 달 동안 ${b}kg이 늘었다면 지금 강아지의 무게는 몇 kg인가요?`,
+    why: '지난달 무게에 늘어난 무게를 더해요.',
   },
   {
     op: '+',
@@ -797,6 +908,7 @@ const STORIES: {
     b: [20, 190],
     ask: (a, b) =>
       `물이 ${a}L 들어 있는 수조에 물을 ${b}L 더 부었습니다. 수조에 들어 있는 물은 모두 몇 L인가요?`,
+    why: '처음 있던 물에 더 부은 물을 더해요.',
   },
   {
     op: '+',
@@ -806,6 +918,7 @@ const STORIES: {
     b: [110, 290],
     ask: (a, b) =>
       `바구니에 사과 ${a}kg과 배 ${b}kg을 담았습니다. 바구니에 담은 과일은 모두 몇 kg인가요?`,
+    why: '사과의 무게에 배의 무게를 더해요.',
   },
   {
     op: '-',
@@ -815,6 +928,7 @@ const STORIES: {
     b: [810, 930],
     ask: (a, b) =>
       `달리기 연습에서 ${KID_CALL}는 ${b}초, 친구는 ${a}초가 걸렸습니다. ${KID_CALL}는 친구보다 몇 초 더 빨랐나요?`,
+    why: `친구가 걸린 시간에서 ${KID_CALL}가 걸린 시간을 빼요.`,
   },
   {
     op: '-',
@@ -824,6 +938,7 @@ const STORIES: {
     b: [110, 290],
     ask: (a, b) =>
       `책가방의 무게는 ${a}kg입니다. 책 한 권을 꺼냈더니 ${b}kg이 되었습니다. 꺼낸 책의 무게는 몇 kg인가요?`,
+    why: '처음 무게에서 책을 꺼낸 뒤의 무게를 빼요.',
   },
   {
     op: '-',
@@ -833,11 +948,12 @@ const STORIES: {
     b: [110, 190],
     ask: (a, b) =>
       `해바라기의 키는 ${a}m이고, 옥수수의 키는 ${b}m입니다. 해바라기는 옥수수보다 몇 m 더 큰가요?`,
+    why: '해바라기의 키에서 옥수수의 키를 빼요.',
   },
 ];
 
 function story(difficulty: Difficulty): Body {
-  const { op, context, unit, ...s } = pickOne(STORIES);
+  const { op, context, unit, why, ...s } = pickOne(STORIES);
   const pick = ([min, max]: [number, number]) =>
     difficulty === 'easy'
       ? countIn(Math.ceil(min / 10), Math.floor(max / 10)) * 10
@@ -852,50 +968,59 @@ function story(difficulty: Difficulty): Body {
     subtopic: '생활 속 소수의 덧셈과 뺄셈',
     context,
     question: s.ask(dec(a), dec(b)),
-    hint: `${op === '+' ? '늘어나거나 모은 양이니 더하는' : '차이나 줄어든 양이니 빼는'} 식을 세우고 소수점을 맞추어 계산해 보세요.`,
+    hint: `${op === '+' ? '늘어난 뒤의 양이나 모두 모은 양은 더해서 구해요.' : '두 양의 차이는 큰 수에서 작은 수를 빼서 구해요.'} 식을 세우고 소수점을 맞추어 계산해 보세요.`,
     correctAnswer: (op === '+' ? a + b : a - b) / 100,
     explanations: steps(
-      ['식 세우기', `${dec(a)} ${op} ${josa(dec(b), '을')} 계산해요.`],
-      ...working(a, b, op, unit),
+      ['식 세우기', `${why} 식으로 쓰면 ${dec(a)} ${op} ${is(dec(b))}.`],
+      ...working(a, b, op, (result) => ` 답은 ${is(`${result}${unit}`)}.`),
     ),
   };
 }
 
+// first and second say what each calculation is for; last says the answer as the question asked it
 const LONG_STORIES: {
   ops: [Op, Op];
   context: string;
-  unit: string;
   titles: [string, string];
   ask: (a: string, b: string, c: string) => string;
+  first: (a: string, b: string) => string;
+  second: (c: string) => string;
+  last: (result: string) => string;
 }[] = [
   {
     ops: ['+', '-'],
     context: '수조의 물',
-    unit: 'L',
     titles: ['물을 부은 뒤의 양 구하기', '물을 퍼낸 뒤의 양 구하기'],
     ask: (a, b, c) =>
       `수조에 물이 ${a}L 있었습니다. 물을 ${b}L 더 붓고 ${c}L를 퍼냈습니다. 수조에 남은 물은 몇 L인가요?`,
+    first: (a, b) => `처음 있던 물 ${a}L에 더 부은 물 ${b}L를 더해요.`,
+    second: (c) => `물을 부은 뒤의 양에서 퍼낸 물 ${c}L를 빼요.`,
+    last: (result) => `수조에 남은 물은 ${result}L예요.`,
   },
   {
     ops: ['-', '-'],
     context: '남은 리본',
-    unit: 'm',
     titles: ['상자를 묶고 남은 길이 구하기', '꽃을 묶고 남은 길이 구하기'],
     ask: (a, b, c) =>
       `리본 ${a}m 중에서 상자를 묶는 데 ${b}m, 꽃을 묶는 데 ${c}m를 사용했습니다. 남은 리본은 몇 m인가요?`,
+    first: (a, b) => `리본 ${a}m에서 상자를 묶는 데 쓴 ${b}m를 빼요.`,
+    second: (c) => `상자를 묶고 남은 길이에서 꽃을 묶는 데 쓴 ${c}m를 빼요.`,
+    last: (result) => `남은 리본은 ${result}m예요.`,
   },
   {
     ops: ['+', '+'],
     context: '상자의 무게',
-    unit: 'kg',
     titles: ['과일의 무게 구하기', '상자의 무게까지 더하기'],
     ask: (a, b, c) =>
-      `귤 ${a}kg과 감 ${b}kg을 무게가 ${c}kg인 빈 상자에 담았습니다. 과일을 담은 상자는 몇 kg인가요?`,
+      `귤 ${a}kg과 감 ${b}kg을 무게가 ${c}kg인 빈 상자에 담았습니다. 과일을 담은 상자의 무게는 모두 몇 kg인가요?`,
+    first: (a, b) => `귤의 무게 ${a}kg에 감의 무게 ${b}kg을 더해요.`,
+    second: (c) => `과일의 무게에 빈 상자의 무게 ${c}kg을 더해요.`,
+    last: (result) => `과일을 담은 상자의 무게는 모두 ${result}kg이에요.`,
   },
 ];
 
 function longStory(): Body {
-  const { ops, context, unit, titles, ask } = pickOne(LONG_STORIES);
+  const { ops, context, titles, ask, first, second, last } = pickOne(LONG_STORIES);
   const run = (x: number, y: number, op: Op) => (op === '+' ? x + y : x - y);
   const pick = (): [number, number, number] => [
     countIn(11, 29) * 10,
@@ -921,11 +1046,13 @@ function longStory(): Body {
     hint: '앞에서부터 차례로 한 번씩 계산해요. 소수점을 맞추는 것도 잊지 마세요.',
     correctAnswer: result / 100,
     explanations: steps(
-      [titles[0], `${dec(a)} ${ops[0]} ${dec(b)} = ${is(dec(between))}.`],
       [
-        titles[1],
-        `${dec(between)} ${ops[1]} ${dec(c)} = ${dec(result)}이므로 답은 ${is(`${dec(result)}${unit}`)}.`,
+        titles[0],
+        // a has one decimal place and b has two
+        `${first(dec(a), dec(b))}\n${josa(dec(a), '을')} ${josa((a / 100).toFixed(2), '으로')} 생각하고 소수점을 맞추어 계산해요.\n${dec(a)} ${ops[0]} ${dec(b)} = ${is(dec(between))}.`,
       ],
+      [titles[1], `${second(dec(c))}\n${dec(between)} ${ops[1]} ${dec(c)} = ${is(dec(result))}.`],
+      ['답 구하기', last(dec(result))],
     ),
   };
 }

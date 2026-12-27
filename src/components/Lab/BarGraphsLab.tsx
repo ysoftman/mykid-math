@@ -4,6 +4,7 @@ import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
 import { AxisGraphDiagram } from '../Quiz/AxisGraphDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const FRUITS = ['사과', '딸기', '포도', '귤'];
@@ -110,7 +111,7 @@ function BuildGraph() {
   return (
     <Section
       title="1. 막대를 눌러 막대그래프를 만들어요"
-      intro="그래프에서 막대를 그리고 싶은 눈금을 누르거나 표의 단추를 누르면 그래프, 표, 합계가 함께 바뀌어요."
+      intro="그래프에서 막대 끝이 올 눈금을 눌러 보세요. 표의 +, − 단추를 눌러도 돼요. 그래프, 표, 합계가 함께 바뀌어요."
     >
       <Choice
         label="막대의 방향"
@@ -257,8 +258,8 @@ function ChangeStep() {
         가장 큰 수: {TALLEST} ÷ {size} = {TALLEST / size}칸
       </Result>
       <p className="text-sm leading-relaxed text-blue-950">
-        가장 큰 수까지 나타내야 하므로 눈금은 적어도 {TALLEST / size}칸 있어야 해요. 한 칸을 너무
-        크게 정하면 막대가 짧아져서 길이를 비교하기 어려워요.
+        가장 큰 수까지 나타내야 하니까 눈금은 적어도 {TALLEST / size}칸 있어야 해요. 한 칸을 너무
+        크게 정하면 막대가 모두 짧아져서 길이를 비교하기 어려워요.
       </p>
     </Section>
   );
@@ -325,7 +326,7 @@ function FindBar() {
         note={
           rest === 0 ? (
             <>
-              맞아요! 합계에서 나머지를 빼면{' '}
+              맞아요! 합계에서 그려진 세 막대의 합을 빼면{' '}
               <Keep>
                 {total} - {add(known)} = {guess}명이에요.
               </Keep>
@@ -362,13 +363,22 @@ export const BarGraphsLab: React.FC = () => (
       </p>
     </div>
 
+    <LabConcept
+      points={[
+        '막대그래프는 조사한 수를 막대의 길이로 나타낸 그래프예요.',
+        '막대가 길수록 수가 많아서 많고 적음이 한눈에 보여요.',
+        '막대의 칸 수에 눈금 한 칸의 크기를 곱하면 막대가 나타내는 수예요.',
+      ]}
+      example="눈금 한 칸이 2명일 때 5칸인 막대: 5 × 2 = 10명"
+    />
+
     <LabGuide />
 
     <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
       <GameIcon name="grSurvey" className="h-10 w-10 shrink-0" />
       <p className="text-sm leading-relaxed text-blue-950">
-        <strong>막대그래프</strong>는 조사한 자료의 수를 막대 모양으로 나타낸 그래프예요. 막대의
-        길이를 비교하면 많고 적음을 한눈에 알 수 있어요.
+        <strong>표</strong>에서는 수와 합계를 바로 알 수 있어요. <strong>막대그래프</strong>에서는
+        막대의 길이만 보고도 어느 것이 많고 적은지 한눈에 비교할 수 있어요.
       </p>
     </div>
 
@@ -379,9 +389,8 @@ export const BarGraphsLab: React.FC = () => (
     <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
       <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
       <p>
-        <strong>기억해요:</strong> 막대그래프를 읽을 때는 눈금 한 칸의 크기부터 알아봐요. 막대가
-        나타내는 수는 (막대의 칸 수) × (눈금 한 칸의 크기)예요. 합계를 바로 알고 싶을 때는 표가
-        편리해요.
+        <strong>기억해요:</strong> 막대그래프를 읽을 때는 눈금 한 칸의 크기부터 알아봐요. 눈금 한
+        칸의 크기를 바꾸면 막대의 칸 수는 달라져도 막대가 나타내는 수는 그대로예요.
       </p>
     </div>
   </section>

@@ -318,6 +318,116 @@ test('hints do not give the answer away', () => {
   }
 });
 
+test('hints keep to the units of the difficulty and to the step counted by', () => {
+  let counted = 0;
+  for (const p of problems) {
+    if (p.difficulty === 'medium') expect(p.hint).not.toMatch(/억|조/);
+    if (!p.question.includes('몇 번 만에')) continue;
+    // "1000만이 열 개 모이면" said nothing to a child counting by 100만
+    for (const amount of p.hint.match(/\d+[만억조]/g) ?? []) {
+      if (!amount.startsWith('10000')) expect(p.question).toContain(amount);
+    }
+    counted++;
+  }
+  expect(counted).toBeGreaterThan(50);
+});
+
+test('explanations are short everyday sentences', () => {
+  for (const p of problems) {
+    for (const line of p.explanations.flatMap((e) => e.content.split('\n'))) {
+      // "~이므로 ~이고 ~이므로" in one breath was hard to follow
+      expect(line).not.toMatch(/므로|입니다|습니다/);
+      if (line.length > 50) throw new Error(`${p.subtopic}: ${line.length} letters in "${line}"`);
+    }
+  }
+});
+
+test('comparing three numbers names the place that decides it', () => {
+  let byPlace = 0;
+  let byLength = 0;
+  for (const p of problems) {
+    if (!p.subtopic.endsWith('크기 비교')) continue;
+    const values = optionsOf(p.question);
+    const [listed, why, last] = p.explanations.map((e) => e.content.split('\n'));
+    // Every choice again in one form, with its number of digits
+    expect(listed.map((line) => toValue(line.slice(2, line.indexOf(' ('))))).toEqual(values);
+    for (const line of listed) expect(line).toMatch(/\(\S+ 자리 수\)$/);
+    for (const [i, line] of why.entries()) {
+      if (line.includes('자리 수가')) byLength++;
+      const said = line.match(/^(.+?)[과와] (.+?)[은는] (\S+)의 자리에서 처음 달라요\.$/);
+      if (!said) continue;
+      const [a, b] = [toValue(said[1]), toValue(said[2])];
+      const above = 10 ** (PLACES.indexOf(said[3]) + 1);
+      expect(Math.floor(a / above)).toBe(Math.floor(b / above));
+      const [mine, other] = [digitOf(a, said[3]), digitOf(b, said[3])];
+      expect(mine).not.toBe(other);
+      expect(why[i + 1]).toStartWith(`${mine} ${a > b ? '>' : '<'} ${other}`);
+      expect(a).toBe(values[Number(p.correctAnswer) - 1]);
+      byPlace++;
+    }
+    expect(last[0].split(' > ').map(toValue)).toEqual([...values].sort((a, b) => b - a));
+  }
+  expect(byPlace).toBeGreaterThan(RUNS / 10);
+  expect(byLength).toBeGreaterThan(RUNS / 10);
+});
+
+test('what is added to reach 10000 is counted out, not read off the finished sum', () => {
+  const gaps = new Set<number>();
+  for (const p of problems) {
+    const near = Number(p.question.match(/^(\d+)에 얼마를 더하면 10000이 되나요\?$/)?.[1]);
+    if (!near) continue;
+    const gap = 10000 - near;
+    const text = p.explanations.map((e) => e.content).join('\n');
+    // "9990 + 10 = 10000이므로 10을 더해야 해요" only repeated the answer
+    if (gap > 1) expect(text).not.toContain(`${near} + ${gap} = 10000`);
+    if (gap >= 1000) expect(text).toContain(`1000이 ${near / 1000}개인 수`);
+    else if (gap > 1) expect(text).toContain(`${gap - 1} + 1 = ${gap}`);
+    // "9999 바로 다음 수" would be the answer itself
+    else expect(p.hint).not.toContain('다음');
+    gaps.add(gap);
+  }
+  expect([...gaps].sort((a, b) => a - b)).toEqual([1, 10, 100, 1000, 2000, 3000, 4000, 5000]);
+});
+
+test('a number written from words is shown cut into fours with its zeros filled in', () => {
+  const cut = (n: number) => String(n).replace(/\B(?=(\d{4})+$)/g, '\u00a0');
+  let seen = 0;
+  for (const p of problems) {
+    const text = p.explanations.map((e) => e.content).join('\n');
+    if (p.question.includes('수로 바르게 쓴 것')) {
+      expect(text).toContain(cut(optionsOf(p.question)[Number(p.correctAnswer) - 1]));
+    } else if (p.subtopic === '수로 썼을 때 0의 개수') {
+      const groups = cut(toValue(p.question.split(/[을를] 수로 쓰면/)[0]));
+      expect(text).toContain(groups);
+      expect(groups.split('0').length - 1).toBe(Number(p.correctAnswer));
+      // The zeros of each group add up to the answer
+      const sum = text.match(/^([\d +]+) = (\d+)/m);
+      if (sum) {
+        expect(numbers(sum[1]).reduce((a, b) => a + b, 0)).toBe(Number(p.correctAnswer));
+        expect(Number(sum[2])).toBe(Number(p.correctAnswer));
+      }
+    } else continue;
+    seen++;
+  }
+  expect(seen).toBeGreaterThan(RUNS / 5);
+});
+
+test('covering the zeros of 만, 십만 or 백만 leaves how many of them there are', () => {
+  let seen = 0;
+  for (const p of problems) {
+    if (p.subtopic !== '만, 십만, 백만이 몇 개인 수') continue;
+    const [, zeros, left] =
+      p.explanations
+        .map((e) => e.content)
+        .join('\n')
+        .match(/뒤의 0 (\d)개를 가리면 (\d+)[이가] 남아요/) ?? [];
+    expect(Number(left) * 10 ** Number(zeros)).toBe(numbers(p.question)[0]);
+    expect(Number(left)).toBe(Number(p.correctAnswer));
+    seen++;
+  }
+  expect(seen).toBeGreaterThan(100);
+});
+
 test('the table shows every digit under its place and hides the asked one', () => {
   const draw = (digits: string) =>
     renderToStaticMarkup(createElement(PlaceValueDiagram, { kind: 'place-value', digits }));
@@ -345,4 +455,25 @@ test('the lab shows one number as digits, words and a sum, and counts on by 십�
   expect(text).toContain('천의 자리 숫자 5는 5000을 나타내요.');
   expect(text).toContain('23억 1482만 3000');
   expect(text).toContain('십만의 자리 숫자만 5에서 8로 바뀌고');
+  // The ideas of the unit come before the steps of the experiment, about the number first shown
+  expect(html.indexOf('핵심 개념')).toBeGreaterThan(0);
+  expect(html.indexOf('핵심 개념')).toBeLessThan(html.indexOf('실험 순서'));
+  expect(text).toContain('같은 숫자라도 어느 자리에 있는지에 따라 나타내는 값이 달라요.');
+  expect(text).toContain('35204에서 5는 천의 자리 숫자라서 5000을 나타내요.');
+});
+
+test('the lab says what a carry does when counting on passes 9', async () => {
+  const { CountOnNote } = await importLabs(() => import('../../components/Lab/BigNumbersLab'));
+  const note = (stepPlace: number, times: number) =>
+    renderToStaticMarkup(createElement(CountOnNote, { stepPlace, times })).replace(/<[^>]+>/g, '');
+  // 23억 1452만 3000: the 십만 digit is 5 and the 십억 digit, the highest, is 2
+  expect(note(5, 4)).toBe('십만의 자리 숫자만 5에서 9로 바뀌고, 나머지 숫자는 그대로예요.');
+  // After six steps the digit is 1, not 0, so the note speaks of the moment it passed 9
+  expect(note(5, 5)).toBe(
+    '십만의 자리 숫자가 9에서 0으로 넘어갈 때 백만의 자리 숫자가 1 커졌어요.',
+  );
+  expect(note(5, 6)).toBe(note(5, 5));
+  expect(note(9, 7)).toBe('십억의 자리 숫자만 2에서 9로 바뀌고, 나머지 숫자는 그대로예요.');
+  // There was no 백억 digit to grow by 1
+  expect(note(9, 8)).toBe('십억의 자리 숫자가 9에서 0으로 넘어갈 때 백억의 자리가 새로 생겼어요.');
 });

@@ -1,5 +1,14 @@
 import type { Difficulty, Problem } from '../../types/math';
-import { copula, josa, pickOne, randomInt, type Step, shuffle, steps } from '../mathHelpers';
+import {
+  because,
+  copula,
+  josa,
+  pickOne,
+  randomInt,
+  type Step,
+  shuffle,
+  steps,
+} from '../mathHelpers';
 import { KID_CALL } from '../profile';
 
 const MAN = 10_000;
@@ -67,9 +76,15 @@ const hideDigit = (n: number, place: number) => {
   const at = digits.length - 1 - place;
   return `${digits.slice(0, at)}?${digits.slice(at + 1)}`;
 };
+const endsInConsonant = (text: number | string) => josa(text, '이').endsWith('이');
 // 오천이백이라고, 오천이백사라고
-const quote = (text: string) => `${text}${josa(text, '이').endsWith('이') ? '이라고' : '라고'}`;
-const choiceLines = (options: string[]) => options.map((o, i) => `\n${'①②③'[i]} ${o}`).join('');
+const quote = (text: string) => `${text}${endsInConsonant(text) ? '이라고' : '라고'}`;
+const is = (text: number | string) => `${text}${copula(text)}`;
+const CIRCLED = '①②③';
+const choiceLines = (options: string[]) => options.map((o, i) => `\n${CIRCLED[i]} ${o}`).join('');
+// "네 자리 수", "열세 자리 수"
+const COUNT_NAMES = '영 한 두 세 네 다섯 여섯 일곱 여덟 아홉 열 열한 열두 열세 열네'.split(' ');
+const lengthName = (n: number) => `${COUNT_NAMES[String(n).length]} 자리 수`;
 const distinctDigits = (count: number) => shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, count);
 const toNumber = (digits: number[]) => Number(digits.join(''));
 
@@ -112,6 +127,19 @@ function numbersToCompare(length: number): number[] {
   ];
 }
 
+// Why one of two different numbers is the larger, in the order a child compares them: the number of
+// digits first, then digit by digit from the highest place
+function compareLine(mine: number, other: number, show: (n: number) => string): string {
+  const [a, b] = [String(mine), String(other)];
+  const word = mine > other ? '커요' : '작아요';
+  if (a.length !== b.length) {
+    return `${josa(show(mine), '은')} ${lengthName(mine)}라서 ${lengthName(other)}인 ${show(other)}보다 ${word}.`;
+  }
+  const at = [...a].findIndex((digit, i) => digit !== b[i]);
+  const place = PLACES[a.length - 1 - at];
+  return `${josa(show(mine), '과')} ${josa(show(other), '은')} ${place}의 자리에서 처음 달라요.\n${a[at]} ${mine > other ? '>' : '<'} ${because(b[at])} ${josa(show(mine), '이')} 더 ${word}.`;
+}
+
 // How many times a smaller unit goes into 억 and 조
 const UNIT_STEPS = [
   { big: '억', small: '1000만', count: 10, why: '1000만이 10개이면 1억이에요.' },
@@ -119,14 +147,14 @@ const UNIT_STEPS = [
     big: '억',
     small: '100만',
     count: 100,
-    why: '100만이 10개이면 1000만이고, 1000만이 10개이면 1억이에요. 그래서 1억은 100만이 100개인 수예요.',
+    why: '100만이 10개이면 1000만이에요.\n1000만이 10개이면 1억이에요.\n그래서 1억은 100만이 100개인 수예요.',
   },
   { big: '조', small: '1000억', count: 10, why: '1000억이 10개이면 1조예요.' },
   {
     big: '조',
     small: '100억',
     count: 100,
-    why: '100억이 10개이면 1000억이고, 1000억이 10개이면 1조예요. 그래서 1조는 100억이 100개인 수예요.',
+    why: '100억이 10개이면 1000억이에요.\n1000억이 10개이면 1조예요.\n그래서 1조는 100억이 100개인 수예요.',
   },
 ];
 
@@ -156,8 +184,8 @@ const TYPES = {
   ],
 } as const;
 
-const PLACE_HINT =
-  '일의 자리부터 왼쪽으로 일, 십, 백, 천, 만, 십만, 백만, 천만의 자리이고, 다음은 억의 자리예요.';
+// Only for numbers up to 천만
+const PLACE_HINT = '자리 이름은 일의 자리부터 왼쪽으로 일, 십, 백, 천, 만, 십만, 백만, 천만이에요.';
 
 export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
   const id = `big_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
@@ -174,6 +202,10 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
     ]);
     const hundreds = randomInt(91, 99);
     const ten: Step = ['10000 알아보기', '1000이 10개인 수가 10000이에요.'];
+    const hundred =
+      '100이 10개이면 1000이에요.\n1000이 10개이면 10000이에요.\n그래서 10000은 100이 100개인 수예요.';
+    // 6000 is counted in thousands; 9990 is a few steps short of 9999, the number just before 10000
+    const byThousands = gap >= 1000;
     const item: { question: string; answer: number; hint: string; why: Step; last: Step } = pickOne(
       [
         {
@@ -183,7 +215,7 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
           why: ten,
           last: [
             '더 필요한 수 구하기',
-            `10 - ${have} = ${10 - have}이므로 ${10 - have}개 더 있어야 해요.`,
+            `지금 ${have}개가 있으니까 10 - ${have} = ${10 - have}개 더 있어야 해요.`,
           ],
         },
         {
@@ -193,30 +225,40 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
           why: ['10000원 알아보기', '1000원짜리 지폐 10장이 10000원이에요.'],
           last: [
             '더 필요한 수 구하기',
-            `10 - ${have} = ${10 - have}이므로 ${10 - have}장 더 있어야 해요.`,
+            `지금 ${have}장이 있으니까 10 - ${have} = ${10 - have}장 더 있어야 해요.`,
           ],
         },
         {
           question: `${near}에 얼마를 더하면 10000이 되나요?`,
           answer: gap,
-          hint: '두 수가 수직선에서 얼마나 떨어져 있는지 떠올려 보세요.',
-          why: ['10000 알아보기', '10000은 1000이 10개인 수이고, 9999 바로 다음의 수예요.'],
+          hint: byThousands
+            ? '두 수가 각각 천이 몇 개인 수인지 생각해 보세요.'
+            : gap === 1
+              ? '수를 차례로 셀 때 두 수가 얼마나 떨어져 있는지 떠올려 보세요.'
+              : '10000은 9999 바로 다음 수예요. 9999까지 얼마나 남았는지 먼저 세어 보세요.',
+          why: byThousands
+            ? [
+                '1000이 몇 개인지 알아보기',
+                `${josa(near, '은')} 1000이 ${near / 1000}개인 수예요.\n10000은 1000이 10개인 수예요.`,
+              ]
+            : ['10000 알아보기', '10000은 9999보다 1만큼 더 큰 수예요.'],
           last: [
             '더할 수 구하기',
-            `${near} + ${gap} = 10000이므로 ${josa(gap, '을')} 더해야 해요.`,
+            byThousands
+              ? `1000이 10 - ${near / 1000} = ${gap / 1000}개 더 있어야 해요.\n그래서 ${josa(gap, '을')} 더해야 해요.`
+              : gap === 1
+                ? `${near} + 1 = 10000이라서 1을 더해야 해요.`
+                : `${near}에서 9999까지는 ${gap - 1}만큼이에요. 거기서 1만큼 더 가면 10000이에요.\n${gap - 1} + 1 = ${because(gap)} ${josa(gap, '을')} 더해야 해요.`,
           ],
         },
         {
           question: `100이 ${hundreds}개 있습니다. 100이 몇 개 더 있으면 10000이 되나요?`,
           answer: 100 - hundreds,
           hint: '10000은 100이 100개인 수예요.',
-          why: [
-            '10000 알아보기',
-            '100이 10개이면 1000이고, 1000이 10개이면 10000이에요. 그래서 10000은 100이 100개인 수예요.',
-          ],
+          why: ['10000 알아보기', hundred],
           last: [
             '더 필요한 수 구하기',
-            `100 - ${hundreds} = ${100 - hundreds}이므로 ${100 - hundreds}개 더 있어야 해요.`,
+            `지금 ${hundreds}개가 있으니까 100 - ${hundreds} = ${100 - hundreds}개 더 있어야 해요.`,
           ],
         },
         {
@@ -229,10 +271,15 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
           why: [
             '작은 수부터 모으기',
             unit === 1000
-              ? '1000씩 세면 8000, 9000 다음에 10000이에요.'
-              : '100이 10개이면 1000이고, 1000이 10개이면 10000이에요.',
+              ? '1000씩 세면 1000, 2000, 3000처럼 커져요.\n8000, 9000 다음이 10000이에요.'
+              : '100이 10개이면 1000이에요.\n1000이 10개이면 10000이에요.',
           ],
-          last: ['개수 구하기', `10000은 ${josa(unit, '이')} ${count}개인 수예요.`],
+          last: [
+            '개수 구하기',
+            unit === 1000
+              ? '1000씩 10번 세었으니까 10000은 1000이 10개인 수예요.'
+              : '100이 10개씩 10묶음이라서 10000은 100이 100개인 수예요.',
+          ],
         },
       ],
     );
@@ -266,7 +313,7 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
         ['자리 찾기', `?가 있는 곳은 ${PLACES[place]}의 자리예요.`],
         [
           '숫자 쓰기',
-          `${josa(10 ** place, '이')} ${count}개이므로 ${PLACES[place]}의 자리 숫자는 ${count}${copula(count)}.`,
+          `${PLACES[place]}의 자리 숫자는 ${josa(10 ** place, '이')} 몇 개인지 나타내요.\n${josa(10 ** place, '이')} ${count}개라서 ?에 알맞은 숫자는 ${is(count)}.`,
         ],
       ),
     };
@@ -291,7 +338,7 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
         ],
         [
           '나타내는 값 구하기',
-          `${josa(digit, '은')} ${josa(10 ** place, '이')} ${digit}개임을 나타내므로 □에 알맞은 수는 ${value}${copula(value)}.`,
+          `${PLACES[place]}의 자리 숫자 ${josa(digit, '은')} ${josa(10 ** place, '이')} ${digit}개라는 뜻이에요.\n그래서 □에 알맞은 수는 ${is(value)}.`,
         ],
       ),
     };
@@ -324,6 +371,7 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
     const cut = writeNumber(n);
     const reading = readNumber(n);
     const toRead = Math.random() < 0.5;
+    const units = difficulty === 'hard' ? '조, 억, 만' : '만';
     return {
       ...base,
       subtopic: {
@@ -338,18 +386,20 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
       correctAnswer: number,
       explanations: toRead
         ? steps(
+            ['네 자리씩 끊기', `${josa(n, '을')} 일의 자리부터 네 자리씩 끊으면 ${is(cut)}.`],
             [
-              '네 자리씩 끊기',
-              `${josa(n, '을')} 일의 자리부터 네 자리씩 끊으면 ${cut}${copula(cut)}.`,
+              '읽기',
+              `숫자가 0인 자리는 읽지 않아요.\n${josa(cut, '은')} ${quote(reading)} 읽어요.`,
             ],
-            ['읽기', `${josa(cut, '은')} ${quote(reading)} 읽으므로 답은 ${number}번이에요.`],
+            ['답 고르기', `바르게 읽은 것은 ${number}번이에요.`],
           )
         : steps(
-            ['숫자로 나타내기', `${josa(reading, '은')} ${cut}${copula(cut)}.`],
+            ['숫자로 나타내기', `${josa(reading, '은')} ${is(cut)}.`],
             [
               '빈 자리에 0 쓰기',
-              `${josa(cut, '을')} 자리에 맞게 쓰고 빈 자리에 0을 쓰면 ${n}이므로 답은 ${number}번이에요.`,
+              `${units} 뒤에는 숫자를 꼭 네 자리씩 써요.\n빈 자리는 0으로 채워요.\n${digitGroups(n).join('\u00a0')}`,
             ],
+            ['답 고르기', `붙여 쓰면 ${because(n)} 답은 ${number}번이에요.`],
           ),
     };
   }
@@ -377,7 +427,7 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
             '바뀌는 자리 찾기',
             `${josa(terms[0], '과')} ${josa(terms[1], '을')} 비교하면 ${name}의 자리 숫자만 1 커졌어요.`,
           ],
-          ['뛰어 센 수 구하기', `${name}의 자리 숫자가 1씩 커지므로 ${step}씩 뛰어 세었어요.`],
+          ['뛰어 센 수 구하기', `${name}의 자리 숫자가 1씩 커지니까 ${step}씩 뛰어 세었어요.`],
         ),
       };
     }
@@ -393,7 +443,7 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
         ['바뀌는 자리 찾기', `${step}씩 뛰어 세면 ${name}의 자리 숫자가 1씩 커져요.`],
         [
           '뛰어 세기',
-          `${terms.join(' → ')}이므로 ${name}의 자리 숫자는 ${josa(from + times, '이')} 돼요.`,
+          `${terms.join(' → ')}\n${name}의 자리 숫자는 ${josa(from + times, '이')} 돼요.`,
         ],
       ),
     };
@@ -409,8 +459,24 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
     const word = largest ? '큰' : '작은';
     // Hard writes each of the three in its own way
     const styles = difficulty === 'hard' ? shuffle([String, writeNumber, readNumber]) : [String];
-    const sorted = [...values].sort((a, b) => b - a).map(writeNumber);
-    const cuts = values.map((v, i) => `${i + 1}번은 ${writeNumber(v)}`).join(', ');
+    // Five digits are compared as they stand, longer numbers cut into 만, 억 and 조
+    const show = difficulty === 'easy' ? String : writeNumber;
+    const sorted = [...values].sort((a, b) => b - a);
+    const others = values.filter((v) => v !== target);
+    const short = sorted[2];
+    const sameLength = String(short).length === String(sorted[0]).length;
+    const reasons = sameLength
+      ? [
+          '자리 수가 모두 같아서 높은 자리 숫자부터 차례로 비교해요.',
+          ...others.map((other) => compareLine(target, other, show)),
+        ]
+      : target === short
+        ? [`자리 수가 가장 적은 ${josa(show(short), '이')} 가장 작아요.`]
+        : [
+            `${josa(show(short), '은')} 자리 수가 적어서 가장 작아요.`,
+            '남은 두 수는 높은 자리 숫자부터 차례로 비교해요.',
+            compareLine(target, sorted[1], show),
+          ];
     return {
       ...base,
       subtopic: {
@@ -422,8 +488,16 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
       hint: '자리 수가 다르면 자리 수가 많은 수가 더 커요. 자리 수가 같으면 가장 높은 자리 숫자부터 차례로 비교해요.',
       correctAnswer: number,
       explanations: steps(
-        ['네 자리씩 끊어 보기', `${cuts}${copula(cuts)}.`],
-        ['크기 비교하기', `${sorted.join(' > ')}이므로 가장 ${word} 수는 ${number}번이에요.`],
+        [
+          {
+            easy: '자리 수 알아보기',
+            medium: '네 자리씩 끊고 자리 수 알아보기',
+            hard: '같은 모양으로 쓰고 자리 수 알아보기',
+          }[difficulty],
+          values.map((v, i) => `${CIRCLED[i]} ${show(v)} (${lengthName(v)})`).join('\n'),
+        ],
+        [`가장 ${word} 수 찾기`, reasons.join('\n')],
+        ['답 고르기', `${sorted.map(show).join(' > ')}\n가장 ${word} 수는 ${number}번이에요.`],
       ),
     };
   }
@@ -441,13 +515,14 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
       correctAnswer: count,
       explanations: steps(
         [
-          `${name}의 자리 찾기`,
-          `${n}에서 ${name}의 자리 숫자는 ${digitAt(n, place)}${copula(digitAt(n, place))}. 그 뒤에는 숫자가 ${place}개 더 있어요.`,
+          `${name} 알아보기`,
+          `${josa(name, '은')} ${is(10 ** place)}. 1 뒤에 0이 ${place}개 있어요.`,
         ],
         [
-          '개수 구하기',
-          `뒤에 있는 숫자 ${place}개를 빼고 읽으면 ${count}이므로 ${josa(name, '이')} ${count}개인 수예요.`,
+          `0을 ${place}개 가리기`,
+          `${n}에서 뒤의 0 ${place}개를 가리면 ${josa(count, '이')} 남아요.`,
         ],
+        ['개수 구하기', `그래서 ${josa(n, '은')} ${josa(name, '이')} ${count}개인 수예요.`],
       ),
     };
   }
@@ -464,18 +539,29 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
           ])();
     const reading = readNumber(n);
     const cut = writeNumber(n);
-    const zeros = String(n).split('0').length - 1;
+    const groups = digitGroups(n);
+    // Zeros in each group of four that has any, from the front
+    const counts = groups.map((group) => group.split('0').length - 1).filter(Boolean);
+    const zeros = counts.reduce((sum, count) => sum + count, 0);
+    // 억 and 조 come up only at the level that has them
+    const units = difficulty === 'medium' ? '만' : '조, 억, 만';
     return {
       ...base,
       subtopic: '수로 썼을 때 0의 개수',
       question: `${josa(reading, '을')} 수로 쓰면 0은 모두 몇 개인가요?`,
-      hint: '만, 억, 조로 끊어 숫자로 쓴 다음, 뒤쪽 빈 자리를 네 자리씩 0으로 채워 보세요.',
+      hint: `먼저 ${units} 단위로 끊어 수로 써 보세요. ${units} 뒤에는 숫자를 꼭 네 자리씩 쓰고, 빈 자리는 0으로 채워요.`,
       correctAnswer: zeros,
       explanations: steps(
-        ['만, 억, 조로 끊어 쓰기', `${josa(reading, '은')} ${cut}${copula(cut)}.`],
+        ['끊어서 수로 쓰기', `${josa(reading, '은')} ${is(cut)}.`],
         [
-          '빈 자리에 0 쓰고 세기',
-          `네 자리씩 띄어 쓰면 ${digitGroups(n).join('\u00a0')}이고, 0은 모두 ${zeros}개예요.`,
+          '빈 자리에 0 쓰기',
+          `${units} 뒤에는 숫자를 꼭 네 자리씩 써요.\n빈 자리는 0으로 채워요.\n${groups.join('\u00a0')}`,
+        ],
+        [
+          '0 세기',
+          counts.length > 1
+            ? `묶음마다 0을 세면 ${counts.map((count) => `${count}개`).join(', ')}예요.\n${counts.join(' + ')} = ${because(zeros)} 0은 모두 ${zeros}개예요.`
+            : `0을 세어 보면 모두 ${zeros}개예요.`,
         ],
       ),
     };
@@ -497,10 +583,14 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
       hint: PLACE_HINT,
       correctAnswer: number,
       explanations: steps(
+        [
+          '네 자리씩 끊기',
+          `${josa(n, '을')} 일의 자리부터 네 자리씩 끊으면 ${is(writeNumber(n))}.`,
+        ],
         ['자리 찾기', `${josa(digit, '은')} ${PLACES[place]}의 자리 숫자예요.`],
         [
           '나타내는 값 구하기',
-          `${PLACES[place]}의 자리 숫자 ${josa(digit, '은')} ${josa(writeNumber(value), '을')} 나타내므로 답은 ${number}번이에요.`,
+          `${PLACES[place]}의 자리 숫자 ${josa(digit, '은')} ${josa(writeNumber(value), '을')} 나타내요.\n그래서 답은 ${number}번이에요.`,
         ],
       ),
     };
@@ -521,21 +611,22 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
         ['억', EOK, '1조'],
       ] as const);
       const times = randomInt(2, 9);
-      const start = MAN - times * step;
+      const left = times * step;
+      const start = MAN - left;
       return {
         ...base,
         subtopic,
         question: `${writeNumber(start * fromSize)}에서 ${step}${from}씩 뛰어 세면 몇 번 만에 ${josa(goal, '이')} 되나요?`,
-        hint: `1000${josa(from, '이')} 열 개 모이면 ${josa(goal, '이')} 돼요.`,
+        hint: `${josa(goal, '은')} 10000${josa(from, '과')} 같아요. ${goal}까지 얼마가 남았는지 먼저 구해 보세요.`,
         correctAnswer: times,
         explanations: steps(
           [
             `${goal}까지 남은 수 구하기`,
-            `${josa(goal, '은')} 10000${josa(from, '과')} 같아요. 10000 - ${start} = ${times * step}이므로 ${times * step}${josa(from, '이')} 남았어요.`,
+            `${josa(goal, '은')} 10000${josa(from, '과')} 같아요.\n10000 - ${start} = ${because(left)} ${left}${josa(from, '이')} 남았어요.`,
           ],
           [
             '몇 번인지 구하기',
-            `${times * step}${josa(from, '은')} ${step}${josa(from, '이')} ${times}개인 수이므로 ${times}번 만에 ${josa(goal, '이')} 돼요.`,
+            `${left}${josa(from, '은')} ${step}${josa(from, '이')} ${times}개인 수예요.\n한 번에 ${step}${from}씩 가니까 ${times}번 만에 ${josa(goal, '이')} 돼요.`,
           ],
         ),
       };
@@ -559,9 +650,9 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
         explanations: steps(
           [
             '이웃한 두 수 비교하기',
-            `${terms[0]}에 ${step}${josa(unit, '을')} 더하면 ${josa(terms[1], '이')} 돼요.`,
+            `${terms[0]}에 ${step}${josa(unit, '을')} 더하면 ${josa(terms[1], '이')} 돼요.\n${terms[1]}에 ${step}${josa(unit, '을')} 더해도 ${josa(terms[2], '이')} 돼요.`,
           ],
-          ['뛰어 센 수 구하기', `${step}${unit}씩 뛰어 센 수이므로 □에 알맞은 수는 ${step}이에요.`],
+          ['뛰어 센 수 구하기', `${step}${unit}씩 커지니까 □에 알맞은 수는 ${is(step)}.`],
         ),
       };
     }
@@ -575,10 +666,13 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
       hint,
       correctAnswer: total,
       explanations: steps(
-        ['뛰어 센 수의 합', `${step}${unit}씩 ${times}번 뛰어 세면 ${jump}${unit} 커져요.`],
+        [
+          '얼마나 커지는지 구하기',
+          `${step}${unit}씩 ${times}번이면 ${step} × ${times} = ${jump}${unit} 커져요.`,
+        ],
         [
           '도착한 수 구하기',
-          `${start}${unit} + ${jump}${unit} = ${total}${unit}이므로 □에 알맞은 수는 ${total}${copula(total)}.`,
+          `${start}${unit} + ${jump}${unit} = ${total}${unit}\n그래서 □에 알맞은 수는 ${is(total)}.`,
         ],
       ),
     };
@@ -601,10 +695,13 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
       hint: '뛰어 센 만큼 거꾸로 작아지게 세면 처음 수가 나와요.',
       correctAnswer: start,
       explanations: steps(
-        ['뛰어 센 수의 합', `${step}${unit}씩 ${times}번 뛰어 세면 ${jump}${unit} 커져요.`],
+        [
+          '얼마나 커졌는지 구하기',
+          `${step}${unit}씩 ${times}번이면 ${step} × ${times} = ${jump}${unit} 커져요.`,
+        ],
         [
           '처음 수 구하기',
-          `${start + jump}${unit} - ${jump}${unit} = ${start}${unit}이므로 □에 알맞은 수는 ${start}${copula(start)}.`,
+          `커진 만큼 다시 빼면 처음 수가 나와요.\n${start + jump}${unit} - ${jump}${unit} = ${start}${unit}\n그래서 □에 알맞은 수는 ${is(start)}.`,
         ],
       ),
     };
@@ -630,13 +727,17 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
         : '높은 자리에 작은 숫자를 놓을수록 수가 작아져요. 맨 앞자리에는 0을 놓을 수 없어요.',
       correctAnswer: digit,
       explanations: steps(
+        !largest && [
+          '맨 앞자리 정하기',
+          `높은 자리에 작은 숫자를 놓을수록 수가 작아져요.\n하지만 맨 앞에 0을 놓으면 여섯 자리 수가 안 돼요.\n그래서 0 다음으로 작은 ${josa(up[1], '을')} 맨 앞에 놓아요.`,
+        ],
         [
           `가장 ${word} 수 만들기`,
           largest
-            ? `높은 자리부터 큰 숫자를 차례로 놓으면 ${n}${copula(n)}.`
-            : `맨 앞에는 0을 놓을 수 없으므로 0 다음으로 작은 ${josa(up[1], '을')} 놓고, 나머지는 작은 숫자부터 차례로 놓으면 ${n}${copula(n)}.`,
+            ? `높은 자리에 큰 숫자를 놓을수록 수가 커져요.\n큰 숫자부터 차례로 놓으면 ${is(n)}.`
+            : `남은 숫자는 작은 것부터 차례로 놓아요.\n가장 작은 수는 ${is(n)}.`,
         ],
-        ['자리 숫자 찾기', `${n}에서 ${PLACES[place]}의 자리 숫자는 ${digit}${copula(digit)}.`],
+        ['자리 숫자 찾기', `${n}에서 ${PLACES[place]}의 자리 숫자는 ${is(digit)}.`],
       ),
     };
   }
@@ -653,11 +754,11 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '종류별 금액 구하기',
-          `100만 원짜리 ${a}장은 ${a * 100}만 원, 10만 원짜리 ${b}장은 ${b * 10}만 원, 만 원짜리 ${c}장은 ${c}만 원이에요.`,
+          `100만 원짜리 ${a}장은 ${a * 100}만 원이에요.\n10만 원짜리 ${b}장은 ${b * 10}만 원이에요.\n만 원짜리 ${c}장은 ${c}만 원이에요.`,
         ],
         [
           '모두 더하기',
-          `${a * 100}만 + ${b * 10}만 + ${c}만 = ${total}만이므로 □에 알맞은 수는 ${total}${copula(total)}.`,
+          `${a * 100}만 + ${b * 10}만 + ${c}만 = ${total}만\n찾은 돈은 모두 ${total}만 원이라서 □에 알맞은 수는 ${is(total)}.`,
         ],
       ),
     };
@@ -693,11 +794,16 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '바뀌는 자리 찾기',
-          `${josa(writeNumber(amount), '을')} ${more ? '더하면' : '빼면'} ${PLACES[place]}의 자리 숫자만 ${by} ${more ? '커져요' : '작아져요'}.`,
+          // "1만은 만이 1개인 수" would say nothing
+          `${
+            amount === MAN
+              ? `1만 더 ${word} 수는 `
+              : `${josa(writeNumber(amount), '은')} ${josa(PLACES[place], '이')} ${by}개인 수예요.\n그래서 `
+          }${PLACES[place]}의 자리 숫자만 ${by} ${more ? '커져요' : '작아져요'}.\n다른 자리 숫자는 그대로예요.`,
         ],
         [
           '숫자 구하기',
-          `${writeNumber(n)}에서 ${PLACES[place]}의 자리 숫자는 ${old}${copula(old)}. ${old} ${more ? '+' : '-'} ${by} = ${digit}이므로 ?에 알맞은 숫자는 ${digit}${copula(digit)}.`,
+          `${writeNumber(n)}에서 ${PLACES[place]}의 자리 숫자는 ${is(old)}.\n${old} ${more ? '+' : '-'} ${by} = ${because(digit)} ?에 알맞은 숫자는 ${is(digit)}.`,
         ],
       ),
     };
@@ -721,7 +827,7 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
             '개수 구하기',
             groups === 1
               ? `1${josa(big, '은')} ${josa(small, '이')} ${total}개인 수예요.`
-              : `${groups}${josa(big, '은')} 1${josa(big, '이')} ${groups}개이므로 ${count} × ${groups} = ${total}개인 수예요.`,
+              : `${groups}${josa(big, '은')} 1${josa(big, '이')} ${groups}개인 수예요.\n${josa(small, '이')} ${count}개씩 ${groups}묶음이니까 ${count} × ${groups} = ${total}개예요.`,
           ],
         ),
       };
@@ -736,7 +842,7 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
         [`1${big} 알아보기`, why],
         [
           `${count}개씩 묶기`,
-          `${total} ÷ ${count} = ${groups}이므로 □에 알맞은 수는 ${groups}${copula(groups)}.`,
+          `${josa(small, '이')} ${count}개 모일 때마다 1${josa(big, '이')} 돼요.\n${total}개는 ${count}개씩 ${groups}묶음이에요.\n${total} ÷ ${count} = ${because(groups)} □에 알맞은 수는 ${is(groups)}.`,
         ],
       ),
     };
@@ -763,14 +869,18 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
       correctAnswer: answer,
       explanations: steps(
         [
+          '네 자리씩 끊기',
+          `${josa(n, '을')} 일의 자리부터 네 자리씩 끊으면 ${is(writeNumber(n))}.`,
+        ],
+        [
           '나타내는 값 알아보기',
-          `앞의 ${josa(same, '은')} ${PLACES[front]}의 자리 숫자이므로 ${josa(value(front), '을')}, 뒤의 ${josa(same, '은')} ${PLACES[back]}의 자리 숫자이므로 ${josa(value(back), '을')} 나타내요.`,
+          `앞의 ${josa(same, '은')} ${PLACES[front]}의 자리 숫자라서 ${josa(value(front), '을')} 나타내요.\n뒤의 ${josa(same, '은')} ${PLACES[back]}의 자리 숫자라서 ${josa(value(back), '을')} 나타내요.`,
         ],
         [
           '몇 배인지 구하기',
           gap === 1
-            ? '한 자리 차이이므로 10배예요.'
-            : `한 자리마다 10배가 되고 ${gap === 2 ? '두' : '세'} 자리 차이이므로 ${tens} = ${answer}배예요.`,
+            ? '두 숫자는 한 자리 떨어져 있어요.\n한 자리 왼쪽으로 가면 값이 10배가 되니까 답은 10배예요.'
+            : `두 숫자는 ${gap === 2 ? '두' : '세'} 자리 떨어져 있어요.\n한 자리 왼쪽으로 갈 때마다 값이 10배가 돼요.\n${tens} = ${because(answer)} 답은 ${answer}배예요.`,
         ],
       ),
     };
@@ -795,20 +905,20 @@ export function generateBigNumbersProblem(difficulty: Difficulty): Problem {
     ...base,
     subtopic: '□ 안에 들어갈 수 있는 숫자의 개수',
     question: `${lead}${high}\u00a0□${mine}${low} ${sign} ${right}입니다. 1부터 9까지의 숫자 중에서 □ 안에 들어갈 수 있는 숫자는 모두 몇 개인가요?`,
-    hint: `${high} 앞의 수가 같으므로 다음으로 높은 ${place}의 자리 숫자를 비교해요. 그 자리 숫자가 같을 때는 다음 자리까지 비교해 보세요.`,
+    hint: `${high} 앞의 수가 같아요. 그다음으로 높은 ${place}의 자리 숫자를 비교해 보세요. 그 자리 숫자가 같을 때는 다음 자리도 봐야 해요.`,
     correctAnswer: fits.length,
     explanations: steps(
       [
         '높은 자리부터 비교하기',
-        `두 수 모두 ${lead}${high}이므로 ${place}의 자리 숫자인 □와 ${josa(digit, '을')} 비교해요. □가 ${digit}보다 ${greater ? '크면' : '작으면'} 알맞아요.`,
+        `두 수 모두 ${lead}${josa(high, '으로')} 시작해요.\n그래서 ${place}의 자리 숫자인 □와 ${josa(digit, '을')} 비교해요.\n□가 ${digit}보다 ${greater ? '크면' : '작으면'} 알맞아요.`,
       ],
       [
         `□가 ${digit}일 때 알아보기`,
-        `${digit * 1000 + mine}${josa(low, '은')} ${digit * 1000 + other}${low}보다 ${mine > other ? '크므로' : '작으므로'} ${josa(digit, '은')} 들어갈 수 ${fits.includes(digit) ? '있어요' : '없어요'}.`,
+        `□가 ${digit}${endsInConsonant(digit) ? '이면' : '면'} ${place}의 자리 숫자가 같아서 다음 자리를 비교해요.\n${digit * 1000 + mine}${josa(low, '은')} ${digit * 1000 + other}${low}보다 ${mine > other ? '커요' : '작아요'}.\n그래서 ${josa(digit, '은')} 들어갈 수 ${fits.includes(digit) ? '있어요' : '없어요'}.`,
       ],
       [
         '숫자 세기',
-        `□ 안에 들어갈 수 있는 숫자는 ${fits.join(', ')}이므로 모두 ${fits.length}개예요.`,
+        `□ 안에 들어갈 수 있는 숫자는 ${is(fits.join(', '))}.\n모두 ${fits.length}개예요.`,
       ],
     ),
   };

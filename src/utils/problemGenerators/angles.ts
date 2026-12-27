@@ -1,5 +1,14 @@
 import type { Difficulty, FigureShape, Problem } from '../../types/math';
-import { josa, pickOne, randomInt, type Step, shuffle, steps } from '../mathHelpers';
+import {
+  because,
+  copula,
+  josa,
+  pickOne,
+  randomInt,
+  type Step,
+  shuffle,
+  steps,
+} from '../mathHelpers';
 import { KID_CALL } from '../profile';
 
 type Point = [number, number];
@@ -118,7 +127,7 @@ const KINDS = {
 };
 const KIND_NOTE: Step = [
   '예각과 둔각 알기',
-  '0°보다 크고 직각보다 작은 각을 예각, 직각보다 크고 180°보다 작은 각을 둔각이라고 해요. 직각은 90°예요.',
+  '예각은 0°보다 크고 직각(90°)보다 작은 각이에요.\n둔각은 직각(90°)보다 크고 180°보다 작은 각이에요.',
 ];
 const pickKind = () => pickOne(['예각', '둔각'] as const);
 
@@ -128,6 +137,26 @@ const SQUARES = [
   { angles: [45, 45, 90], longest: Math.sqrt(3) },
 ];
 const SQUARES_TEXT = '각도가 30°, 60°, 90°인 삼각자와 45°, 45°, 90°인 삼각자';
+const SQUARE_NAMES = ['30°, 60°, 90°인 삼각자', '45°, 45°, 90°인 삼각자'];
+const SQUARES_HINT = '삼각자마다 직각이 어디에 있는지 먼저 찾아보세요.';
+const TELL_SQUARES: Step = [
+  '두 삼각자 구별하기',
+  `두 변의 길이가 같은 삼각자가 ${SQUARE_NAMES[1]}예요.\n세 변의 길이가 모두 다른 삼각자가 ${SQUARE_NAMES[0]}예요.`,
+];
+// How a pupil sees which angle of a 삼각자 lies at the shared corner, where no square mark is drawn
+function squareCorner(which: number, size: number): Step {
+  const marked = '이 삼각자의 직각은 직각 표시가 있는 꼭짓점에 있어요.';
+  const text =
+    size === 90
+      ? '이 삼각자의 다른 두 꼭짓점에는 직각 표시가 없어요.\n그래서 ?가 있는 꼭짓점의 각이 직각이고, 90°예요.'
+      : size === 45
+        ? `${marked}\n남은 두 각은 모두 45°니까 ?가 있는 꼭짓점의 각은 45°예요.`
+        : `${marked}\n남은 두 각 중에서 덜 벌어진 각이 30°, 더 벌어진 각이 60°예요.\n?가 있는 꼭짓점의 각은 ${size === 30 ? '덜' : '더'} 벌어진 각이니까 ${deg(size)}예요.`;
+  return [`${SQUARE_NAMES[which]}의 각 찾기`, text];
+}
+// Three angles added one after another, as a pupil would in the head
+const addThree = ([a, b, c]: number[]) =>
+  `먼저 ${a} + ${b} = ${a + b}${copula(a + b)}.\n여기에 ${josa(c, '을')} 더하면 ${a + b} + ${c} = ${a + b + c}${copula(a + b + c)}.\n그래서 세 각의 크기의 합은 ${deg(a + b + c)}예요.`;
 // The sides from the corner of this size, each with the angle at its other end
 function squareSides(which: number, size: number) {
   const { angles, longest } = SQUARES[which];
@@ -150,6 +179,7 @@ const DRAFTS = {
     const order = shuffle([0, 1, 2]);
     const big = Math.random() < 0.5;
     const answer = order.indexOf(big ? 2 : 0) + 1;
+    const ranking = [2, 1, 0].map((k) => NUMBERS[order.indexOf(k)]).join(', ');
     return {
       subtopic: '각의 크기 비교',
       question: `그림의 ①~③ 중에서 크기가 가장 ${big ? '큰' : '작은'} 각은 몇 번인가요?`,
@@ -163,10 +193,8 @@ const DRAFTS = {
           '각의 크기 알기',
           '각의 크기는 변의 길이와 상관없이 두 변이 벌어진 정도예요. 많이 벌어질수록 큰 각이에요.',
         ],
-        [
-          '번호 찾기',
-          `두 변이 가장 ${big ? '많이' : '적게'} 벌어진 각을 찾으면 ${answer}번이에요.`,
-        ],
+        ['벌어진 정도 비교하기', `두 변이 많이 벌어진 각부터 차례로 쓰면 ${ranking} 순서예요.`],
+        ['번호 찾기', `두 변이 가장 ${big ? '많이' : '적게'} 벌어진 각은 ${answer}번이에요.`],
       ),
     };
   },
@@ -174,7 +202,8 @@ const DRAFTS = {
   classify: (): Draft => {
     const kind = pickKind();
     const sizes = shuffle([multipleOf(5, 25, 75), 90, multipleOf(5, 110, 160)]);
-    const answer = sizes.findIndex(KINDS[kind].is) + 1;
+    const numberOf = (name: keyof typeof KINDS) => sizes.findIndex(KINDS[name].is) + 1;
+    const answer = numberOf(kind);
     return {
       subtopic: '예각과 둔각 찾기',
       question: `그림의 ①~③ 중에서 ${kind}은 몇 번인가요?`,
@@ -187,10 +216,15 @@ const DRAFTS = {
       ),
       hint: '먼저 직각을 찾고, 다른 두 각이 직각보다 작은지 큰지 살펴보세요.',
       correctAnswer: answer,
-      explanations: steps(KIND_NOTE, [
-        '번호 찾기',
-        `직각은 ${sizes.indexOf(90) + 1}번이에요. 직각보다 ${KINDS[kind].than} 각은 ${answer}번이므로 ${kind}은 ${answer}번이에요.`,
-      ]),
+      explanations: steps(
+        KIND_NOTE,
+        ['직각 찾기', `직각 표시가 있는 ${sizes.indexOf(90) + 1}번이 직각이에요.`],
+        [
+          '직각과 비교하기',
+          `${numberOf('예각')}번은 직각보다 덜 벌어져서 예각이에요.\n${numberOf('둔각')}번은 직각보다 더 벌어져서 둔각이에요.`,
+        ],
+        ['번호 찾기', `그래서 ${kind}은 ${answer}번이에요.`],
+      ),
     };
   },
 
@@ -224,7 +258,7 @@ const DRAFTS = {
         ['직각과 비교하기', `그림의 각은 ${text}.`],
         [
           '알맞은 각도 고르기',
-          `보기에서 여기에 맞는 각도는 ${deg(size)}이므로 답은 ${answer}번이에요.`,
+          `보기에서 여기에 맞는 각도는 ${deg(size)}예요.\n그래서 답은 ${answer}번이에요.`,
         ],
       ),
     };
@@ -245,10 +279,13 @@ const DRAFTS = {
       explanations: steps(
         ['그림에서 각도 찾기', `두 각도는 ${deg(a)}와 ${deg(b)}예요.`],
         plus
-          ? ['두 각도 더하기', `${a} + ${b} = ${answer}이므로 두 각도의 합은 ${deg(answer)}예요.`]
+          ? [
+              '두 각도 더하기',
+              `자연수의 덧셈처럼 계산하면 ${a} + ${b} = ${answer}${copula(answer)}.\n단위 °를 붙이면 두 각도의 합은 ${deg(answer)}예요.`,
+            ]
           : [
               '큰 각도에서 작은 각도 빼기',
-              `${big} - ${small} = ${answer}이므로 두 각도의 차는 ${deg(answer)}예요.`,
+              `자연수의 뺄셈처럼 계산하면 ${big} - ${small} = ${answer}${copula(answer)}.\n단위 °를 붙이면 두 각도의 차는 ${deg(answer)}예요.`,
             ],
       ),
     };
@@ -269,7 +306,7 @@ const DRAFTS = {
       correctAnswer: size,
       explanations: steps(whichScale('변 ㄴㄷ', onRight), [
         '각도 읽기',
-        `${other} 눈금 ${josa(180 - size, '이')} 아니라 ${read} 눈금을 읽으면 각 ㄱㄴㄷ의 크기는 ${deg(size)}예요.`,
+        `변 ㄴㄱ과 만나는 ${read} 눈금은 ${size}${copula(size)}. ${other} 눈금 ${josa(180 - size, '은')} 읽지 않아요.\n그래서 각 ㄱㄴㄷ의 크기는 ${deg(size)}예요.`,
       ]),
     };
   },
@@ -286,10 +323,17 @@ const DRAFTS = {
       visual: figure(measured(size, onRight)),
       hint: '안쪽 눈금과 바깥쪽 눈금 중에서 변 ㄴㄷ 쪽에서 0부터 시작하는 눈금을 읽어야 해요.',
       correctAnswer: size,
-      explanations: steps(whichScale('변 ㄴㄷ', onRight), [
-        '바르게 읽기',
-        `${deg(wrong)}는 ${other} 눈금을 읽은 것이에요. ${read} 눈금을 읽으면 ${deg(size)}예요. 각 ㄱㄴㄷ은 직각보다 ${size < 90 ? '작으므로' : '크므로'} ${deg(size)}가 맞아요.`,
-      ]),
+      explanations: steps(
+        whichScale('변 ㄴㄷ', onRight),
+        [
+          '바르게 읽기',
+          `${deg(wrong)}는 ${other} 눈금을 읽은 것이에요.\n${read} 눈금을 읽으면 ${deg(size)}예요.`,
+        ],
+        [
+          '직각과 비교해 확인하기',
+          `각 ㄱㄴㄷ은 직각보다 ${size < 90 ? '작아요' : '커요'}. 그래서 90°보다 ${size < 90 ? '작은' : '큰'} ${deg(size)}가 맞아요.`,
+        ],
+      ),
     };
   },
 
@@ -308,7 +352,7 @@ const DRAFTS = {
       correctAnswer: found.length,
       explanations: steps(KIND_NOTE, [
         '개수 세기',
-        `90°보다 ${KINDS[kind].than} 각도는 ${degrees(found)}이므로 ${kind}은 모두 ${found.length}개예요.`,
+        `90°보다 ${KINDS[kind].than} 각도는 ${degrees(found)}예요.\n그래서 ${kind}은 모두 ${found.length}개예요.`,
       ]),
     };
   },
@@ -336,7 +380,7 @@ const DRAFTS = {
           ],
           [
             '각도의 합 구하기',
-            `${a} + ${b} = ${whole}이므로 각 ㄱㅇㄷ의 크기는 ${deg(whole)}예요.`,
+            `두 각도를 더하면 ${a} + ${b} = ${whole}${copula(whole)}.\n그래서 각 ㄱㅇㄷ의 크기는 ${deg(whole)}예요.`,
           ],
         ),
       };
@@ -346,7 +390,7 @@ const DRAFTS = {
       subtopic: '이어 붙인 각의 각도',
       question: `그림에서 각 ㄱㅇㄷ의 크기는 ${deg(whole)}입니다. 각 ${ask}의 크기는 몇 도인가요?`,
       visual: shape(ask === 'ㄱㅇㄴ' ? ['?', deg(b)] : [deg(a), '?']),
-      hint: `각 ㄱㅇㄷ에서 각 ${other}만큼을 빼면 각 ${ask}이 남아요.`,
+      hint: '각 ㄱㅇㄷ은 각 ㄱㅇㄴ과 각 ㄴㅇㄷ을 이어 붙인 각이에요. 전체 각도와 한쪽 각도를 알면 나머지 한쪽도 알 수 있어요.',
       correctAnswer: answer,
       explanations: steps(
         [
@@ -355,7 +399,7 @@ const DRAFTS = {
         ],
         [
           '각도의 차 구하기',
-          `${whole} - ${known} = ${answer}이므로 각 ${ask}의 크기는 ${deg(answer)}예요.`,
+          `전체에서 각 ${other}만큼을 빼면 각 ${ask}이 남아요.\n${whole} - ${known} = ${answer}${copula(answer)}.\n그래서 각 ${ask}의 크기는 ${deg(answer)}예요.`,
         ],
       ),
     };
@@ -378,13 +422,17 @@ const DRAFTS = {
       guesses.push(Math.abs(180 - size * 2) > 40 ? 180 - size : size + sign * (far + 15));
     }
     const said = shuffle(guesses);
-    const gaps = said.map((n) => {
-      const [big, small] = [Math.max(n, size), Math.min(n, size)];
-      return `${big} - ${small} = ${big - small}`;
-    });
+    const who = difficulty === 'hard' ? [KID_CALL, '동생', '친구'] : [KID_CALL, '친구'];
+    const gaps = said
+      .map((n, i) => {
+        const [big, small] = [Math.max(n, size), Math.min(n, size)];
+        return `${josa(who[i], '은')} ${big} - ${small} = ${because(big - small)} ${deg(big - small)} 차이 나요.`;
+      })
+      .join('\n');
+    const least = difficulty === 'hard' ? '가장' : '더';
     const conclusion: Step = [
-      '차가 가장 작은 각도 고르기',
-      `잰 각도와의 차가 작을수록 가깝게 어림한 것이에요. 가장 가깝게 어림한 각도는 ${deg(best)}예요.`,
+      `차가 ${least} 작은 각도 고르기`,
+      `잰 각도와의 차가 작을수록 가깝게 어림한 것이에요. 차가 ${least} 작은 ${who[said.indexOf(best)]}의 ${deg(best)}가 ${least} 가깝게 어림한 각도예요.`,
     ];
     if (difficulty === 'hard') {
       const onRight = Math.random() < 0.5;
@@ -400,7 +448,7 @@ const DRAFTS = {
             '각도 재기',
             `변 ㄴㄷ 쪽에서 0부터 시작하는 ${read} 눈금을 읽으면 각 ㄱㄴㄷ의 크기는 ${deg(size)}예요.`,
           ],
-          ['잰 각도와의 차 구하기', gaps.join(', ')],
+          ['잰 각도와의 차 구하기', gaps],
           conclusion,
         ),
       };
@@ -410,13 +458,7 @@ const DRAFTS = {
       question: `각도기로 재면 ${deg(size)}인 각을 ${KID_CALL}는 ${deg(said[0])}, 친구는 ${deg(said[1])}로 어림했습니다. 더 가깝게 어림한 각도는 몇 도인가요?`,
       hint: '어림한 각도와 각도기로 잰 각도의 차를 각각 구해 비교해 보세요.',
       correctAnswer: best,
-      explanations: steps(
-        ['잰 각도와의 차 구하기', gaps.join(', ')],
-        [
-          '차가 더 작은 각도 고르기',
-          `잰 각도와의 차가 작을수록 가깝게 어림한 것이에요. 더 가깝게 어림한 각도는 ${deg(best)}예요.`,
-        ],
-      ),
+      explanations: steps(['잰 각도와의 차 구하기', gaps], conclusion),
     };
   },
 
@@ -435,18 +477,18 @@ const DRAFTS = {
         : `그림과 같은 삼각형 ㄱㄴㄷ에서 ${name}의 크기는 몇 도인가요?`,
       visual: figure(cut ? fan(180, angles, labels) : { points, names: 'ㄱㄴㄷ', angles: labels }),
       hint: cut
-        ? '세 각을 모으면 직선이 되므로 세 각의 크기의 합은 180°예요.'
+        ? '세 각을 모으면 직선이 되니까 세 각의 크기의 합은 180°예요.'
         : `${TRIANGLE_SUM} 180°에서 아는 두 각의 크기를 빼 보세요.`,
       correctAnswer: answer,
       explanations: steps(
         ['세 각의 크기의 합 알기', TRIANGLE_SUM],
         [
           '아는 두 각의 크기 더하기',
-          `${a} + ${b} = ${a + b}이므로 두 각의 크기의 합은 ${deg(a + b)}예요.`,
+          `아는 두 각의 크기를 더하면 ${a} + ${b} = ${a + b}${copula(a + b)}.`,
         ],
         [
           '나머지 각 구하기',
-          `180 - ${a + b} = ${answer}이므로 ${name}의 크기는 ${deg(answer)}예요.`,
+          `180°에서 두 각의 크기의 합을 빼면 180 - ${a + b} = ${answer}${copula(answer)}.\n그래서 ${name}의 크기는 ${deg(answer)}예요.`,
         ],
       ),
     };
@@ -471,15 +513,12 @@ const DRAFTS = {
       explanations: steps(
         [
           '네 각의 크기의 합 알기',
-          `사각형을 삼각형 2개로 나누면 180 × 2 = 360이므로 ${QUADRILATERAL_SUM}`,
+          `사각형은 삼각형 2개로 나눌 수 있어요.\n삼각형 2개의 각을 모두 더하면 180 × 2 = 360이에요.\n그래서 ${QUADRILATERAL_SUM}`,
         ],
-        [
-          '아는 세 각의 크기 더하기',
-          `${known.join(' + ')} = ${360 - answer}이므로 세 각의 크기의 합은 ${deg(360 - answer)}예요.`,
-        ],
+        ['아는 세 각의 크기 더하기', addThree(known)],
         [
           '나머지 각 구하기',
-          `360 - ${360 - answer} = ${answer}이므로 ${name}의 크기는 ${deg(answer)}예요.`,
+          `360°에서 세 각의 크기의 합을 빼면 360 - ${360 - answer} = ${answer}${copula(answer)}.\n그래서 ${name}의 크기는 ${deg(answer)}예요.`,
         ],
       ),
     };
@@ -525,18 +564,12 @@ const DRAFTS = {
         }),
         rightMarks: rightMarks(corners, flip),
       }),
-      hint: '한 점에 모인 두 각이 각각 삼각자의 어느 각인지 찾아 더해 보세요.',
+      hint: `${SQUARES_HINT} 그러면 한 점에 모인 두 각이 각각 몇 도인지 알 수 있어요.`,
       correctAnswer: whole,
-      explanations: steps(
-        [
-          '한 점에 모인 두 각 찾기',
-          `한 점에 모인 두 각은 한 삼각자의 ${deg(first)}인 각과 다른 삼각자의 ${deg(second)}인 각이에요.`,
-        ],
-        [
-          '각도의 합 구하기',
-          `${first} + ${second} = ${whole}이므로 ?로 표시한 각의 크기는 ${deg(whole)}예요.`,
-        ],
-      ),
+      explanations: steps(TELL_SQUARES, squareCorner(0, first), squareCorner(1, second), [
+        '각도의 합 구하기',
+        `?로 표시한 각은 두 각을 이어 붙인 각이에요.\n두 각도를 더하면 ${first} + ${second} = ${whole}${copula(whole)}.\n그래서 ?로 표시한 각의 크기는 ${deg(whole)}예요.`,
+      ]),
     };
   },
 
@@ -577,16 +610,15 @@ const DRAFTS = {
           flip,
         ),
       }),
-      hint: '한 점에서 겹친 두 각이 각각 삼각자의 어느 각인지 찾아 큰 각에서 작은 각을 빼 보세요.',
+      hint: `${SQUARES_HINT} 그러면 한 꼭짓점에서 겹친 두 각이 각각 몇 도인지 알 수 있어요.`,
       correctAnswer: answer,
       explanations: steps(
-        [
-          '겹친 두 각 찾기',
-          `한 점에서 겹친 두 각은 한 삼각자의 ${deg(big)}인 각과 다른 삼각자의 ${deg(small)}인 각이에요.`,
-        ],
+        TELL_SQUARES,
+        squareCorner(0, which === 0 ? small : big),
+        squareCorner(1, which === 1 ? small : big),
         [
           '각도의 차 구하기',
-          `${big} - ${small} = ${answer}이므로 ?로 표시한 각의 크기는 ${deg(answer)}예요.`,
+          `큰 각에서 겹친 작은 각만큼을 빼면 ?로 표시한 각이 남아요.\n${big} - ${small} = ${answer}${copula(answer)}.\n그래서 ?로 표시한 각의 크기는 ${deg(answer)}예요.`,
         ],
       ),
     };
@@ -611,7 +643,7 @@ const DRAFTS = {
         angles: [null, null, null, '?'],
         protractor: 5,
       }),
-      hint: '각 ㄱㅇㄷ과 각 ㄴㅇㄷ의 크기를 각도기로 읽은 다음 두 각도의 차를 구해 보세요.',
+      hint: '각 ㄱㅇㄴ은 밑금에서 시작하지 않아서 눈금을 바로 읽을 수 없어요. 밑금에 맞춘 변 ㅇㄷ에서 시작하는 각 ㄱㅇㄷ과 각 ㄴㅇㄷ을 먼저 읽어 보세요.',
       correctAnswer: answer,
       explanations: steps(
         whichScale('변 ㅇㄷ', onRight),
@@ -621,7 +653,7 @@ const DRAFTS = {
         ],
         [
           '각도의 차 구하기',
-          `${whole} - ${part} = ${answer}이므로 각 ㄱㅇㄴ의 크기는 ${deg(answer)}예요.`,
+          `각 ㄱㅇㄷ에서 각 ㄴㅇㄷ만큼을 빼면 각 ㄱㅇㄴ이 남아요.\n${whole} - ${part} = ${answer}${copula(answer)}.\n그래서 각 ㄱㅇㄴ의 크기는 ${deg(answer)}예요.`,
         ],
       ),
     };
@@ -656,10 +688,13 @@ const DRAFTS = {
           three ? '세 각의 크기의 합 알기' : '네 각의 크기의 합 알기',
           three ? TRIANGLE_SUM : QUADRILATERAL_SUM,
         ],
-        !three && ['아는 두 각의 크기 더하기', `${a} + ${b} = ${total}`],
+        !three && [
+          '아는 두 각의 크기 더하기',
+          `아는 두 각의 크기를 더하면 ${a} + ${b} = ${total}${copula(total)}.`,
+        ],
         [
           '㉠과 ㉡의 각도의 합 구하기',
-          `${all} - ${total} = ${answer}이므로 ㉠과 ㉡의 각도의 합은 ${deg(answer)}예요.`,
+          `전체에서 아는 ${three ? '각의 크기를' : '두 각의 크기의 합을'} 빼면 ㉠과 ㉡의 각도의 합이 남아요.\n${all} - ${total} = ${answer}${copula(answer)}.\n그래서 ㉠과 ㉡의 각도의 합은 ${deg(answer)}예요.`,
         ],
       ),
     };
@@ -707,7 +742,7 @@ const DRAFTS = {
         ],
         [
           '개수 세기',
-          `${found.map(({ k }, i) => `${k}개짜리는 ${counts[i]}개`).join(', ')}이므로 ${kind}은 모두 ${counts.length > 1 ? `${counts.join(' + ')} = ` : ''}${answer}개예요.`,
+          `옆으로 한 칸씩 옮겨 가며 세어요.\n${found.map(({ k }, i) => `${k}개짜리는 ${counts[i]}개`).join(', ')}예요.\n그래서 ${kind}은 모두 ${counts.length > 1 ? `${counts.join(' + ')} = ` : ''}${answer}개예요.`,
         ],
       ),
     };
@@ -733,13 +768,10 @@ const DRAFTS = {
       correctAnswer: answer,
       explanations: steps(
         ['네 각의 크기의 합 알기', `모은 네 각은 사각형의 네 각이고, ${QUADRILATERAL_SUM}`],
-        [
-          '아는 세 각의 크기 더하기',
-          `${known.join(' + ')} = ${360 - answer}이므로 세 각의 크기의 합은 ${deg(360 - answer)}예요.`,
-        ],
+        ['아는 세 각의 크기 더하기', addThree(known)],
         [
           '나머지 각 구하기',
-          `360 - ${360 - answer} = ${answer}이므로 ?로 표시한 각의 크기는 ${deg(answer)}예요.`,
+          `360°에서 세 각의 크기의 합을 빼면 360 - ${360 - answer} = ${answer}${copula(answer)}.\n그래서 ?로 표시한 각의 크기는 ${deg(answer)}예요.`,
         ],
       ),
     };
@@ -776,16 +808,16 @@ const DRAFTS = {
           names,
         ),
       ),
-      hint: `먼저 작은 각 한 개의 크기를 구하고, ${name}에 작은 각이 몇 개 들어 있는지 세어 보세요.`,
+      hint: `먼저 작은 각 한 개의 크기를 구해 보세요. 그다음 ${name}에 작은 각이 몇 개 들어 있는지 세어 보세요.`,
       correctAnswer: answer,
       explanations: steps(
         [
           '작은 각 한 개의 크기 구하기',
-          `${whole} ÷ ${n} = ${size}이므로 작은 각 한 개는 ${deg(size)}예요.`,
+          `${deg(whole)}를 ${josa(n, '으로')} 똑같이 나누면 ${whole} ÷ ${n} = ${size}${copula(size)}.\n그래서 작은 각 한 개는 ${deg(size)}예요.`,
         ],
         [
           `${name}의 크기 구하기`,
-          `${name}은 작은 각 ${k}개를 이어 붙인 각이에요. ${size} × ${k} = ${answer}이므로 ${deg(answer)}예요.`,
+          `${name}은 작은 각 ${k}개를 이어 붙인 각이에요.\n${size} × ${k} = ${answer}${copula(answer)}.\n그래서 ${name}의 크기는 ${deg(answer)}예요.`,
         ],
       ),
     };

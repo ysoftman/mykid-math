@@ -5,7 +5,7 @@ import { FigureDiagram } from '../../components/Quiz/FigureDiagram';
 import type { Difficulty, FigureShape, Problem, ProblemVisual } from '../../types/math';
 import { josa } from '../mathHelpers';
 import { importLabs } from '../testHelpers';
-import { generateProblem } from '.';
+import { generateProblemStrict as generateProblem } from '.';
 import {
   cellsOf,
   equalAnglesOnly,
@@ -381,39 +381,49 @@ const FACTS = [
   '변의 길이가 모두 같은지, 각의 크기도 모두 같은지 두 가지를 모두 확인해 보세요.',
   '정다각형은 변의 길이가 모두 같아요.',
   '변이 몇 개인지 생각해 보세요.',
-  '정다각형은 변의 길이가 모두 같으므로 길이의 합을 변의 수로 나누어요.',
+  '길이가 같은 변이 몇 개 모여서 이 합이 되었는지 생각해 보세요.',
   '한 변의 길이를 아는 정다각형에서 모든 변의 길이의 합을 먼저 구해 보세요.',
   '전체 길이에서 남은 길이를 빼면 정다각형의 모든 변의 길이의 합이 돼요.',
+  '이만큼을 정다각형을 만드는 데 썼어요.',
   '다각형에서 서로 이웃하지 않는 두 꼭짓점을 이은 선분을 대각선이라고 해요.',
   '이웃한 두 꼭짓점을 이으면 변이에요.',
   '대각선은 이웃하지 않는 두 꼭짓점을 이어요.',
   '한 꼭짓점에서 자기 자신과 이웃한 두 꼭짓점으로는 대각선을 그을 수 없어요.',
+  '이런 꼭짓점은 3개예요.',
   '한 꼭짓점에서 대각선을 그을 수 없는 꼭짓점은 자기 자신과 이웃한 두 꼭짓점이에요.',
   '작은 다각형부터 그려 보며 규칙을 찾아도 좋아요.',
   '꼭짓점마다 차례로 대각선을 그어 보세요.',
   '이미 그은 대각선은 다시 세지 않아요.',
+  '이미 찾은 대각선은 빼고 꼭짓점마다 차례로 찾아요.',
   '꼭짓점마다 이웃하지 않는 꼭짓점과 모두 이어져 있는지 차례로 확인해 보세요.',
   '두 대각선의 길이, 두 대각선이 만나 이루는 각, 만나는 점에서 꼭짓점까지의 길이를 비교해 보세요.',
   '길이가 같은 선분을 찾아보세요.',
   '채울 모양 위에 조각의 변과 나란한 선을 그어 조각과 같은 크기로 나누어 보세요.',
   '조각은 돌려서 놓아도 돼요.',
-  '채울 모양과 조각이 각각 정삼각형 몇 개의 크기와 같은지 알아보세요.',
+  '채울 모양과 조각이 각각 작은 정삼각형 몇 개의 크기와 같은지 알아보세요.',
+  '채울 모양에 조각의 변과 나란한 선을 그어 작은 정삼각형으로 나누어요.',
   '점선은 조각을 이어 붙인 곳이라 변이 아니에요.',
   '바깥을 둘러싼 선분만 세어 보세요.',
   '곧게 이어진 선분은 하나의 변이에요.',
-  '이어 붙인 곳은 도형의 안쪽이 되므로 변이 아니에요.',
-  '두 조각의 변이 곧게 이어지면 하나의 변이 돼요.',
+  '이어 붙인 곳(점선)은 도형의 안쪽이라서 변이 아니에요.',
+  '두 조각의 변이 곧게 이어지면 하나의 변으로 세어요.',
 ];
 // Why the right quadrilateral is the only one, by what is asked
-const QUAD_WHY: Record<string, string> = {
-  '두 대각선의 길이가 같은 사각형은':
+const QUAD_WHY: Record<string, string[]> = {
+  '두 대각선의 길이가 같은 사각형은': [
     '두 대각선의 길이를 재어 비교하면 직사각형만 두 대각선의 길이가 같아요.',
-  '두 대각선이 서로 수직으로 만나는 사각형은':
+  ],
+  '두 대각선이 서로 수직으로 만나는 사각형은': [
     '두 대각선이 만나 이루는 각이 직각인 것은 마름모예요.',
-  '한 대각선이 다른 대각선을 똑같이 둘로 나누지 않는 사각형은':
-    '직사각형, 평행사변형, 마름모는 한 대각선이 다른 대각선을 똑같이 둘로 나누고, 그림의 사다리꼴은 그렇지 않아요.',
-  '두 대각선의 길이가 같고 서로 수직으로 만나는 사각형은':
-    '두 대각선의 길이가 같고, 만나서 이루는 각도 직각인 것은 정사각형이에요.',
+  ],
+  '한 대각선이 다른 대각선을 똑같이 둘로 나누지 않는 사각형은': [
+    '직사각형, 평행사변형, 마름모는 한 대각선이 다른 대각선을 똑같이 둘로 나누어요.',
+    '그림의 사다리꼴은 두 대각선이 만나는 점의 양쪽 길이가 서로 달라요.',
+  ],
+  '두 대각선의 길이가 같고 서로 수직으로 만나는 사각형은': [
+    '두 대각선의 길이가 같은지, 직각으로 만나는지 두 가지를 모두 확인해요.',
+    '두 가지가 모두 맞는 것은 정사각형이에요.',
+  ],
 };
 
 const ALPHABET = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊ';
@@ -425,13 +435,72 @@ const lineOf = (pair: string) =>
 const linesOf = (pairs: string[]) => pairs.map(lineOf).join(', ');
 const titlesOf = (problem: Problem, fits: (shape: FigureShape) => boolean) =>
   shapesOf(problem).flatMap((s) => (fits(s) ? [s.title] : []));
+// One line for each corner that still has a diagonal to give, and their sum
 const allDiagonals = (n: number) => {
-  const byCorner = Map.groupBy(joins(n), (pair) => lineOf(pair)[0]);
-  const list = [...byCorner].map(([from, pairs]) => `꼭짓점 ${from}에서 ${linesOf(pairs)}`);
-  return `겹치지 않게 찾으면 ${list.join(' / ')}이에요.`;
+  const byCorner = [...Map.groupBy(joins(n), (pair) => lineOf(pair)[0])];
+  return [
+    ...byCorner.map(([from, pairs]) => `꼭짓점 ${from}에서 ${linesOf(pairs)} (${pairs.length}개)`),
+    `모두 더하면 대각선은 ${byCorner.map(([, pairs]) => pairs.length).join(' + ')} = ${joins(n).length}개예요.`,
+  ];
 };
-const OPEN = '선분으로 완전히 둘러싸여 있지 않고 열린 곳이';
 const HALVES = '한 대각선이 다른 대각선을 똑같이 둘로 나누어요.';
+
+// The part of a shape on one side of a level line
+const cut = (shape: Point[], level: number, below: boolean): Point[] =>
+  shape.flatMap((a, i) => {
+    const b = shape[(i + 1) % shape.length];
+    const inside = ([, y]: Point) => (below ? y >= level - 1e-6 : y <= level + 1e-6);
+    const crossing: Point = [a[0] + ((b[0] - a[0]) * (level - a[1])) / (b[1] - a[1]), level];
+    if (inside(a)) return inside(b) ? [b] : [crossing];
+    return inside(b) ? [crossing, b] : [];
+  });
+// Small triangles in each row of the shape to fill, from the top of the picture as it is drawn on the screen
+function rowsOf(problem: Problem) {
+  const shapes = shapesOf(problem);
+  const target = shapes.find((s) => s.title === '채울 모양') as FigureShape;
+  const html = renderToStaticMarkup(
+    createElement(FigureDiagram, { kind: 'figure', shapes: [target] }),
+  );
+  const drawn = (html.match(/<polygon points="([^"]+)"/)?.[1] ?? '')
+    .split(' ')
+    .map((corner) => corner.split(',').map(Number) as Point);
+  expect(drawn).toHaveLength(target.points.length);
+  const wide = (points: Point[]) =>
+    Math.max(...points.map((p) => p[0])) - Math.min(...points.map((p) => p[0]));
+  // Pixels for one side of the smallest triangle, and for the height of a row
+  const side = wide(drawn) / wide(target.points);
+  const tall = (side * Math.sqrt(3)) / 2;
+  const top = Math.min(...drawn.map((p) => p[1]));
+  const count = Math.round((Math.max(...drawn.map((p) => p[1])) - top) / tall);
+  const rows = Array.from({ length: count }, (_, row) => {
+    const strip = cut(cut(drawn, top + row * tall, true), top + (row + 1) * tall, false);
+    const size = Math.abs(areaOf(strip)) / ((side * tall) / 2);
+    expect(near(size, Math.round(size), 0.05)).toBe(true);
+    return Math.round(size);
+  });
+  expect(add(rows)).toBe(worth(shapes, '채울 모양'));
+  return rows;
+}
+// How the rows are counted and added
+function counted(problem: Problem) {
+  const rows = rowsOf(problem);
+  if (rows.length === 1) return [`작은 정삼각형이 한 줄로 ${rows[0]}개 있어요.`];
+  if (rows.length > 2 && new Set(rows).size === 1)
+    return [
+      `위에서부터 한 줄씩 세면 ${rows[0]}개씩 ${rows.length}줄이에요.`,
+      `모두 ${rows[0]} × ${rows.length} = ${add(rows)}개예요.`,
+    ];
+  return [
+    `위에서부터 한 줄씩 세면 ${rows.map((row) => `${row}개`).join(', ')}예요.`,
+    `모두 더하면 ${rows.join(' + ')} = ${add(rows)}개예요.`,
+  ];
+}
+// The smallest triangle is as wide as the shortest side of every piece in the picture
+function shortestSide(problem: Problem) {
+  for (const { title, points } of shapesOf(problem))
+    if (title !== '채울 모양') expect(near(Math.min(...sidesOf(points)), 1)).toBe(true);
+  return '작은 정삼각형의 한 변은 조각의 가장 짧은 변과 길이가 같아요.';
+}
 
 // Every other sentence of a hint or an explanation, put together again from the question and the picture
 const TOLD: Record<string, (problem: Problem) => string[]> = {
@@ -440,17 +509,23 @@ const TOLD: Record<string, (problem: Problem) => string[]> = {
     if (!problem.visual) {
       const [first, second] = question.match(NAME) ?? [];
       const [a, b = a] = sidesIn(question);
-      return [
-        `${first}은 변이 ${a}개, ${second ? `${second}은 변이` : '꼭짓점이'} ${b}개예요.`,
-        `${a} + ${b} = ${answer}이므로 모두 ${answer}개예요.`,
-      ];
+      return second
+        ? [
+            `${first}은 변이 ${a}개, ${second}은 변이 ${b}개예요.`,
+            `두 다각형의 변의 수를 더하면 ${a} + ${b} = ${answer}개예요.`,
+          ]
+        : [
+            `${first}은 변이 ${a}개, 꼭짓점이 ${b}개예요.`,
+            `변의 수와 꼭짓점의 수를 더하면 ${a} + ${b} = ${answer}개예요.`,
+          ];
     }
     const n = shapesOf(problem)[0].points.length;
     const part = question.match(/다각형의 (변|꼭짓점)은/)?.[1];
     return [
       `${part}을 돌아가며 세면 모두 ${n}개예요.`,
       `이 다각형은 ${nameOf(n)}이에요.`,
-      `변이 ${n}개이므로 ${nameOf(n)}이고, ${answer}번이에요.`,
+      `그림의 다각형은 변이 ${n}개예요.`,
+      `변이 ${n}개인 다각형은 ${nameOf(n)}이라서 답은 ${answer}번이에요.`,
     ];
   },
   '다각형과 다각형이 아닌 도형': (problem) => {
@@ -458,13 +533,24 @@ const TOLD: Record<string, (problem: Problem) => string[]> = {
     if (!problem.visual) return [`답은 ${answer}번이에요.`];
     if (question.includes('몇 번'))
       return question.includes('아닌')
-        ? [`${answer}번은 ${OPEN} 있으므로 다각형이 아니에요.`, `답은 ${answer}번이에요.`]
+        ? [
+            `${answer}번은 열린 곳이 있어서 선분으로 완전히 둘러싸여 있지 않아요.`,
+            `그래서 다각형이 아닌 것은 ${answer}번이에요.`,
+          ]
         : [
-            `${answer}번만 선분으로 완전히 둘러싸여 있고 나머지는 열린 곳이 있으므로 답은 ${answer}번이에요.`,
+            `${answer}번만 선분으로 완전히 둘러싸여 있어요.`,
+            '나머지는 열린 곳이 있어서 다각형이 아니에요.',
+            `그래서 답은 ${answer}번이에요.`,
           ];
+    const closed = titlesOf(problem, (s) => !s.open);
     return [
-      `${titlesOf(problem, (s) => Boolean(s.open)).join(', ')}는 ${OPEN} 있어요.`,
-      `다각형은 ${titlesOf(problem, (s) => !s.open).join(', ')}이므로 모두 ${answer}개예요.`,
+      `${titlesOf(problem, (s) => Boolean(s.open)).join(', ')}는 열린 곳이 있어서 다각형이 아니에요.`,
+      ...(closed.length === 1
+        ? [`선분으로 완전히 둘러싸인 도형은 ${closed[0]} 하나뿐이에요.`, '그래서 다각형은 1개예요.']
+        : [
+            `선분으로 완전히 둘러싸인 도형은 ${closed.join(', ')}예요.`,
+            `그래서 다각형은 모두 ${closed.length}개예요.`,
+          ]),
     ];
   },
   '정다각형의 변과 각': ({ question, correctAnswer: answer }) => {
@@ -474,16 +560,18 @@ const TOLD: Record<string, (problem: Problem) => string[]> = {
   },
   '정다각형의 모든 변의 길이의 합': (problem) => {
     const [n, answer] = [polygonOf(problem).points.length, problem.correctAnswer];
+    const [side] = numbers(problem.question);
     return [
       `정${nameOf(n)}은 길이가 같은 변이 ${n}개예요.`,
-      `${numbers(problem.question)[0]} × ${n} = ${answer}이므로 ${answer}cm예요.`,
+      `${side}cm인 변이 ${n}개니까 ${side} × ${n} = ${answer}cm예요.`,
     ];
   },
   '정다각형의 한 변의 길이': (problem) => {
     const [n, answer] = [polygonOf(problem).points.length, problem.correctAnswer];
+    const [sum] = numbers(problem.question);
     return [
       `정${nameOf(n)}은 길이가 같은 변이 ${n}개예요.`,
-      `${numbers(problem.question)[0]} ÷ ${n} = ${answer}이므로 ${answer}cm예요.`,
+      `${sum}cm를 변 ${n}개로 똑같이 나누면 ${sum} ÷ ${n} = ${answer}cm예요.`,
     ];
   },
   '대각선 찾기': (problem) => {
@@ -491,31 +579,58 @@ const TOLD: Record<string, (problem: Problem) => string[]> = {
     const { diagonals } = polygonOf(problem);
     if (diagonals) {
       const drawn = diagonals.map((d) => `선분 ${lineOf(String(d))}`).join(', ');
-      return [`그은 대각선은 ${drawn}이므로 모두 ${answer}개예요.`];
+      return [`그은 대각선은 ${drawn}이에요.`, `세어 보면 모두 ${answer}개예요.`];
     }
     const [a, b] = choicesOf(question)[Number(answer) - 1].slice(-2);
     return [
-      `점 ${a}과 점 ${b}은 이웃하지 않으므로 선분 ${a}${b}이 대각선이고, 나머지는 변이에요.`,
+      `점 ${a}과 점 ${b}은 이웃하지 않아요.`,
+      `그래서 선분 ${a}${b}이 대각선이에요.`,
+      '나머지 두 선분은 이웃한 꼭짓점을 이은 변이에요.',
       `답은 ${answer}번이에요.`,
     ];
   },
   [WHY_NOT]: (problem) => {
-    const equal = same(sidesOf(shapesOf(problem)[0].points));
-    const [yes, no] = equal ? ['변의 길이', '각의 크기'] : ['각의 크기', '변의 길이'];
+    const [{ points, sides = [], angles = [], rightAngles = [] }] = shapesOf(problem);
+    // The sizes written in the picture, each of them once and the smallest first
+    const written = (labels: (string | null)[]) =>
+      [...new Set(labels.flatMap((label) => (label ? numbers(label) : [])))].toSorted(
+        (a, b) => a - b,
+      );
+    const [lengths, sizes] = [written(sides), written(angles)];
+    if (same(sidesOf(points))) {
+      expect([lengths.length, sizes.length]).toEqual([1, 2]);
+      return [
+        `변의 길이는 모두 ${lengths[0]}cm로 같아요.`,
+        `하지만 각의 크기는 ${sizes[0]}°인 것도 있고 ${sizes[1]}°인 것도 있어요.`,
+        '각의 크기가 모두 같지 않아서 정다각형이 아니에요.',
+        `답은 ${problem.correctAnswer}번이에요.`,
+      ];
+    }
+    expect([lengths.length, sizes.length + Math.min(rightAngles.length, 1)]).toEqual([2, 1]);
     return [
-      `이 도형은 ${yes}는 모두 같지만 ${no}가 달라요.`,
-      `${no}가 모두 같지 않아서 정다각형이 아니므로 답은 ${problem.correctAnswer}번이에요.`,
+      `각의 크기는 모두 ${rightAngles.length ? '직각으로' : `${sizes[0]}°로`} 같아요.`,
+      `하지만 변의 길이는 ${lengths[0]}cm인 것도 있고 ${lengths[1]}cm인 것도 있어요.`,
+      '변의 길이가 모두 같지 않아서 정다각형이 아니에요.',
+      `답은 ${problem.correctAnswer}번이에요.`,
     ];
   },
-  '정다각형 찾기': (problem) => [
-    ...shapesOf(problem)
-      .filter((s) => !isRegular(s.points))
-      .map(
-        ({ title, points }) =>
-          `${title}는 ${same(sidesOf(points)) ? '각의 크기' : '변의 길이'}가 모두 같지 않아요.`,
-      ),
-    `정다각형은 ${titlesOf(problem, (s) => isRegular(s.points)).join(', ')}이므로 모두 ${problem.correctAnswer}개예요.`,
-  ],
+  '정다각형 찾기': (problem) => {
+    const right = titlesOf(problem, (s) => isRegular(s.points));
+    return [
+      ...shapesOf(problem)
+        .filter((s) => !isRegular(s.points))
+        .map(
+          ({ title, points }) =>
+            `${title}는 ${same(sidesOf(points)) ? '각의 크기' : '변의 길이'}가 모두 같지 않아요.`,
+        ),
+      ...(right.length === 1
+        ? [`두 가지가 모두 같은 도형은 ${right[0]} 하나뿐이에요.`, '그래서 정다각형은 1개예요.']
+        : [
+            `두 가지가 모두 같은 도형은 ${right.join(', ')}예요.`,
+            `그래서 정다각형은 모두 ${right.length}개예요.`,
+          ]),
+    ];
+  },
   '한 꼭짓점에서 그을 수 있는 대각선의 수': (problem) => {
     const { points, names = '' } = polygonOf(problem);
     const from = problem.question.match(/꼭짓점 (.)에서/)?.[1] as string;
@@ -523,43 +638,47 @@ const TOLD: Record<string, (problem: Problem) => string[]> = {
     const others = [...names].filter((name) => name !== from);
     const list = (far: boolean) => others.filter((c) => joined.includes(c) === far).join(', ');
     return [
-      `꼭짓점 ${from}과 이웃한 꼭짓점은 ${list(false)}이고, 이 점들과 이으면 변이 돼요.`,
-      `남은 꼭짓점 ${list(true)}에 선분을 그으면 대각선은 모두 ${problem.correctAnswer}개예요.`,
+      `꼭짓점 ${from}과 이웃한 꼭짓점은 ${list(false)}이에요.`,
+      '이 두 점과 이으면 대각선이 아니라 변이 돼요.',
+      `남은 꼭짓점은 ${list(true)}이에요.`,
+      `남은 꼭짓점마다 대각선을 하나씩 그을 수 있어서 대각선은 모두 ${problem.correctAnswer}개예요.`,
     ];
   },
-  '다각형의 대각선의 수': (problem) => [
-    allDiagonals(polygonOf(problem).points.length),
-    `대각선은 모두 ${problem.correctAnswer}개예요.`,
-  ],
+  '다각형의 대각선의 수': (problem) => allDiagonals(polygonOf(problem).points.length),
   '더 그을 수 있는 대각선의 수': (problem) => {
     const { points, diagonals = [] } = polygonOf(problem);
     const [pairs, drawn] = [joins(points.length), diagonals.map(String)];
     const left = pairs.filter((pair) => !drawn.includes(pair));
     return [
-      allDiagonals(points.length),
-      `대각선은 모두 ${pairs.length}개이고, 그중 ${drawn.length}개를 그었어요.`,
-      `${pairs.length} - ${drawn.length} = ${left.length}이므로 더 그을 수 있는 대각선은 ${linesOf(left)}의 ${left.length}개예요.`,
+      ...allDiagonals(points.length),
+      `이 중에서 ${drawn.length}개는 이미 그었어요.`,
+      `아직 긋지 않은 대각선은 ${linesOf(left)}이에요.`,
+      `그래서 ${pairs.length} - ${drawn.length} = ${left.length}개를 더 그을 수 있어요.`,
     ];
   },
   '사각형의 대각선의 성질': ({ question, correctAnswer: answer }) => {
     const ask = question.match(/그었습니다\. (.+) 몇 번/)?.[1] as string;
+    const right = choicesOf(question)[Number(answer) - 1];
     return [
-      QUAD_WHY[ask],
-      `${ask} ${choicesOf(question)[Number(answer) - 1]}이므로 ${answer}번이에요.`,
+      ...QUAD_WHY[ask],
+      `${ask} ${right}${right === '마름모' ? '예요' : '이에요'}.`,
+      `답은 ${answer}번이에요.`,
     ];
   },
-  '정삼각형 조각으로 모양 채우기': ({ correctAnswer: answer }) => [
-    `채울 모양을 정삼각형 조각과 같은 크기로 나누면 ${answer}개가 돼요.`,
-    `정삼각형 조각이 모두 ${answer}개 필요해요.`,
+  '정삼각형 조각으로 모양 채우기': (problem) => [
+    '작은 정삼각형 1개가 정삼각형 조각 1개와 크기가 같아요.',
+    ...counted(problem),
+    `그래서 정삼각형 조각이 모두 ${problem.correctAnswer}개 필요해요.`,
   ],
   '한 가지 조각으로 모양 채우기': (problem) => {
     const [shapes, answer] = [shapesOf(problem), problem.correctAnswer];
     const [piece, whole] = [shapes[0].title as string, worth(shapes, '채울 모양')];
     const size = worth(shapes, piece);
     return [
-      `${piece} 1개는 정삼각형 조각 ${size}개와 크기가 같아요.`,
-      `채울 모양을 정삼각형 조각과 같은 크기로 나누면 ${whole}개가 돼요.`,
-      `${whole} ÷ ${size} = ${answer}이므로 ${piece}이 ${answer}개 필요해요.`,
+      shortestSide(problem),
+      ...counted(problem),
+      `${piece} 1개는 작은 정삼각형 ${size}개와 크기가 같아요.`,
+      `그래서 ${piece}은 ${whole} ÷ ${size} = ${answer}개 필요해요.`,
     ];
   },
   '두 가지 조각으로 모양 채우기': (problem) => {
@@ -569,38 +688,50 @@ const TOLD: Record<string, (problem: Problem) => string[]> = {
     const [{ count }] = piecesIn(problem.question);
     const rest = whole - a * count;
     return [
-      `채울 모양을 가장 작은 정삼각형으로 나누면 ${whole}개가 돼요.`,
-      `${first} 1개는 정삼각형 ${a}개와 크기가 같아요.`,
-      `${first} ${count}개는 정삼각형 ${a * count}개만큼이므로 ${whole} - ${a * count} = ${rest}, 정삼각형 ${rest}개만큼 남아요.`,
-      b === 1
-        ? `남은 부분을 채우려면 ${second}이 ${answer}개 필요해요.`
-        : `${second} 1개는 정삼각형 ${b}개와 크기가 같으므로 ${rest} ÷ ${b} = ${answer}, ${second}이 ${answer}개 필요해요.`,
+      shortestSide(problem),
+      ...counted(problem),
+      `${first} 1개는 작은 정삼각형 ${a}개와 크기가 같아요.`,
+      ...(count > 1 ? [`${count}개면 ${a} × ${count} = ${a * count}개만큼 차지해요.`] : []),
+      `남은 부분은 작은 정삼각형 ${whole} - ${a * count} = ${rest}개만큼이에요.`,
+      ...(b === 1
+        ? [
+            `작은 정삼각형 1개에 ${second} 1개가 들어가요.`,
+            `그래서 ${second}은 ${answer}개 필요해요.`,
+          ]
+        : [
+            `${second} 1개는 작은 정삼각형 ${b}개와 크기가 같아요.`,
+            `그래서 ${second}은 ${rest} ÷ ${b} = ${answer}개 필요해요.`,
+          ]),
     ];
   },
   '조각을 바꾸어 모양 채우기': ({ question, correctAnswer: answer }) => {
     const into = pieceAsked(question);
     const pieces = piecesIn(question).map((p) => ({ ...p, size: SIZES[p.name] / SIZES[into] }));
-    const sizes = pieces
-      .filter(({ name }) => name !== into)
-      .map(({ name, size }) => `${name} 조각 1개는 ${into} 조각 ${size}개`);
     return [
       `조각마다 ${into} 조각 몇 개와 크기가 같은지 알아보세요.`,
-      `${sizes.join(', ')}와 크기가 같아요.`,
-      pieces
-        .map((p) => `${p.name} 조각 ${p.count}개 → ${p.count} × ${p.size} = ${p.count * p.size}개`)
-        .join(', '),
-      `${pieces.map((p) => p.count * p.size).join(' + ')} = ${answer}이므로 ${into} 조각이 모두 ${answer}개 필요해요.`,
+      ...pieces.flatMap(({ name, count, size }) =>
+        name === into
+          ? [`${name} 조각 ${count}개는 바꾸지 않고 그대로 ${count}개를 써요.`]
+          : [
+              `${name} 조각 1개는 ${into} 조각 ${size}개와 크기가 같아요.`,
+              ...(count > 1
+                ? [`${count}개면 ${size} × ${count} = ${size * count}개와 크기가 같아요.`]
+                : []),
+            ],
+      ),
+      `${into} 조각은 모두 ${pieces.map((p) => p.count * p.size).join(' + ')} = ${answer}개 필요해요.`,
     ];
   },
   '모양 조각을 이어 붙여 만든 다각형': ({ correctAnswer: answer }) => [
-    `바깥을 둘러싼 선분을 세면 ${answer}개이므로 변은 모두 ${answer}개예요.`,
+    `바깥을 둘러싼 선분을 한 바퀴 돌며 세면 변은 모두 ${answer}개예요.`,
   ],
   '변의 길이의 합이 같은 두 정다각형': (problem) => {
     const [n, m] = shapesOf(problem).map((s) => s.points.length);
     const [side] = numbers(problem.question);
     return [
-      `길이가 같은 변이 ${n}개이므로 ${side} × ${n} = ${side * n}cm예요.`,
-      `길이가 같은 변이 ${m}개이므로 ${side * n} ÷ ${m} = ${problem.correctAnswer}cm예요.`,
+      `${side}cm인 변이 ${n}개니까 ${side} × ${n} = ${side * n}cm예요.`,
+      `정${nameOf(m)}의 모든 변의 길이의 합도 ${side * n}cm예요.`,
+      `길이가 같은 변이 ${m}개니까 ${side * n} ÷ ${m} = ${problem.correctAnswer}cm예요.`,
     ];
   },
   '철사로 만든 정다각형': ({ question, correctAnswer: answer }) => {
@@ -608,44 +739,70 @@ const TOLD: Record<string, (problem: Problem) => string[]> = {
     const left = others.at(-1) as number;
     const used = whole - left;
     return [
-      `${whole} - ${left} = ${used}이므로 정다각형을 만드는 데 ${used}cm를 사용했어요.`,
-      n
-        ? `길이가 같은 변이 ${n}개이므로 ${used} ÷ ${n} = ${answer}cm예요.`
-        : `변의 길이가 모두 ${side}cm이므로 ${used} ÷ ${side} = ${answer}, 변은 모두 ${answer}개예요.`,
+      `전체 길이에서 남은 길이를 빼면 ${whole} - ${left} = ${used}cm예요.`,
+      ...(n
+        ? [
+            `정${nameOf(n)}은 길이가 같은 변이 ${n}개예요.`,
+            `${used}cm를 변 ${n}개로 똑같이 나누면 ${used} ÷ ${n} = ${answer}cm예요.`,
+          ]
+        : [`변 1개에 ${side}cm씩 쓰니까 변은 모두 ${used} ÷ ${side} = ${answer}개예요.`]),
     ];
   },
   '대각선의 수로 다각형 알아내기': ({ question, correctAnswer: answer }) => {
     const [count, side] = numbers(question);
     const n = count + 3;
     return [
-      `대각선을 그을 수 있는 꼭짓점 ${count}개에 자기 자신과 이웃한 두 꼭짓점을 더하면 ${count} + 3 = ${n}이므로 꼭짓점은 ${n}개예요.`,
-      `변도 ${n}개이므로 이 도형은 정${nameOf(n)}이에요.`,
-      `${side} × ${n} = ${answer}이므로 ${answer}cm예요.`,
-      `다각형은 변의 수와 꼭짓점의 수가 같으므로 변은 ${n}개예요.`,
-      `이 다각형은 ${nameOf(n)}이에요.`,
+      `대각선을 그을 수 있는 꼭짓점은 ${count}개예요.`,
+      `여기에 3개를 더하면 꼭짓점은 모두 ${count} + 3 = ${n}개예요.`,
+      ...(side
+        ? [
+            `변도 ${n}개니까 이 도형은 정${nameOf(n)}이에요.`,
+            `${side}cm인 변이 ${n}개니까 ${side} × ${n} = ${answer}cm예요.`,
+          ]
+        : [`그래서 이 다각형은 ${nameOf(n)}이에요.`, `변은 모두 ${n}개예요.`]),
     ];
   },
   '사각형의 대각선의 길이': ({ question, correctAnswer: answer }) => {
     const name = question.split(' ')[0];
-    const [right, left = right, below = left] = [...question.matchAll(/(\d+)cm/g)].map(
-      (m) => +m[1],
-    );
+    const lengths = [...question.matchAll(/(\d+)cm/g)].map((m) => +m[1]);
+    const triangle = question.includes('세 변');
     // 직사각형 gives one half of a diagonal, the others give one of each
-    if (name === '직사각형')
+    if (name === '직사각형') {
+      const [right, below] = lengths;
       return [
-        `직사각형은 ${HALVES}`,
         `직사각형은 두 대각선의 길이가 같고, ${HALVES}`,
-        `선분 ㄴㅇ과 선분 ㄷㅇ은 선분 ㄱㅇ과 길이가 같으므로 각각 ${right}cm예요.`,
-        `${right} + ${left} + ${right} = ${answer}이므로 ${answer}cm예요.`,
-        `대각선 ㄱㄷ은 ${right} × 2 = ${right * 2}cm, 대각선 ㄴㄹ은 길이가 같으므로 ${right * 2}cm예요.`,
-        `${right * 2} + ${right * 2} = ${answer}이므로 ${answer}cm예요.`,
+        '직사각형은 두 대각선의 길이가 같아요.',
+        `그리고 ${HALVES}`,
+        '그래서 점 ㅇ에서 네 꼭짓점까지의 길이가 모두 같아요.',
+        ...(triangle
+          ? [
+              `선분 ㄴㅇ과 선분 ㄷㅇ은 선분 ㄱㅇ과 길이가 같아서 ${right}cm씩이에요.`,
+              `변 ㄴㄷ은 ${below}cm예요.`,
+              `세 변의 길이를 차례로 더하면 ${right} + ${below} = ${right + below}, ${right + below} + ${right} = ${answer}cm예요.`,
+            ]
+          : [
+              `대각선 ㄱㄷ은 선분 ㄱㅇ의 2배니까 ${right} × 2 = ${right * 2}cm예요.`,
+              `대각선 ㄴㄹ도 길이가 같아서 ${right * 2}cm예요.`,
+              `두 대각선의 길이를 더하면 ${right * 2} + ${right * 2} = ${answer}cm예요.`,
+            ]),
       ];
+    }
+    const [right, left, below] = lengths;
     return [
       `${josa(name, '은')} ${HALVES}`,
-      `선분 ㄷㅇ은 선분 ㄱㅇ과 길이가 같으므로 ${right}cm이고, 선분 ㄴㅇ은 ${left}cm예요.`,
-      `${left} + ${below} + ${right} = ${answer}이므로 ${answer}cm예요.`,
-      `대각선 ㄱㄷ은 ${right} × 2 = ${right * 2}cm, 대각선 ㄴㄹ은 ${left} × 2 = ${left * 2}cm예요.`,
-      `${right * 2} + ${left * 2} = ${answer}이므로 ${answer}cm예요.`,
+      '그래서 선분 ㄱㅇ과 선분 ㄷㅇ의 길이가 같아요.',
+      '선분 ㄴㅇ과 선분 ㄹㅇ의 길이도 같아요.',
+      ...(triangle
+        ? [
+            `선분 ㄷㅇ은 선분 ㄱㅇ과 길이가 같아서 ${right}cm예요.`,
+            `선분 ㄴㅇ은 ${left}cm, 변 ㄴㄷ은 ${below}cm예요.`,
+            `세 변의 길이를 차례로 더하면 ${left} + ${below} = ${left + below}, ${left + below} + ${right} = ${answer}cm예요.`,
+          ]
+        : [
+            `대각선 ㄱㄷ은 선분 ㄱㅇ의 2배니까 ${right} × 2 = ${right * 2}cm예요.`,
+            `대각선 ㄴㄹ은 선분 ㄴㅇ의 2배니까 ${left} × 2 = ${left * 2}cm예요.`,
+            `두 대각선의 길이를 더하면 ${right * 2} + ${left * 2} = ${answer}cm예요.`,
+          ]),
     ];
   },
 };
@@ -670,7 +827,7 @@ test('hints and explanations say only what is known or can be seen', () => {
   for (const problem of all) {
     const right = [...FACTS, ...TOLD[problem.subtopic](problem)];
     for (const text of [problem.hint, ...problem.explanations.map((e) => e.content)])
-      for (const sentence of text.split(/(?<=\.) /))
+      for (const sentence of text.split(/(?<=\.) |\n/))
         if (!right.includes(sentence))
           throw new Error(`"${sentence}" in "${problem.question}"\n${right.join('\n')}`);
   }
@@ -687,6 +844,51 @@ test('answers are small whole numbers and hints do not tell them', () => {
     const told = explanations.map(({ title, content }) => title + content).join('');
     expect(question + hint + told).not.toMatch(/내각|외각|둘레|넓이|공식|[A-Za-z]{3}/);
   }
+});
+
+test('explanations are short sentences and their last step says the answer with its unit', () => {
+  const units: Record<string, string> = { cm: 'cm', 개: '개', 번: '번', 도: '°' };
+  for (const { question, explanations, correctAnswer } of all) {
+    for (const { content } of explanations)
+      for (const sentence of content.split(/(?<=\.) |\n/)) {
+        // A list of lines is as long as the polygon has diagonals
+        const words = sentence.replace(/(?:(?:선분 )?[ㄱ-ㅎ]{2}, )+/g, '');
+        expect(words.length, sentence).toBeLessThanOrEqual(48);
+        // "…이므로 …이고" in one breath, "→" for a step, a piece taken "× 1" and "ㄱㄷ, ㄴㅁ의 2개" once stood here
+        expect(sentence).not.toMatch(/이므로|→| \/ |× 1 =|의 \d+개예요/);
+      }
+    const unit = units[question.match(/몇 (cm|개|번|도)/)?.[1] as string];
+    expect(explanations.at(-1)?.content).toContain(`${correctAnswer}${unit}`);
+  }
+});
+
+test('hints name the idea and leave the calculation to the pupil', () => {
+  const seen = new Set<string>();
+  for (const { subtopic, question, hint } of all) {
+    // "길이의 합을 변의 수로 나누어요" once told the whole way
+    if (subtopic === '정다각형의 한 변의 길이') expect(hint).not.toMatch(/나누|÷/);
+    // Only one half of a diagonal is given in a 직사각형, so the hint must say that both are as long
+    if (subtopic === '사각형의 대각선의 길이') {
+      const [name] = question.split(' ');
+      expect(hint.includes('두 대각선의 길이가 같고')).toBe(name === '직사각형');
+      seen.add(name);
+    }
+  }
+  expect([...seen].toSorted()).toEqual(['마름모', '직사각형', '평행사변형']);
+});
+
+test('the small triangles of a shape to fill are counted row by row from the top of the picture', () => {
+  const ways = new Set<string>();
+  for (const problem of all) {
+    if (!problem.visual || !shapesOf(problem).some((s) => s.title === '채울 모양')) continue;
+    const step = problem.explanations.find((e) => e.title.endsWith('세기'));
+    const rows = rowsOf(problem);
+    // Each row is a level band of the drawing, and together they are the whole shape
+    expect(add(rows)).toBe(worth(shapesOf(problem), '채울 모양'));
+    for (const line of counted(problem)) expect(step?.content.split('\n')).toContain(line);
+    ways.add(rows.length === 1 ? 'one row' : new Set(rows).size === 1 ? 'equal rows' : 'rows');
+  }
+  expect([...ways].toSorted()).toEqual(['equal rows', 'one row', 'rows']);
 });
 
 test('pictures go around to the left, never cross themselves and show their labels', () => {
@@ -829,6 +1031,20 @@ test('the polygon lab shows its shapes and keeps pieces inside the board', async
   const html = renderToStaticMarkup(createElement(PolygonsLab));
   expect(html).toContain('변이 6개인 도형');
   expect(html).toContain('정육각형 모양 24칸 가운데 0칸을 채운 그림');
+  // The main ideas stand above the steps of the experiment, and no card below says them again
+  const [concept, guide] = ['핵심 개념', 'aria-label="실험 순서"'].map((text) =>
+    html.indexOf(text),
+  );
+  expect(concept).toBeGreaterThan(-1);
+  expect(concept).toBeLessThan(guide);
+  for (const idea of [
+    '다각형은 선분으로만 둘러싸인 도형이에요.',
+    '정다각형은 변의 길이가 모두 같고 각의 크기도 모두 같은 다각형이에요.',
+    '대각선은 서로 이웃하지 않는 두 꼭짓점을 이은 선분이에요.',
+  ])
+    expect(html.split(idea)).toHaveLength(2);
+  expect(html.match(/이웃하지 않는 두 꼭짓점을 이은 선분/g)).toHaveLength(1);
+  expect(html).not.toMatch(/이므로|하므로/);
   for (let n = 3; n <= 8; n++)
     for (const sides of [false, true])
       for (const angles of [false, true]) {

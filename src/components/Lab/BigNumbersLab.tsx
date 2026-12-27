@@ -11,6 +11,7 @@ import {
 } from '../../utils/problemGenerators/bigNumbers';
 import { GameIcon } from '../GameIcon';
 import { PlaceValueDiagram } from '../Quiz/PlaceValueDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const LENGTHS = [
@@ -88,6 +89,26 @@ const Slider: React.FC<{
   </label>
 );
 
+// What counting on does to the digits: `times` steps of 1 in the place counted by
+export const CountOnNote: React.FC<{ stepPlace: number; times: number }> = ({
+  stepPlace,
+  times,
+}) => {
+  const name = PLACES[stepPlace];
+  const from = Math.floor(START / 10 ** stepPlace) % 10;
+  // 23억 has no 백억 yet: counting on by 10억 past 90억 opens that place instead of raising its digit
+  const opens = stepPlace + 1 >= String(START).length;
+  return (
+    <p className="mt-2 text-sm text-slate-200">
+      {from + times < 10
+        ? `${name}의 자리 숫자만 ${from}에서 ${josa(from + times, '으로')} 바뀌고, 나머지 숫자는 그대로예요.`
+        : `${name}의 자리 숫자가 9에서 0으로 넘어갈 때 ${PLACES[stepPlace + 1]}의 자리${
+            opens ? '가 새로 생겼어요' : ' 숫자가 1 커졌어요'
+          }.`}
+    </p>
+  );
+};
+
 export const BigNumbersLab: React.FC = () => {
   const [length, setLength] = useState(5);
   const [digits, setDigits] = useState(FIRST_DIGITS);
@@ -106,8 +127,6 @@ export const BigNumbersLab: React.FC = () => {
 
   const step = 10 ** stepPlace;
   const rows = Array.from({ length: times + 1 }, (_, i) => String(START + step * i));
-  const from = Math.floor(START / step) % 10;
-  const name = PLACES[stepPlace];
 
   return (
     <section className="space-y-5 rounded-2xl border border-yellow-200 bg-white p-5 shadow-sm sm:p-6">
@@ -122,10 +141,19 @@ export const BigNumbersLab: React.FC = () => {
           큰 수 연구실
         </h3>
         <p className="mt-1 text-sm text-slate-500">
-          자리마다 숫자를 바꾸며 큰 수를 읽고 쓰고, 큰 수를 뛰어 세면 어느 자리 숫자가 바뀌는지
+          자리마다 숫자를 바꿔 큰 수를 만들고 읽어 봐요. 뛰어 셀 때 어느 자리 숫자가 바뀌는지도
           살펴봐요.
         </p>
       </div>
+
+      <LabConcept
+        points={[
+          '같은 숫자라도 어느 자리에 있는지에 따라 나타내는 값이 달라요.',
+          '한 자리 왼쪽으로 갈 때마다 나타내는 값이 10배가 돼요.',
+          '일, 십, 백, 천이 네 자리마다 되풀이되고, 그 뒤에 만, 억, 조가 붙어요.',
+        ]}
+        example="35204에서 5는 천의 자리 숫자라서 5000을 나타내요."
+      />
 
       <LabGuide />
 
@@ -283,20 +311,17 @@ export const BigNumbersLab: React.FC = () => {
             {writeNumber(START)} + {writeNumber(step * times)}
             <span className="inline-block">&nbsp;= {writeNumber(START + step * times)}</span>
           </div>
-          <p className="mt-2 text-sm text-slate-200">
-            {from + times < 10
-              ? `${name}의 자리 숫자만 ${from}에서 ${josa(from + times, '으로')} 바뀌고, 나머지 숫자는 그대로예요.`
-              : `${name}의 자리 숫자가 9 다음에 0이 되면서 ${PLACES[stepPlace + 1]}의 자리 숫자가 1 커졌어요.`}
-          </p>
+          <CountOnNote stepPlace={stepPlace} times={times} />
         </div>
       </div>
 
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
+        {/* The slip of leaving out a 0 that is not read, then how to compare. The four-digit groups are in the card above. */}
         <p>
-          <strong>기억해요:</strong> 큰 수는 일의 자리부터 네 자리씩 끊어 만, 억, 조를 붙여 읽어요.
-          두 수의 크기는 자리 수부터 비교하고, 자리 수가 같으면 가장 높은 자리 숫자부터 차례로
-          비교해요.
+          <strong>기억해요:</strong> 삼만 오천사는 3504가 아니라 35004예요. 읽지 않는 자리에도 0을
+          꼭 써요. 두 수의 크기는 자리 수부터 비교해요. 자리 수가 같으면 가장 높은 자리 숫자부터
+          차례로 비교해요.
         </p>
       </div>
     </section>

@@ -4,6 +4,7 @@ import { GAME_ASSETS } from '../../utils/gameAssets';
 import { CHANGES, SMALL_FIGURES } from '../../utils/problemGenerators/moves';
 import { GameIcon } from '../GameIcon';
 import { AFTER, BEFORE, cornersOf, Dots, MoveGrid, SQUARE } from '../Quiz/GridMoveDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 type Point = [number, number];
@@ -158,7 +159,7 @@ function FigureMoves() {
         ? ['한 바퀴를 돌아서 처음 도형과 똑같아졌어요.']
         : [
             CHANGES[`turn${clockwise ? angle : 360 - angle}` as keyof typeof CHANGES],
-            `360° - ${angle}° = ${360 - angle}°\u2060이므로 ${clock(!clockwise)} ${360 - angle}°\u2060만큼 돌린 모양과 같아요.`,
+            `한 바퀴는 360°\u2060예요. 360° - ${angle}° = ${360 - angle}°\u2060라서 ${clock(!clockwise)} ${360 - angle}°\u2060만큼 돌린 모양과 같아요.`,
           ];
   } else if (move.kind === 'flip') {
     title = `${move.direction} 뒤집기`;
@@ -475,16 +476,26 @@ export const MovesLab: React.FC = () => (
       </p>
     </div>
 
+    <LabConcept
+      points={[
+        '밀면 모양과 방향은 그대로이고 위치만 바뀌어요.',
+        '뒤집으면 왼쪽과 오른쪽이나 위쪽과 아래쪽이 서로 바뀌어요.',
+        '돌리면 도형의 위쪽이 돌린 방향을 따라 옮겨 가요.',
+      ]}
+      example="시계 방향으로 90°만큼 돌리면 도형의 위쪽이 오른쪽으로 가요."
+    />
+
     <LabGuide />
     <FigureMoves />
     <PointMoves />
 
     <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
       <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
+      {/* The slips of this unit, not the ideas of the card above */}
       <p>
-        <strong>기억해요:</strong> 밀면 위치만 바뀌어요. 뒤집으면 왼쪽과 오른쪽이 서로 바뀌거나
-        위쪽과 아래쪽이 서로 바뀌어요. 돌리면 방향이 바뀌어요. 어떻게 이동해도 도형의 크기는
-        그대로예요.
+        <strong>기억해요:</strong> 민 칸 수는 두 도형 사이의 빈칸이 아니라 같은 변끼리 비교해서
+        세어요. 돌릴 때는 방향을 먼저 확인해요. 시계 반대 방향으로 {'90°\u2060만큼'} 돌리면 도형의
+        위쪽이 오른쪽이 아니라 왼쪽으로 가요.
       </p>
     </div>
   </section>

@@ -1,8 +1,9 @@
 import type React from 'react';
 import { useState } from 'react';
 import { GAME_ASSETS } from '../../utils/gameAssets';
-import { josa } from '../../utils/mathHelpers';
+import { copula, josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const LINE = '#475569';
@@ -331,7 +332,7 @@ function Divide() {
   return (
     <Section
       title="2. 나누는 수만큼 몇 번 덜어 낼 수 있을까요?"
-      intro="한 줄은 나누는 수만큼이에요. 10번씩 크게 덜어 낸 다음 1번씩 덜어 내며 남은 수를 살펴봐요."
+      intro="한 줄에는 나누는 수만큼 칸이 있어요. 먼저 10번씩 크게 덜어 내고, 그다음 1번씩 덜어 내며 남은 수를 살펴봐요."
     >
       <Activity
         controls={
@@ -401,7 +402,7 @@ function Divide() {
                 left === 0 ? (
                   `남은 수가 없어요. ${josa(total, '은')} ${josa(divisor, '으로')} 나누어떨어져요!`
                 ) : (
-                  `남은 수 ${josa(left, '이')} 나누는 수 ${divisor}보다 작아서 더 덜어 낼 수 없어요. 나머지는 ${left}!`
+                  `남은 수 ${josa(left, '이')} 나누는 수 ${divisor}보다 작아서 더 덜어 낼 수 없어요. 나머지는 ${left}${copula(left)}.`
                 )
               ) : (
                 `${quotient ? `${quotient}번 덜어 냈어요. ` : ''}남은 수 ${josa(left, '이')} 나누는 수 ${
@@ -478,15 +479,27 @@ export const MulDivLab: React.FC = () => (
       </p>
     </div>
 
+    <LabConcept
+      points={[
+        '곱하는 수를 몇십과 몇으로 나누어 곱한 다음 더해도 곱은 같아요.',
+        '몫은 나누는 수를 몇 번 덜어 낼 수 있는지 나타내요.',
+        '더 덜어 낼 수 없을 때 남은 수가 나머지이고, 나누는 수보다 작아요.',
+      ]}
+      example="120 × 23은 120 × 20 = 2400과 120 × 3 = 360을 더한 2760이에요."
+    />
+
     <LabGuide />
     <Multiply />
     <Divide />
 
     <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
       <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
+      {/* The slip of multiplying by 2 for the 2 of 23, then the check of a division. The size of the remainder is in the card above. */}
       <p>
-        <strong>기억해요:</strong> 나머지는 나누는 수보다 항상 작아요. 나누는 수와 몫을 곱한 값에
-        나머지를 더했을 때 나누어지는 수가 되면 바르게 계산한 거예요.
+        <strong>기억해요:</strong> 120 × 23에서 2는 20을 나타내요.{' '}
+        <span className="whitespace-nowrap">120 × 2 = 240이</span> 아니라{' '}
+        <span className="whitespace-nowrap">120 × 20 = 2400을</span> 더해요. 나눗셈을 한 다음에는
+        나누는 수와 몫을 곱한 값에 나머지를 더해서 나누어지는 수가 되는지 확인해요.
       </p>
     </div>
   </section>

@@ -163,8 +163,8 @@ const FACTS = [
   '각의 크기는 변의 길이와 상관없이 두 변이 벌어진 정도예요.',
   '많이 벌어질수록 큰 각이에요.',
   '변의 길이는 보지 말고 두 변이 벌어진 정도를 비교해 보세요.',
-  '0°보다 크고 직각보다 작은 각을 예각, 직각보다 크고 180°보다 작은 각을 둔각이라고 해요.',
-  '직각은 90°예요.',
+  '예각은 0°보다 크고 직각(90°)보다 작은 각이에요.',
+  '둔각은 직각(90°)보다 크고 180°보다 작은 각이에요.',
   '직각은 90°이고, 직각의 반은 45°예요.',
   '직각은 예각도 둔각도 아니에요.',
   '직각과 비교해 보세요.',
@@ -173,7 +173,6 @@ const FACTS = [
   '각도기에는 눈금이 두 줄 있어요.',
   '변 ㄴㄷ 쪽에서 0부터 시작하는 눈금을 따라가 보세요.',
   '안쪽 눈금과 바깥쪽 눈금 중에서 변 ㄴㄷ 쪽에서 0부터 시작하는 눈금을 읽어야 해요.',
-  '각 ㄱㅇㄷ과 각 ㄴㅇㄷ의 크기를 각도기로 읽은 다음 두 각도의 차를 구해 보세요.',
   '잰 각도와의 차가 작을수록 가깝게 어림한 것이에요.',
   '어림한 각도와 각도기로 잰 각도의 차를 각각 구해 비교해 보세요.',
   '먼저 각도기의 눈금을 바르게 읽고, 어림한 각도와의 차를 비교해 보세요.',
@@ -184,6 +183,10 @@ const TRIANGLE_SUM = '삼각형의 세 각의 크기의 합은 180°예요.';
 const QUADRILATERAL_SUM = '사각형의 네 각의 크기의 합은 360°예요.';
 
 const sizeOf = (shape: FigureShape, name: string) => Math.round(named(shape, name));
+// "이에요" after a number read with a final consonant, "예요" after the others
+const ending = (n: number) => ('013678'.includes(String(n).slice(-1)) ? '이에요' : '예요');
+// "20이라서", "15라서"
+const reason = (n: number) => `${n}${ending(n) === '이에요' ? '이라서' : '라서'}`;
 const kindOf = (p: Problem) => (p.question.includes('예각은') ? ['예각', '작은'] : ['둔각', '큰']);
 // Which scale starts at 0 where the side on the base line of the 각도기 is
 function scales({ points, names = '', protractor = 0 }: FigureShape) {
@@ -203,28 +206,77 @@ function squaresAt({ points, lines }: FigureShape) {
   const sizes = [0, 2].map((i) => Math.round(between([0, 0], ends[i], ends[i + 1])));
   return seam ? sizes : sizes.sort((a, b) => b - a);
 }
-// The given angles added up, and what they leave of the whole for the one that is asked for
-function leftOver(p: Problem, whole: number) {
-  const known = degrees(shapesOf(p)[0].angles?.join() ?? '');
-  const sum = `${known.join(' + ')} = ${total(known)}`;
-  const what = p.question.match(/(?:에서 |\. )([^.]+) 몇 도/)?.[1];
+// Each 삼각자 as it is drawn: its angle in the shared corner and its two other corners, the one with
+// angles of 30°, 60° and 90° first
+function squaresOf({ points, lines }: FigureShape) {
+  const pairs = [points.slice(1, 3), lines ? points.slice(-2) : points.slice(4, 6)];
+  const squares = pairs.map(([a, b]) => ({
+    at: Math.round(between([0, 0], a, b)),
+    others: [
+      { point: a, size: Math.round(between(a, [0, 0], b)) },
+      { point: b, size: Math.round(between(b, a, [0, 0])) },
+    ],
+  }));
+  const even = (square: (typeof squares)[number]) =>
+    Number(square.at === 45 || square.others.some(({ size }) => size === 45));
+  return squares.sort((x, y) => even(x) - even(y));
+}
+// How the angle of a 삼각자 in the shared corner is told from the marks and from how far it opens
+function squareCorner(at: number) {
+  const marked = '이 삼각자의 직각은 직각 표시가 있는 꼭짓점에 있어요.';
+  if (at === 90)
+    return [
+      '이 삼각자의 다른 두 꼭짓점에는 직각 표시가 없어요.',
+      '그래서 ?가 있는 꼭짓점의 각이 직각이고, 90°예요.',
+    ];
+  if (at === 45) return [marked, '남은 두 각은 모두 45°니까 ?가 있는 꼭짓점의 각은 45°예요.'];
   return [
-    sum,
-    `${sum}이므로 ${known.length === 3 ? '세' : '두'} 각의 크기의 합은 ${total(known)}°예요.`,
-    `${whole} - ${total(known)} = ${p.correctAnswer}이므로 ${what} ${p.correctAnswer}°예요.`,
+    marked,
+    '남은 두 각 중에서 덜 벌어진 각이 30°, 더 벌어진 각이 60°예요.',
+    `?가 있는 꼭짓점의 각은 ${at === 30 ? '덜' : '더'} 벌어진 각이니까 ${at}°예요.`,
+  ];
+}
+// The given angles added up, and what they leave of the whole for the one that is asked for. The
+// sentence with the subtraction says what is taken away, unless a line before it has said so.
+function leftOver(p: Problem, whole: number, said = false) {
+  const known = degrees(shapesOf(p)[0].angles?.join() ?? '');
+  const [a, b, c] = known;
+  const sum = total(known);
+  const answer = Number(p.correctAnswer);
+  const what = p.question.match(/(?:에서 |\. )([^.]+) 몇 도/)?.[1];
+  const left = `${whole} - ${sum} = ${answer}${ending(answer)}.`;
+  return [
+    ...(known.length === 3
+      ? [
+          `먼저 ${a} + ${b} = ${a + b}${ending(a + b)}.`,
+          `여기에 ${josa(c, '을')} 더하면 ${a + b} + ${c} = ${sum}${ending(sum)}.`,
+          `그래서 세 각의 크기의 합은 ${sum}°예요.`,
+        ]
+      : known.length === 2
+        ? [`아는 두 각의 크기를 더하면 ${a} + ${b} = ${sum}${ending(sum)}.`]
+        : []),
+    said ? left : `${whole}°에서 ${known.length === 3 ? '세' : '두'} 각의 크기의 합을 빼면 ${left}`,
+    `그래서 ${what} ${answer}°예요.`,
   ];
 }
 
 // Every other sentence of a hint or an explanation, put together again from the question and the picture
 const TOLD: Record<string, (p: Problem, shape: FigureShape, answer: number) => string[]> = {
-  '각의 크기 비교': (p, _, answer) => [
-    `두 변이 가장 ${p.question.includes('가장 큰') ? '많이' : '적게'} 벌어진 각을 찾으면 ${answer}번이에요.`,
-  ],
-  '예각과 둔각 찾기': (p, _, answer) => {
-    const [kind, than] = kindOf(p);
+  '각의 크기 비교': (p, _, answer) => {
+    const sizes = shapesOf(p).map((s) => drawnAt(s, 1));
+    const widest = sizes.map((_, i) => i).sort((i, j) => sizes[j] - sizes[i]);
     return [
-      `직각은 ${shapesOf(p).findIndex((s) => s.rightAngles) + 1}번이에요.`,
-      `직각보다 ${than} 각은 ${answer}번이므로 ${kind}은 ${answer}번이에요.`,
+      `두 변이 많이 벌어진 각부터 차례로 쓰면 ${widest.map((i) => '①②③'[i]).join(', ')} 순서예요.`,
+      `두 변이 가장 ${p.question.includes('가장 큰') ? '많이' : '적게'} 벌어진 각은 ${answer}번이에요.`,
+    ];
+  },
+  '예각과 둔각 찾기': (p, _, answer) => {
+    const sizes = shapesOf(p).map((s) => drawnAt(s, 1));
+    return [
+      `직각 표시가 있는 ${shapesOf(p).findIndex((s) => s.rightAngles) + 1}번이 직각이에요.`,
+      `${sizes.findIndex((n) => n < 89.9) + 1}번은 직각보다 덜 벌어져서 예각이에요.`,
+      `${sizes.findIndex((n) => n > 90.1) + 1}번은 직각보다 더 벌어져서 둔각이에요.`,
+      `그래서 ${kindOf(p)[0]}은 ${answer}번이에요.`,
     ];
   },
   '각도 어림하기': (_, shape, answer) => {
@@ -237,7 +289,8 @@ const TOLD: Record<string, (p: Problem, shape: FigureShape, answer: number) => s
     ].find(([end]) => size < Number(end)) as [number, string];
     return [
       `그림의 각은 ${looks} 보여요.`,
-      `보기에서 여기에 맞는 각도는 ${size}°이므로 답은 ${answer}번이에요.`,
+      `보기에서 여기에 맞는 각도는 ${size}°예요.`,
+      `그래서 답은 ${answer}번이에요.`,
     ];
   },
   '각도의 합과 차': (p, _, answer) => {
@@ -247,20 +300,23 @@ const TOLD: Record<string, (p: Problem, shape: FigureShape, answer: number) => s
       ...(p.question.includes('합은')
         ? [
             '각도의 합은 자연수의 덧셈과 같은 방법으로 계산하고 단위 °를 붙여요.',
-            `${a} + ${b} = ${answer}이므로 두 각도의 합은 ${answer}°예요.`,
+            `자연수의 덧셈처럼 계산하면 ${a} + ${b} = ${answer}${ending(answer)}.`,
+            `단위 °를 붙이면 두 각도의 합은 ${answer}°예요.`,
           ]
         : [
             '각도의 차는 자연수의 뺄셈과 같은 방법으로 계산하고 단위 °를 붙여요.',
-            `${Math.max(a, b)} - ${Math.min(a, b)} = ${answer}이므로 두 각도의 차는 ${answer}°예요.`,
+            `자연수의 뺄셈처럼 계산하면 ${Math.max(a, b)} - ${Math.min(a, b)} = ${answer}${ending(answer)}.`,
+            `단위 °를 붙이면 두 각도의 차는 ${answer}°예요.`,
           ]),
     ];
   },
   '각도기로 각도 재기': (_, shape, answer) => {
     const { read, other, told } = scales(shape);
-    const wrong = josa(180 - answer, '이');
     return [
       ...told,
-      `${other} 눈금 ${wrong} 아니라 ${read} 눈금을 읽으면 각 ㄱㄴㄷ의 크기는 ${answer}°예요.`,
+      `변 ㄴㄱ과 만나는 ${read} 눈금은 ${answer}${ending(answer)}.`,
+      `${other} 눈금 ${josa(180 - answer, '은')} 읽지 않아요.`,
+      `그래서 각 ㄱㄴㄷ의 크기는 ${answer}°예요.`,
     ];
   },
   '각도기의 눈금 바르게 읽기': (_, shape, answer) => {
@@ -269,34 +325,49 @@ const TOLD: Record<string, (p: Problem, shape: FigureShape, answer: number) => s
       ...told,
       `${180 - answer}°는 ${other} 눈금을 읽은 것이에요.`,
       `${read} 눈금을 읽으면 ${answer}°예요.`,
-      `각 ㄱㄴㄷ은 직각보다 ${answer < 90 ? '작으므로' : '크므로'} ${answer}°가 맞아요.`,
+      `각 ㄱㄴㄷ은 직각보다 ${answer < 90 ? '작아요' : '커요'}.`,
+      `그래서 90°보다 ${answer < 90 ? '작은' : '큰'} ${answer}°가 맞아요.`,
     ];
   },
   '두 각도의 차로 각도 재기': (_, shape, answer) => {
     const { read, told } = scales(shape);
     const [whole, part] = ['ㄱㅇㄷ', 'ㄴㅇㄷ'].map((name) => sizeOf(shape, name));
     return [
+      '각 ㄱㅇㄴ은 밑금에서 시작하지 않아서 눈금을 바로 읽을 수 없어요.',
+      '밑금에 맞춘 변 ㅇㄷ에서 시작하는 각 ㄱㅇㄷ과 각 ㄴㅇㄷ을 먼저 읽어 보세요.',
       ...told,
       `${read} 눈금을 읽으면 각 ㄱㅇㄷ은 ${whole}°, 각 ㄴㅇㄷ은 ${part}°예요.`,
-      `${whole} - ${part} = ${answer}이므로 각 ㄱㅇㄴ의 크기는 ${answer}°예요.`,
+      '각 ㄱㅇㄷ에서 각 ㄴㅇㄷ만큼을 빼면 각 ㄱㅇㄴ이 남아요.',
+      `${whole} - ${part} = ${answer}${ending(answer)}.`,
+      `그래서 각 ㄱㅇㄴ의 크기는 ${answer}°예요.`,
     ];
   },
   '예각과 둔각의 수': (p, _, answer) => {
     const [kind, than] = kindOf(p);
     const found = degrees(p.question).filter(isKind(p));
     return [
-      `90°보다 ${than} 각도는 ${found.map((n) => `${n}°`).join(', ')}이므로 ${kind}은 모두 ${answer}개예요.`,
+      `90°보다 ${than} 각도는 ${found.map((n) => `${n}°`).join(', ')}예요.`,
+      `그래서 ${kind}은 모두 ${answer}개예요.`,
     ];
   },
   '더 가깝게 어림한 각도': (p, shape, answer) => {
-    const n = degrees(p.question);
-    const [size, guesses] = shape ? [sizeOf(shape, 'ㄱㄴㄷ'), n] : [n[0], n.slice(1)];
+    const size = shape ? sizeOf(shape, 'ㄱㄴㄷ') : degrees(p.question)[0];
+    // Who said what, as in "동생은 95°"
+    const said = [...p.question.matchAll(/([가-힣]+[은는]) (\d+)°/g)].map(([, who, guess]) => ({
+      who,
+      guess: Number(guess),
+      gap: Math.abs(Number(guess) - size),
+    }));
+    expect(said).toHaveLength(shape ? 3 : 2);
+    const best = said.reduce((a, b) => (b.gap < a.gap ? b : a));
+    const least = shape ? '가장' : '더';
     return [
       ...(shape ? [`${scales(shape).zero}으면 각 ㄱㄴㄷ의 크기는 ${size}°예요.`] : []),
-      guesses
-        .map((g) => `${Math.max(g, size)} - ${Math.min(g, size)} = ${Math.abs(g - size)}`)
-        .join(', '),
-      `${shape ? '가장' : '더'} 가깝게 어림한 각도는 ${answer}°예요.`,
+      ...said.map(
+        ({ who, guess, gap }) =>
+          `${who} ${Math.max(guess, size)} - ${Math.min(guess, size)} = ${reason(gap)} ${gap}° 차이 나요.`,
+      ),
+      `차가 ${least} 작은 ${best.who.slice(0, -1)}의 ${answer}°가 ${least} 가깝게 어림한 각도예요.`,
     ];
   },
   '이어 붙인 각의 각도': (p, shape, answer) => {
@@ -305,25 +376,28 @@ const TOLD: Record<string, (p: Problem, shape: FigureShape, answer: number) => s
     if (name === 'ㄱㅇㄷ')
       return [
         `각 ㄱㅇㄷ은 ${a}°인 각 ㄱㅇㄴ과 ${b}°인 각 ㄴㅇㄷ을 이어 붙인 각이에요.`,
-        `${a} + ${b} = ${answer}이므로 각 ㄱㅇㄷ의 크기는 ${answer}°예요.`,
+        `두 각도를 더하면 ${a} + ${b} = ${answer}${ending(answer)}.`,
+        `그래서 각 ㄱㅇㄷ의 크기는 ${answer}°예요.`,
       ];
     const [other, known] = name === 'ㄱㅇㄴ' ? ['ㄴㅇㄷ', b] : ['ㄱㅇㄴ', a];
     return [
-      `각 ㄱㅇㄷ에서 각 ${other}만큼을 빼면 각 ${name}이 남아요.`,
+      '전체 각도와 한쪽 각도를 알면 나머지 한쪽도 알 수 있어요.',
       `전체는 ${whole}°, 각 ${other}은 ${known}°예요.`,
-      `${whole} - ${known} = ${answer}이므로 각 ${name}의 크기는 ${answer}°예요.`,
+      `전체에서 각 ${other}만큼을 빼면 각 ${name}이 남아요.`,
+      `${whole} - ${known} = ${answer}${ending(answer)}.`,
+      `그래서 각 ${name}의 크기는 ${answer}°예요.`,
     ];
   },
   '삼각형의 세 각의 크기의 합': (p) => [
     TRIANGLE_SUM,
     '180°에서 아는 두 각의 크기를 빼 보세요.',
-    '세 각을 모으면 직선이 되므로 세 각의 크기의 합은 180°예요.',
+    '세 각을 모으면 직선이 되니까 세 각의 크기의 합은 180°예요.',
     ...leftOver(p, 180),
   ],
   '사각형의 네 각의 크기의 합': (p) => [
     '사각형은 삼각형 2개로 나눌 수 있어요.',
     `그래서 ${QUADRILATERAL_SUM}`,
-    `사각형을 삼각형 2개로 나누면 180 × 2 = 360이므로 ${QUADRILATERAL_SUM}`,
+    '삼각형 2개의 각을 모두 더하면 180 × 2 = 360이에요.',
     ...leftOver(p, 360),
   ],
   '한 점에 모은 네 각': (p) => [
@@ -335,15 +409,29 @@ const TOLD: Record<string, (p: Problem, shape: FigureShape, answer: number) => s
   '모르는 두 각의 각도의 합': (p, { points }) => [
     '㉠과 ㉡을 따로 구할 수는 없어도 합은 구할 수 있어요.',
     points.length === 3 ? TRIANGLE_SUM : QUADRILATERAL_SUM,
-    ...leftOver(p, points.length === 3 ? 180 : 360),
+    `전체에서 아는 ${points.length === 3 ? '각의 크기를' : '두 각의 크기의 합을'} 빼면 ㉠과 ㉡의 각도의 합이 남아요.`,
+    ...leftOver(p, points.length === 3 ? 180 : 360, true),
   ],
   '삼각자 두 개로 만든 각도': (_, shape, answer) => {
     const [a, b] = squaresAt(shape);
-    const [how, sign] = shape.lines ? ['에 모인', '+'] : ['에서 겹친', '-'];
+    const [long, even] = squaresOf(shape);
     return [
-      `한 점${how} 두 각이 각각 삼각자의 어느 각인지 찾아 ${sign === '+' ? '더해' : '큰 각에서 작은 각을 빼'} 보세요.`,
-      `한 점${how} 두 각은 한 삼각자의 ${a}°인 각과 다른 삼각자의 ${b}°인 각이에요.`,
-      `${a} ${sign} ${b} = ${answer}이므로 ?로 표시한 각의 크기는 ${answer}°예요.`,
+      '삼각자마다 직각이 어디에 있는지 먼저 찾아보세요.',
+      `그러면 한 ${shape.lines ? '점에 모인' : '꼭짓점에서 겹친'} 두 각이 각각 몇 도인지 알 수 있어요.`,
+      '두 변의 길이가 같은 삼각자가 45°, 45°, 90°인 삼각자예요.',
+      '세 변의 길이가 모두 다른 삼각자가 30°, 60°, 90°인 삼각자예요.',
+      ...squareCorner(long.at),
+      ...squareCorner(even.at),
+      ...(shape.lines
+        ? [
+            '?로 표시한 각은 두 각을 이어 붙인 각이에요.',
+            `두 각도를 더하면 ${a} + ${b} = ${answer}${ending(answer)}.`,
+          ]
+        : [
+            '큰 각에서 겹친 작은 각만큼을 빼면 ?로 표시한 각이 남아요.',
+            `${a} - ${b} = ${answer}${ending(answer)}.`,
+          ]),
+      `그래서 ?로 표시한 각의 크기는 ${answer}°예요.`,
     ];
   },
   '크고 작은 예각과 둔각의 수': (p, { points }, answer) => {
@@ -359,18 +447,24 @@ const TOLD: Record<string, (p: Problem, shape: FigureShape, answer: number) => s
     return [
       `작은 각 ${piles.map(({ name, size }) => `${name}는 ${size}°`).join(', ')}예요.`,
       `직각보다 ${than} 각은 ${found.map(({ name }) => name).join(', ')}예요.`,
-      `${found.map(({ name, count }) => `${name}는 ${count}개`).join(', ')}이므로 ${kind}은 모두 ${found.length > 1 ? `${sum} = ` : ''}${answer}개예요.`,
+      '옆으로 한 칸씩 옮겨 가며 세어요.',
+      `${found.map(({ name, count }) => `${name}는 ${count}개`).join(', ')}예요.`,
+      `그래서 ${kind}은 모두 ${found.length > 1 ? `${sum} = ` : ''}${answer}개예요.`,
     ];
   },
   '똑같이 나눈 각의 각도': (p, { points }, answer) => {
     const ends = points.filter(([x, y]) => x || y);
     const size = Math.round(between([0, 0], ends[0], ends[1]));
     const [name, count] = [`각 ${asked(p)}`, ends.length - 1];
+    const [whole] = degrees(p.question);
     return [
-      `먼저 작은 각 한 개의 크기를 구하고, ${name}에 작은 각이 몇 개 들어 있는지 세어 보세요.`,
-      `${degrees(p.question)[0]} ÷ ${count} = ${size}이므로 작은 각 한 개는 ${size}°예요.`,
+      '먼저 작은 각 한 개의 크기를 구해 보세요.',
+      `그다음 ${name}에 작은 각이 몇 개 들어 있는지 세어 보세요.`,
+      `${whole}°를 ${josa(count, '으로')} 똑같이 나누면 ${whole} ÷ ${count} = ${size}${ending(size)}.`,
+      `그래서 작은 각 한 개는 ${size}°예요.`,
       `${name}은 작은 각 ${answer / size}개를 이어 붙인 각이에요.`,
-      `${size} × ${answer / size} = ${answer}이므로 ${answer}°예요.`,
+      `${size} × ${answer / size} = ${answer}${ending(answer)}.`,
+      `그래서 ${name}의 크기는 ${answer}°예요.`,
     ];
   },
 };
@@ -404,7 +498,7 @@ test('hints and explanations say only what is known or can be seen', () => {
   for (const p of problems) {
     const right = [...FACTS, ...TOLD[p.subtopic](p, shapesOf(p)[0], Number(p.correctAnswer))];
     for (const text of [p.hint, ...p.explanations.map((e) => e.content)])
-      for (const sentence of text.split(/(?<=\.) /))
+      for (const sentence of text.split(/(?<=\.)[ \n]/))
         if (!right.includes(sentence))
           throw new Error(`"${sentence}" in "${p.question}"\n${right.join('\n')}`);
   }
@@ -453,6 +547,56 @@ test('the two set squares have their real angles and share a size', () => {
       );
       expect(sizes.sort()).toEqual(['30,60,90', '45,45,90']);
     }
+  }
+});
+
+test('set square explanations go by the marks that are drawn', () => {
+  const near = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01;
+  const seen = new Set<string>();
+  for (const p of problems) {
+    if (p.subtopic !== '삼각자 두 개로 만든 각도') continue;
+    const [shape] = shapesOf(p);
+    const steps = p.explanations.map((e) => e.content);
+    expect(p.explanations.map((e) => e.title.replace(/^\d단계: /, ''))).toEqual([
+      '두 삼각자 구별하기',
+      '30°, 60°, 90°인 삼각자의 각 찾기',
+      '45°, 45°, 90°인 삼각자의 각 찾기',
+      shape.lines ? '각도의 합 구하기' : '각도의 차 구하기',
+    ]);
+    squaresOf(shape).forEach(({ at, others }, i) => {
+      seen.add(`${i}: ${at}`);
+      // A square mark sits in the corner of 90° unless that is the shared corner, which keeps the "?".
+      // Where a corner of each 삼각자 is in one place, the mark opens toward the 삼각자 it belongs to.
+      const marked = others.filter(({ point }, k) =>
+        (shape.rightMarks ?? []).some(
+          (mark) =>
+            near(mark.at, point) && mark.toward.some((end) => near(end, others[1 - k].point)),
+        ),
+      );
+      expect(marked.map(({ size }) => size)).toEqual(at === 90 ? [] : [90]);
+      expect(steps[i + 1]).toContain(at === 90 ? '직각 표시가 없어요' : '직각 표시가 있는 꼭짓점');
+      expect(steps[i + 1]).toEndWith(`${at}°예요.`);
+      // The first step tells the two apart by the two sides of equal length that only one of them has
+      const [a, b] = others.map(({ point }) => point);
+      const sides = [Math.hypot(...a), Math.hypot(...b), Math.hypot(a[0] - b[0], a[1] - b[1])];
+      const equal = sides.filter((x, k) => sides.some((y, j) => j !== k && Math.abs(x - y) < 0.01));
+      expect(equal).toHaveLength(i ? 2 : 0);
+    });
+  }
+  expect([...seen].sort()).toEqual(['0: 30', '0: 60', '0: 90', '1: 45', '1: 90']);
+});
+
+test('every line of an explanation is a sentence, never a bare equation', () => {
+  for (const p of problems) {
+    for (const { content } of p.explanations)
+      for (const line of content.split('\n')) expect(line).toMatch(/[가-힣]요\.$/);
+  }
+});
+
+test('a calculation and what it means are two sentences, never tied with "~이므로"', () => {
+  for (const p of problems) {
+    for (const text of [p.hint, ...p.explanations.map((e) => e.content)])
+      expect(text).not.toMatch(/이므로|므로 /);
   }
 });
 
@@ -505,5 +649,28 @@ test('the lab shows angles that add up', async () => {
   expect(total(degrees(terms))).toBe(180);
   // The size, its kind and the difference from a right angle agree
   expect(plain).toContain('각 ㄱㄴㄷ = 50° (예각)');
-  expect(plain).toContain('90° - 50° = 40°이므로 직각보다 40° 작아요');
+  expect(plain).toContain('90° - 50° = 40°라서 직각보다 40° 작아요');
+  expect(plain).not.toContain('이므로');
+  // The concept card comes before the experiment
+  expect(plain.indexOf('핵심 개념')).toBeGreaterThan(-1);
+  expect(plain.indexOf('핵심 개념')).toBeLessThan(plain.indexOf('변 ㄴㄱ을 움직여'));
+});
+
+test('the lab reads the scale it does not use with the right particle', async () => {
+  const { otherScaleNote } = await importLabs(() => import('../../components/Lab/AnglesLab'));
+  for (let opening = 5; opening < 180; opening += 5) {
+    for (const scale of ['안쪽', '바깥쪽']) {
+      const note = otherScaleNote(opening, scale);
+      if (opening === 90) {
+        expect(note).toContain('모두 90이에요');
+        continue;
+      }
+      // "45" is read 사십오 and takes 는, "130" is read 백삼십 and takes 은
+      const other = 180 - opening;
+      expect(note.startsWith(`${scale} 눈금 ${other}${other % 10 === 5 ? '는' : '은'} `)).toBe(
+        true,
+      );
+      expect(note).toMatch(/읽지 않아요\.$/);
+    }
+  }
 });

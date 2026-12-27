@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AFTER, BEFORE, GridMoveDiagram } from '../../components/Quiz/GridMoveDiagram';
 import type { Difficulty, Problem, ProblemVisual } from '../../types/math';
 import { importLabs } from '../testHelpers';
-import { generateMovesProblem, SMALL_FIGURES } from './moves';
+import { FIGURES, generateMovesProblem, SMALL_FIGURES } from './moves';
 
 type Point = [number, number];
 type Visual = Extract<ProblemVisual, { kind: 'grid-move' }>;
@@ -42,6 +42,8 @@ const SUBTOPICS: Record<Difficulty, string[]> = {
 };
 // Problems without a picture
 const TEXT_ONLY = ['밀기 전과 후의 간격', '이동한 도형의 특징'];
+// Letters in one sentence of a hint or an explanation
+const MAX_SENTENCE = 70;
 
 // A figure as a picture of quarter squares, so that moves are checked without any corner formula.
 // "+" is a quarter square cut in half by a slanted side.
@@ -269,33 +271,48 @@ function checkExplanation({ subtopic, question, explanations, ...p }: Problem, v
   const pictures = picturesOf(visual);
   const looks = pictures.map(look);
   if (/①/.test(question)) expect(last).toContain(` ${answer}번`);
+  // Squares that were counted are turned into cm in so many words
+  if (/몇 cm (밀었나요|이동하면)/.test(question))
+    expect(last).toContain(`한 칸이 1cm니까 ${answer}칸은 ${answer}cm예요.`);
 
   switch (subtopic) {
     case '평면도형 뒤집기':
     case '평면도형 돌리기': {
       checkSides(first, question);
       expect(look(apply(first, pictures[0]))).toBe(looks[answer]);
-      const rest = [...last.split('이에요.')[0].matchAll(/([①②③]) ([^,]+ 것)/g)];
-      expect(rest.map(([, m]) => '①②③'.indexOf(m) + 1)).toEqual(
-        [1, 2, 3].filter((i) => i !== answer),
-      );
-      for (const [, m, name] of rest) {
+      // Every choice is told by the move that makes it, one on a line, and the answer by the move asked for
+      const told = [...others[0].matchAll(/^([①②③]) (.+ 것)이에요\.$/gm)];
+      expect(told.map(([, m]) => m)).toEqual(['①', '②', '③']);
+      for (const [, m, name] of told) {
         const i = '①②③'.indexOf(m) + 1;
         // A figure that is slid is somewhere else in its grid
         if (name.includes('민')) expect(pictures[i]).not.toEqual(pictures[0]);
         if (name.includes('똑같은')) expect(pictures[i]).toEqual(pictures[0]);
         expect(look(apply(name.replace('민', '밀'), pictures[0]))).toBe(looks[i]);
       }
+      const [, how] = question.match(/처음 도형을 (.+) (?:뒤집|돌렸)/) ?? [];
+      expect(told[answer - 1][2].startsWith(`${how} `)).toBe(true);
+      expect(last).toContain(`${told[answer - 1][2]}을 고르면`);
       break;
     }
     case '처음 도형 찾기': {
       const [how] = others[0].split('을 때');
       checkSides(others[0], how);
       expect(look(apply(how, pictures[0]))).toBe(looks[answer]);
-      if (first.includes('돌리면')) {
-        const [done, back] = first.split('도형을');
-        expect(look(apply(done, pictures[answer]))).toBe(looks[0]);
-        expect(look(apply(back, pictures[0]))).toBe(looks[answer]);
+      // Going back is told by both moves: the one that was done and the one that undoes it
+      expect(first).toMatch(/다시 (뒤집으|돌리)면 처음 도형이 돼요\.$/);
+      const [done, back] = first.split('도형을');
+      expect(question).toContain(done.replace(/(뒤집은|돌린) $/, ''));
+      expect(look(apply(done, pictures[answer]))).toBe(looks[0]);
+      expect(look(apply(back, pictures[0]))).toBe(looks[answer]);
+      expect(how.startsWith(`${back.split(' 다시')[0].trim()} `)).toBe(true);
+      // Turning on the same way is among the choices, and the explanation says which one it is
+      const [, further] = others[1].match(/^([①②③]) 도형은 같은 방향으로 한 번 더 돌린 것/) ?? [];
+      expect(Boolean(further)).toBe(question.includes('돌렸더니'));
+      if (further) {
+        const i = '①②③'.indexOf(further) + 1;
+        expect(i).not.toBe(answer);
+        expect(look(apply(question, pictures[0]))).toBe(looks[i]);
       }
       break;
     }
@@ -322,9 +339,52 @@ function checkExplanation({ subtopic, question, explanations, ...p }: Problem, v
       expect(last).toContain(`${direction} 90°만큼씩 ${'한두세'[answer / 90 - 1]} 번`);
       break;
     }
-    case '돌리기의 방향과 각도':
+    case '돌리기의 방향과 각도': {
       checkSides(first, question.split('돌린 도형은')[0]);
+      const [, to] = question.match(/돌린 도형은 (시계 (?:반대 )?방향으로) 몇 도/) ?? [];
+      expect(last).toContain(`그래서 ${to} ${answer}°만큼 돌린 도형과 같아요.`);
       break;
+    }
+    case '점의 이동': {
+      const dots = visual?.panels[0].dots ?? [];
+      const spot = (name: string) => dots.find((d) => d.name === name)?.at ?? [0, 0];
+      // After the part that is given the point stands on a line through ㄴ: which one depends on the way it went
+      const [, line] = first.match(/점 ㄴ과 같은 (가로선|세로선) 위/) ?? [];
+      if (!question.includes('□')) break;
+      const [x, y] = walk(first);
+      const axis = line === '세로선' ? 0 : 1;
+      expect([x, y][axis]).not.toBe(0);
+      expect(spot('ㄱ')[axis] + [x, y][axis]).toBe(spot('ㄴ')[axis]);
+      expect(spot('ㄱ')[1 - axis]).not.toBe(spot('ㄴ')[1 - axis]);
+      break;
+    }
+    case '밀기 전과 후의 간격': {
+      const [w, h, given] = numbers(question);
+      const across = /오른쪽으로|왼쪽으로/.test(question);
+      const long = across ? w : h;
+      const name = across ? '가로' : '세로';
+      expect(first).toContain(`직사각형의 ${name} ${long}칸에`);
+      expect(last).toContain(
+        question.endsWith('몇 칸 밀었나요?')
+          ? `간격 ${given}칸에 ${name} ${long}칸을 더하면`
+          : `민 거리 ${given}칸에서 ${name} ${long}칸을 빼면`,
+      );
+      break;
+    }
+    case '이동한 도형의 특징':
+      // The answer is said in words as well as by its number
+      expect(last).toMatch(
+        new RegExp(`^알맞은 것은 ${choicesOf(question)[answer - 1]}(이에요|예요)\\. 그래서`),
+      );
+      break;
+    case '무늬에서 모양 찾기': {
+      const n = numbers(question)[1];
+      const [, rounds, until] = others[0].match(/(\d+)묶음이 (\d+)번째까지/)?.map(Number) ?? [];
+      expect(until).toBe(rounds * 4);
+      expect(n - until).toBe(answer);
+      expect(last).toContain(`${n} - ${until} = ${answer}`);
+      break;
+    }
     case '평면도형 밀기': {
       const [{ before = [], figure = [] }] = visual?.panels ?? [];
       const axis = /오른쪽으로|왼쪽으로/.test(question) ? 0 : 1;
@@ -345,6 +405,13 @@ function checkExplanation({ subtopic, question, explanations, ...p }: Problem, v
       const spot = (name: string) => dots.find((d) => d.name === name)?.at ?? [0, 0];
       const [x, y] = walk(first + last);
       expect([spot('ㄱ')[0] + x, spot('ㄱ')[1] + y]).toEqual(spot('①②③'[answer - 1]));
+      // Going back turns every direction of the question round
+      const turned = [...first.matchAll(/(\S+) 간 것은 (\S+?)(?:,| 되돌아가요)/g)];
+      expect(turned).toHaveLength(subtopic === '점의 위치 찾기' ? 0 : 2);
+      for (const [, went, back] of turned) {
+        expect(question).toContain(`${went} `);
+        expect(STEPS[back]).toEqual([-STEPS[went][0] + 0, -STEPS[went][1] + 0]);
+      }
       break;
     }
   }
@@ -363,6 +430,24 @@ test.each(DIFFICULTIES)('%s problems match an independent check of the picture',
     expect(visual === undefined).toBe(TEXT_ONLY.includes(p.subtopic));
     expect(solve(p.question, p.subtopic, visual)).toBe(p.correctAnswer as number);
     checkExplanation(p, visual);
+    // The last step says the answer, no step stops at a bare sum, and every sum in it is right
+    const contents = p.explanations.map((e) => e.content);
+    expect(numbers(contents.at(-1) ?? '')).toContain(p.correctAnswer as number);
+    for (const content of contents)
+      for (const line of content.split('\n')) expect(line).toMatch(/요\.$/);
+    for (const [, sum, result] of contents.join(' ').matchAll(/(\d+(?: [-+×] \d+)+) = (\d+)/g)) {
+      const [start, ...parts] = sum.split(/ (?=[-+×])/);
+      const value = parts.reduce((total, part) => {
+        const k = Number(part.slice(2));
+        return part[0] === '+' ? total + k : part[0] === '-' ? total - k : total * k;
+      }, Number(start));
+      expect(value).toBe(Number(result));
+    }
+    // Short sentences joined by 그래서 and 니까, not chained with 이므로
+    const told = [p.hint, ...contents].join(' ');
+    expect(told).not.toMatch(/므로|으며|하며/);
+    for (const sentence of told.split(/(?<=[.?])[ \n]/))
+      if (sentence.length > MAX_SENTENCE) throw new Error(`too long: ${sentence}`);
     // The hint gives neither the number of a choice nor a count away
     expect(p.hint).not.toMatch(/답은|[①②③]|\d번이/);
     // Out of scope: moving corners, 5th grade symmetry, a flip and a turn in one question
@@ -376,8 +461,10 @@ test.each(DIFFICULTIES)('%s problems match an independent check of the picture',
 });
 
 test('every figure looks different after each flip and turn', () => {
-  for (const figure of SMALL_FIGURES) {
-    const p = paint(figure, 3);
+  // The small ones lead the list and fit in 3 squares; the choices of a problem are drawn from all of them
+  expect(FIGURES.slice(0, SMALL_FIGURES.length)).toEqual(SMALL_FIGURES);
+  for (const figure of FIGURES) {
+    const p = paint(figure, SMALL_FIGURES.includes(figure) ? 3 : 4);
     const turned = [p, quarter(p), quarter(quarter(p)), quarter(quarter(quarter(p)))];
     expect(new Set([...turned, ...turned.map(mirror)].map(look)).size).toBe(8);
   }
@@ -474,6 +561,15 @@ test('the lab starts with a slide and the point in its first place', async () =>
   expect(html).toContain('가장 가까운 곳의 빈칸은 2칸이지만, 같은 변끼리 비교하면 4칸');
   expect(html).toContain('translate(96px, 0px)');
   expect(html).toContain('오른쪽으로 4칸, 위로 2칸 이동한 곳');
+  // The ideas of the unit come before the first activity
+  expect(html).toContain('핵심 개념');
+  expect(html.indexOf('핵심 개념')).toBeLessThan(html.indexOf('1. 도형을 밀고'));
+  expect(html).not.toContain('므로');
+  // The box at the end warns of the slips and leaves the ideas to the card above
+  const reminder = html.slice(html.indexOf('기억해요:')).replace(/<[^>]+>/g, '');
+  expect(reminder).toContain('두 도형 사이의 빈칸이 아니라 같은 변끼리 비교해서 세어요.');
+  expect(reminder).toContain('도형의 위쪽이 오른쪽이 아니라 왼쪽으로 가요.');
+  expect(reminder).not.toContain('밀면 위치만 바뀌어요');
   for (const svg of html.match(/<svg[^>]*>/g) ?? []) {
     expect(svg).toMatch(/role="img" aria-label="[^"]+"|aria-hidden="true"/);
   }

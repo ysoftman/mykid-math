@@ -1,5 +1,5 @@
 import type { Difficulty, FigureShape, Problem, ProblemVisual } from '../../types/math';
-import { copula, josa, pickOne, randomInt, shuffle, steps } from '../mathHelpers';
+import { copula, josa, pickOne, randomInt, type Step, shuffle, steps } from '../mathHelpers';
 
 type Vec = [number, number];
 type Draft = Pick<
@@ -17,11 +17,18 @@ const ANGLES = ['ㄴㄱㄹ', 'ㄱㄴㄷ', 'ㄴㄷㄹ', 'ㄱㄹㄷ'];
 const PERPENDICULAR =
   '두 직선이 만나서 이루는 각이 직각일 때 두 직선은 서로 수직이에요. 이때 한 직선을 다른 직선에 대한 수선이라고 해요.';
 const PARALLEL =
-  '한 직선에 수직인 두 직선처럼 서로 만나지 않는 두 직선을 평행하다고 하고, 평행한 두 직선을 평행선이라고 해요.';
+  '아무리 길게 늘여도 서로 만나지 않는 두 직선을 평행하다고 해요. 평행한 두 직선을 평행선이라고 해요.';
 const DISTANCE =
-  '평행선의 한 직선에서 다른 직선에 수선을 그었을 때, 이 수선의 길이가 평행선 사이의 거리예요.';
+  '평행선의 한 직선에서 다른 직선에 수선(직각으로 만나는 선분)을 그어요. 이 수선의 길이가 평행선 사이의 거리예요.';
 
 const cm = (n: number) => `${n}cm`;
+// The result that ends a sentence: "36이에요", "35예요"
+const closed = (n: number) => `${n}${copula(n)}`;
+// Halving twice is easier in the head than dividing by 4 once the number is past the times table
+const quartered = (n: number) =>
+  n <= 40
+    ? `${n} ÷ 4 = ${closed(n / 4)}.`
+    : `4로 나누기는 반으로 두 번 나누면 쉬워요. ${n} ÷ 2 = ${n / 2}, ${n / 2} ÷ 2 = ${closed(n / 4)}.`;
 const round = (n: number) => Math.round(n * 1000) / 1000;
 const figure = (shapes: FigureShape | FigureShape[], grid?: boolean): ProblemVisual => ({
   kind: 'figure',
@@ -65,6 +72,8 @@ function findPerpendicular(): Draft {
   const answer = randomInt(0, 2);
   let shape: FigureShape;
   const grid = Math.random() < 0.5;
+  // The grid lines 직선 가 and the answer follow
+  let [along, across] = ['가로', '세로'];
   if (grid) {
     // Squares each line drifts over two rows. Neighbours leaning toward each other by more would cross
     let leans = [0, 0, 0];
@@ -83,7 +92,10 @@ function findPerpendicular(): Draft {
         })),
       ],
     };
-    if (Math.random() < 0.5) shape = moved(shape, ([x, y]) => [y, x]);
+    if (Math.random() < 0.5) {
+      shape = moved(shape, ([x, y]) => [y, x]);
+      [along, across] = [across, along];
+    }
   } else {
     const at = (i: number) => 1.5 + i * 3;
     shape = moved(
@@ -126,12 +138,27 @@ function findPerpendicular(): Draft {
     correctAnswer: answer + 1,
     explanations: steps(
       ['수직과 수선', PERPENDICULAR],
+      grid
+        ? [
+            '모눈의 선 살펴보기',
+            `직선 가는 모눈의 ${along}선을, 직선 ${name}는 모눈의 ${across}선을 따라 그었어요. 모눈의 가로선과 세로선은 직각으로 만나요.`,
+          ]
+        : ['직각 표시 찾기', `직각 표시가 있는 곳에서 직선 가와 직선 ${name}가 만나요.`],
       [
-        '직각으로 만나는 직선 찾기',
-        `${grid ? '모눈의 선을 따라 살펴보면' : '직각 표시를 보면'} 직선 가와 직각으로 만나는 직선은 직선 ${name}이므로 ${answer + 1}번이에요.`,
+        '수직인 직선 고르기',
+        `직선 가와 직각으로 만나는 직선은 직선 ${name}예요. 그래서 답은 ${answer + 1}번이에요.`,
       ],
     ),
   };
+}
+
+// How a line on the grid runs: the grid line it follows, or the squares it goes up or down on its way to the right
+function runOf({ from, to }: { from: Vec; to: Vec }): string {
+  const [dx, dy] =
+    to[0] >= from[0] ? [to[0] - from[0], to[1] - from[1]] : [from[0] - to[0], from[1] - to[1]];
+  if (dx === 0) return '모눈의 세로선을 따라 그었어요';
+  if (dy === 0) return '모눈의 가로선을 따라 그었어요';
+  return `오른쪽으로 ${dx}칸 갈 때 ${dy > 0 ? `위로 ${dy}칸 올라가요` : `아래로 ${-dy}칸 내려가요`}`;
 }
 
 // Lines next to each other that run over `rows` squares while moving `lean` squares sideways, two or more apart
@@ -156,6 +183,8 @@ function findParallel(difficulty: Difficulty): Draft {
   leans.splice(answer, 0, own);
   const rows = easy ? 3 : 4;
   const name = LINE_NAMES[answer + 1];
+  const shape = rowOfLines([own, ...leans], rows);
+  const [first, ...others] = shape.lines ?? [];
   return {
     subtopic: '평행한 직선 찾기',
     question: withChoices(
@@ -165,14 +194,19 @@ function findParallel(difficulty: Difficulty): Draft {
       ]),
       [0, 1, 2].map((i) => `직선 ${LINE_NAMES[i + 1]}`),
     ),
-    visual: figure(rowOfLines([own, ...leans], rows), true),
+    visual: figure(shape, true),
     hint: '모눈의 칸을 세어 두 직선 사이의 간격이 어디에서나 같은지 살펴보세요. 간격이 점점 좁아지면 길게 늘였을 때 만나요.',
     correctAnswer: answer + 1,
     explanations: steps(
       ['평행한 두 직선', PARALLEL],
+      ['직선 가 살펴보기', `모눈의 칸을 세어 보면 직선 가는 ${runOf(first)}.`],
       [
-        '간격이 같은 직선 찾기',
-        `모눈의 칸을 세어 보면 직선 가와 직선 ${name} 사이의 간격은 어디에서나 같아요. 두 직선은 아무리 길게 늘여도 만나지 않아서 평행하므로 ${answer + 1}번이에요.`,
+        '똑같이 놓인 직선 찾기',
+        `직선 ${name}도 ${runOf(others[answer])}. 그래서 직선 가와 직선 ${name} 사이의 간격은 어디에서나 같아요.`,
+      ],
+      [
+        '번호 고르기',
+        `간격이 같은 두 직선은 아무리 길게 늘여도 만나지 않아서 평행해요. 그래서 답은 ${answer + 1}번이에요.`,
       ],
     ),
   };
@@ -260,31 +294,36 @@ function parallelDistance(): Draft {
     explanations: steps(
       ['평행선 사이의 거리', DISTANCE],
       [
-        '수선의 길이 찾기',
-        `${cm(length)}인 선분은 비스듬해요. 직각 표시가 있는 수선의 길이가 ${cm(gap)}이므로 평행선 사이의 거리는 ${cm(gap)}예요.`,
+        '수선 찾기',
+        `${cm(length)}인 선분은 비스듬해요. 직각 표시가 있는 수선의 길이는 ${cm(gap)}예요.`,
       ],
+      ['거리 말하기', `수선의 길이가 거리니까 평행선 사이의 거리는 ${cm(gap)}예요.`],
     ),
   };
 }
 
 function threeParallels(difficulty: Difficulty): Draft {
+  // Slanted lengths that fit one gap beside the other. A flat one makes the picture so wide that the lower of the
+  // two gaps has no height for a length. One as long as the other gap or as both together would be taken for a
+  // distance, and in a hard problem that distance is the answer.
+  const slantsFor = (gap: number, other: number) =>
+    SLANTS[gap].filter(
+      ([across, length], i) =>
+        (i === 0 || across < (gap + other) * 0.9) && length !== gap + other && length !== other,
+    );
   let [upper, lower] = [0, 0];
   do [upper, lower] = [pickOne(GAPS), pickOne(GAPS)];
   while (
     upper === lower ||
     Math.max(upper, lower) > Math.min(upper, lower) * 2.5 ||
-    [upper, lower].some((gap) => SLANTS[gap][0][1] === upper + lower)
+    !slantsFor(upper, lower).length ||
+    !slantsFor(lower, upper).length
   );
   const total = upper + lower;
-  // A flat one makes the picture so wide that the lower of the two gaps has no height for a length, and one as
-  // long as the whole distance would be taken for it
-  const slantFor = (gap: number) =>
-    pickOne(
-      SLANTS[gap].filter(
-        ([across, length], i) => i === 0 || (across < total * 0.9 && length !== total),
-      ),
-    );
-  const [upperSlant, lowerSlant] = [slantFor(upper), slantFor(lower)];
+  const [upperSlant, lowerSlant] = [
+    pickOne(slantsFor(upper, lower)),
+    pickOne(slantsFor(lower, upper)),
+  ];
   const hard = difficulty === 'hard';
   const askLower = Math.random() < 0.5;
   const lines: NonNullable<FigureShape['lines']> = [];
@@ -335,30 +374,34 @@ function threeParallels(difficulty: Difficulty): Draft {
       : '직선 가, 직선 나, 직선 다는 서로 평행합니다. 직선 가와 직선 다 사이의 거리는 몇 cm인가요?',
     visual: figure({ points: [], lines: [...parallels, ...lines], rightMarks }),
     hint: hard
-      ? `직각 표시가 있는 선분의 길이만 거리예요. 그림에서 ${knownPair} 사이의 거리를 찾아 직선 가와 직선 다 사이의 거리에서 빼 보세요.`
-      : '직각 표시가 있는 선분의 길이만 거리예요. 직선 가와 나 사이의 거리, 직선 나와 다 사이의 거리를 각각 찾아 더해 보세요.',
+      ? `직각 표시가 있는 선분의 길이만 거리예요. ${knownPair} 사이의 거리를 먼저 찾고, 직선 가와 직선 다 사이의 거리와 견주어 보세요.`
+      : '직각 표시가 있는 선분의 길이만 거리예요. 직선 가와 나 사이, 직선 나와 다 사이의 거리를 먼저 하나씩 찾아보세요.',
     correctAnswer: hard ? asked : total,
     explanations: hard
       ? steps(
           ['평행선 사이의 거리', DISTANCE],
           [
             '그림에서 거리 찾기',
-            `그림에서 직각 표시가 있는 선분을 보면 ${knownPair} 사이의 거리는 ${cm(known)}예요.`,
+            `직각 표시가 있는 선분의 길이를 읽어요. ${knownPair} 사이의 거리는 ${cm(known)}예요.`,
           ],
           [
-            '거리의 차 구하기',
-            `직선 가와 직선 다 사이의 거리는 ${cm(total)}예요. ${total} - ${known} = ${asked}이므로 ${askedPair} 사이의 거리는 ${cm(asked)}예요.`,
+            '전체에서 빼기',
+            `직선 가와 직선 다 사이의 거리는 ${cm(total)}예요. 여기에서 ${cm(known)}를 빼면 ${askedPair} 사이의 거리가 남아요.`,
+          ],
+          [
+            '남은 거리 구하기',
+            `${total} - ${known} = ${closed(asked)}. ${askedPair} 사이의 거리는 ${cm(asked)}예요.`,
           ],
         )
       : steps(
           ['평행선 사이의 거리', DISTANCE],
           [
             '그림에서 거리 찾기',
-            `직각 표시가 있는 선분을 보면 직선 가와 직선 나 사이의 거리는 ${cm(upper)}, 직선 나와 직선 다 사이의 거리는 ${cm(lower)}예요.`,
+            `직각 표시가 있는 선분의 길이를 읽어요. 직선 가와 직선 나 사이의 거리는 ${cm(upper)}예요. 직선 나와 직선 다 사이의 거리는 ${cm(lower)}예요.`,
           ],
           [
-            '거리의 합 구하기',
-            `${upper} + ${lower} = ${total}이므로 직선 가와 직선 다 사이의 거리는 ${cm(total)}예요.`,
+            '두 거리 더하기',
+            `직선 가에서 직선 다까지는 두 거리를 이은 만큼이에요. ${upper} + ${lower} = ${closed(total)}. 직선 가와 직선 다 사이의 거리는 ${cm(total)}예요.`,
           ],
         ),
   };
@@ -373,9 +416,10 @@ function distanceInFigure(difficulty: Difficulty): Draft {
     const [low, high] = shuffle([3, 4, 5, 6].filter((n) => n !== across && n !== over));
     const [width, height] = [across + over, low + high];
     const askHeight = Math.random() < 0.5;
-    const [pair, parts, sum, first, second] = askHeight
-      ? ['변 ㄱㅂ과 변 ㄴㄷ', '변 ㅂㅁ과 변 ㄹㄷ', height, high, low]
-      : ['변 ㄱㄴ과 변 ㄹㄷ', '변 ㄱㅂ과 변 ㅁㄹ', width, across, over];
+    // `whole` runs straight across between the two sides but has no length; the two `parts` add up to it
+    const [pair, whole, parts, way, sum, first, second] = askHeight
+      ? (['변 ㄱㅂ과 변 ㄴㄷ', 'ㄱㄴ', ['ㅂㅁ', 'ㄹㄷ'], '위아래로', height, high, low] as const)
+      : (['변 ㄱㄴ과 변 ㄹㄷ', 'ㄴㄷ', ['ㄱㅂ', 'ㅁㄹ'], '옆으로', width, across, over] as const);
     return {
       subtopic,
       question: `그림의 도형에서 ${pair}은 서로 평행합니다. 이 두 변 사이의 거리는 몇 cm인가요?`,
@@ -392,17 +436,21 @@ function distanceInFigure(difficulty: Difficulty): Draft {
         sides: [null, null, cm(low), cm(over), cm(high), cm(across)],
         rightAngles: [0, 1, 2, 3, 4, 5],
       }),
-      hint: `평행한 두 변 사이의 거리는 두 변에 수직인 선분의 길이예요. ${parts}을 이용해 보세요.`,
+      hint: '평행한 두 변 사이의 거리는 두 변에 수직인 선분의 길이예요. 두 변에 수직인 변 가운데 길이가 적힌 변을 찾아보세요.',
       correctAnswer: sum,
       explanations: steps(
         ['평행선 사이의 거리', DISTANCE],
         [
-          '수직인 변 찾기',
-          `두 변에 수직이면서 길이를 아는 변은 ${parts}이고, 길이는 ${cm(first)}와 ${cm(second)}예요.`,
+          '두 변에 수직인 변 찾기',
+          `두 변에 수직인 변 ${whole}의 길이가 두 변 사이의 거리예요. 그런데 변 ${whole}의 길이는 적혀 있지 않아요.`,
         ],
         [
-          '두 길이를 더하기',
-          `${first} + ${second} = ${sum}이므로 두 변 사이의 거리는 ${cm(sum)}예요.`,
+          '길이를 아는 변으로 바꾸기',
+          `변 ${parts[0]}과 변 ${parts[1]}을 ${way} 이으면 변 ${whole}과 길이가 같아요. 변 ${parts[0]}은 ${cm(first)}, 변 ${parts[1]}은 ${cm(second)}예요.`,
+        ],
+        [
+          '두 길이 더하기',
+          `${first} + ${second} = ${closed(sum)}. 두 변 사이의 거리는 ${cm(sum)}예요.`,
         ],
       ),
     };
@@ -465,7 +513,11 @@ function distanceInFigure(difficulty: Difficulty): Draft {
       ['평행선 사이의 거리', DISTANCE],
       [
         '두 변에 수직인 변 찾기',
-        `변 ${SIDES[slopeSide]}은 비스듬하고, 변 ${SIDES[height]}은 평행한 두 변에 수직이에요. 변 ${SIDES[height]}의 길이가 ${cm(gap)}이므로 두 변 사이의 거리는 ${cm(gap)}예요.`,
+        `변 ${SIDES[slopeSide]}은 비스듬해요. 직각 표시가 있는 변 ${SIDES[height]}은 평행한 두 변에 수직이에요.`,
+      ],
+      [
+        '거리 말하기',
+        `변 ${SIDES[height]}의 길이는 ${cm(gap)}예요. 그래서 두 변 사이의 거리는 ${cm(gap)}예요.`,
       ],
     ),
   };
@@ -577,11 +629,11 @@ function findQuad(difficulty: Difficulty): Draft {
       : '모눈의 칸을 세어 마주 보는 변이 평행한지, 변의 길이가 같은지, 직각이 있는지 차례로 살펴보세요.',
     correctAnswer: answer,
     explanations: steps(
-      ['도형 살펴보기', shown.map((s, i) => `${MARKS[i]} ${SEEN[s.kind]}.`).join(' ')],
+      ['도형 살펴보기', shown.map((s, i) => `${MARKS[i]} ${SEEN[s.kind]}.`).join('\n')],
       [
         '알맞은 사각형 찾기',
         easy
-          ? `${josa(kind, '은')} ${MEANING[kind]}이므로 ${answer}번이에요.`
+          ? `${josa(kind, '은')} ${MEANING[kind]}이에요. 그래서 답은 ${answer}번이에요.`
           : `${josa(MEANING[kind], '은')} ${answer}번이에요.`,
       ],
     ),
@@ -609,7 +661,7 @@ function sideLength(): Draft {
         ['마름모의 뜻', '네 변의 길이가 모두 같은 사각형을 마름모라고 해요.'],
         [
           '변의 길이 구하기',
-          `변 ${SIDES[asked]}의 길이는 변 ${SIDES[given]}의 길이와 같으므로 ${cm(side)}예요.`,
+          `변 ${SIDES[asked]}의 길이는 변 ${SIDES[given]}의 길이와 같아요. 그래서 변 ${SIDES[asked]}의 길이는 ${cm(side)}예요.`,
         ],
       ),
     };
@@ -638,7 +690,7 @@ function sideLength(): Draft {
       [`${kind}의 성질`, `${josa(kind, '은')} 마주 보는 변의 길이가 같아요.`],
       [
         '마주 보는 변 찾기',
-        `변 ${SIDES[asked]}과 마주 보는 변은 변 ${SIDES[match]}이므로 변 ${SIDES[asked]}의 길이는 ${cm(lengths[asked])}예요.`,
+        `변 ${SIDES[asked]}과 마주 보는 변은 변 ${SIDES[match]}이에요. 변 ${SIDES[match]}의 길이가 ${cm(lengths[asked])}니까 변 ${SIDES[asked]}의 길이도 ${cm(lengths[asked])}예요.`,
       ],
     ),
   };
@@ -674,11 +726,17 @@ function oppositeAngle(): Draft {
       [`${kind}의 성질`, `${josa(kind, '은')} 마주 보는 각의 크기가 같아요.`],
       [
         '마주 보는 각 찾기',
-        `각 ${ANGLES[asked]}과 마주 보는 각은 각 ${ANGLES[match]}이므로 각 ${ANGLES[asked]}의 크기는 ${degrees[asked]}°예요.`,
+        `각 ${ANGLES[asked]}과 마주 보는 각은 각 ${ANGLES[match]}이에요. 각 ${ANGLES[match]}의 크기가 ${degrees[asked]}°니까 각 ${ANGLES[asked]}의 크기도 ${degrees[asked]}°예요.`,
       ],
     ),
   };
 }
+
+// 180 minus an angle, as a sentence. An angle that ends in 5 goes in two steps: the tens first, then the 5.
+const from180 = (degree: number) =>
+  degree % 10
+    ? `${josa(degree - 5, '을')} 먼저 빼고 5를 더 빼면 180 - ${degree - 5} = ${185 - degree}, ${185 - degree} - 5 = ${closed(180 - degree)}.`
+    : `180 - ${degree} = ${closed(180 - degree)}.`;
 
 function neighbourAngle(): Draft {
   const { kind, sides } = pickSlanted();
@@ -699,8 +757,12 @@ function neighbourAngle(): Draft {
     explanations: steps(
       [`${kind}의 성질`, `${josa(kind, '은')} 이웃한 두 각의 크기의 합이 180°예요.`],
       [
+        '이웃한 각 확인하기',
+        `각 ${ANGLES[given]}과 각 ${ANGLES[asked]}은 이웃한 각이라서 크기의 합이 180°예요.`,
+      ],
+      [
         '각의 크기 구하기',
-        `각 ${ANGLES[given]}과 각 ${ANGLES[asked]}은 이웃한 각이에요. 180 - ${degrees[given]} = ${degrees[asked]}이므로 각 ${ANGLES[asked]}의 크기는 ${degrees[asked]}°예요.`,
+        `180°에서 각 ${ANGLES[given]}의 크기 ${degrees[given]}°를 빼요. ${from180(degrees[given])} 그래서 각 ${ANGLES[asked]}의 크기는 ${degrees[asked]}°예요.`,
       ],
     ),
   };
@@ -729,28 +791,45 @@ function relatedAngles(): Draft {
     }),
     hint: `${josa(kind, '은')} 이웃한 두 각의 크기의 합이 180°예요. ${
       byTimes
-        ? '180°가 작은 각의 몇 배인지 생각해 보세요.'
-        : '180°에서 더 큰 만큼을 빼면 작은 각의 2배가 남아요.'
+        ? '큰 각은 작은 각 몇 개와 크기가 같은지 생각해 보세요.'
+        : '큰 각에서 더 큰 만큼을 덜어 내면 두 각의 크기가 같아져요.'
     }`,
     correctAnswer: answer,
     explanations: steps(
       [
         `${kind}의 성질`,
-        `이웃한 두 각의 크기의 합은 180°이므로 각 ${ANGLES[bigAt]}과 각 ${ANGLES[smallAt]}의 크기의 합은 180°예요.`,
+        `${josa(kind, '은')} 이웃한 두 각의 크기의 합이 180°예요. 각 ${ANGLES[bigAt]}과 각 ${ANGLES[smallAt]}도 이웃한 각이라서 크기의 합이 180°예요.`,
       ],
       byTimes
         ? [
+            '작은 각 몇 개인지 알아보기',
+            `큰 각은 작은 각 ${times}개와 크기가 같아요. 그래서 두 각을 더한 180°는 작은 각 ${times + 1}개와 같아요.`,
+          ]
+        : [
+            '크기를 같게 만들기',
+            `각 ${ANGLES[bigAt]}은 각 ${ANGLES[smallAt]}보다 ${more}° 더 커요. 180°에서 이 ${more}°를 먼저 빼면 크기가 같은 각 2개가 남아요.`,
+          ],
+      byTimes
+        ? [
             '작은 각의 크기 구하기',
-            `큰 각이 작은 각의 ${times}배이므로 두 각의 합 180°는 작은 각의 ${times + 1}배예요. 180 ÷ ${times + 1} = ${small}이므로 각 ${ANGLES[smallAt]}의 크기는 ${small}°예요.`,
+            `180°를 ${josa(times + 1, '으로')} 나누면 작은 각 1개의 크기예요. ${
+              times === 3 ? quartered(180) : `180 ÷ ${times + 1} = ${closed(small)}.`
+            } 작은 각인 각 ${ANGLES[smallAt]}의 크기는 ${small}°예요.`,
           ]
         : [
             '작은 각의 크기 구하기',
-            `180 - ${more} = ${180 - more}은 작은 각의 2배예요. ${180 - more} ÷ 2 = ${small}이므로 각 ${ANGLES[smallAt]}의 크기는 ${small}°예요.`,
+            `180 - ${more} = ${closed(180 - more)}. 이것을 반으로 나누면 ${180 - more} ÷ 2 = ${closed(small)}. 작은 각인 각 ${ANGLES[smallAt]}의 크기는 ${small}°예요.`,
           ],
-      askBig && [
-        '큰 각의 크기 구하기',
-        `180 - ${small} = ${big}이므로 각 ${ANGLES[bigAt]}의 크기는 ${big}°예요.`,
-      ],
+      askBig &&
+        (byTimes
+          ? [
+              '큰 각의 크기 구하기',
+              `두 각의 크기의 합이 180°니까 180°에서 작은 각을 빼요. 180 - ${small} = ${closed(big)}. 큰 각인 각 ${ANGLES[bigAt]}의 크기는 ${big}°예요.`,
+            ]
+          : [
+              '큰 각의 크기 구하기',
+              `큰 각은 작은 각보다 ${more}° 더 커요. ${small} + ${more} = ${closed(big)}. 큰 각인 각 ${ANGLES[bigAt]}의 크기는 ${big}°예요.`,
+            ]),
     ),
   };
 }
@@ -778,30 +857,34 @@ function rhombusTriangle(): Draft {
         { from: c, to: d },
       ],
     }),
-    hint: '마름모는 네 변의 길이가 모두 같으므로 삼각형 ㄱㄴㄷ은 두 변의 길이가 같은 이등변삼각형이에요.',
+    hint: '마름모는 네 변의 길이가 모두 같아요. 삼각형 ㄱㄴㄷ에서 길이가 같은 두 변을 찾아보세요.',
     correctAnswer: answer,
     explanations: steps(
       [
-        '이등변삼각형 찾기',
-        '마름모는 네 변의 길이가 모두 같아요. 변 ㄱㄴ과 변 ㄴㄷ의 길이가 같으므로 삼각형 ㄱㄴㄷ은 이등변삼각형이고, 각 ㄴㄱㄷ과 각 ㄴㄷㄱ의 크기가 같아요.',
+        '길이가 같은 변 찾기',
+        '마름모는 네 변의 길이가 모두 같아요. 그래서 변 ㄱㄴ과 변 ㄴㄷ의 길이가 같아요.',
+      ],
+      [
+        '크기가 같은 각 찾기',
+        '삼각형 ㄱㄴㄷ은 두 변의 길이가 같은 이등변삼각형이에요. 이등변삼각형은 두 각의 크기가 같아요. 그래서 각 ㄴㄱㄷ과 각 ㄴㄷㄱ의 크기가 같아요.',
       ],
       askTop
         ? [
             '크기가 같은 두 각의 합',
-            `각 ㄴㄱㄷ과 각 ㄴㄷㄱ의 크기는 모두 ${base}°이므로 ${base} + ${base} = ${base * 2}${copula(base * 2)}.`,
+            `각 ㄴㄱㄷ과 각 ㄴㄷㄱ의 크기는 모두 ${base}°예요. 두 각을 더하면 ${base} + ${base} = ${closed(base * 2)}.`,
           ]
         : [
             '나머지 두 각의 합',
-            `삼각형의 세 각의 크기의 합은 180°이므로 180 - ${top} = ${base * 2}${copula(base * 2)}.`,
+            `삼각형의 세 각의 크기의 합은 180°예요. 180°에서 각 ㄱㄴㄷ의 크기 ${top}°를 빼면 나머지 두 각의 합이에요. 180 - ${top} = ${closed(base * 2)}.`,
           ],
       askTop
         ? [
             '각의 크기 구하기',
-            `삼각형의 세 각의 크기의 합은 180°예요. 180 - ${base * 2} = ${top}이므로 각 ㄱㄴㄷ의 크기는 ${top}°예요.`,
+            `삼각형의 세 각의 크기의 합은 180°예요. 180°에서 두 각의 합을 빼면 180 - ${base * 2} = ${closed(top)}. 그래서 각 ㄱㄴㄷ의 크기는 ${top}°예요.`,
           ]
         : [
             '각의 크기 구하기',
-            `두 각의 크기가 같으므로 ${base * 2} ÷ 2 = ${base}${copula(base)}. 각 ${name}의 크기는 ${base}°예요.`,
+            `나머지 두 각은 크기가 같으니까 반으로 나눠요. ${base * 2} ÷ 2 = ${closed(base)}. 그래서 각 ${name}의 크기는 ${base}°예요.`,
           ],
     ),
   };
@@ -889,7 +972,11 @@ function perpendicularSides(): Draft {
         ['수직인 두 변', '두 변이 만나서 이루는 각이 직각이면 두 변은 서로 수직이에요.'],
         [
           '직각 표시 세기',
-          `직각을 이루는 두 변은 ${pairs}이므로 모두 ${rightAngles.length}쌍이에요.`,
+          `그림에서 직각 표시는 ${rightAngles.length}개예요. 직각 표시 하나에 수직인 두 변이 한 쌍 있어요.`,
+        ],
+        [
+          '수직인 변의 쌍 세기',
+          `직각을 이루는 두 변은 ${pairs}이에요. 그래서 모두 ${rightAngles.length}쌍이에요.`,
         ],
       ),
     };
@@ -905,7 +992,11 @@ function perpendicularSides(): Draft {
       ['수직인 두 변', '두 변이 만나서 이루는 각이 직각이면 두 변은 서로 수직이에요.'],
       [
         '직각 표시 찾기',
-        `변 ${side(asked)}과 직각을 이루는 변은 ${found.join(', ')}이므로 모두 ${found.length}개예요.`,
+        `변 ${side(asked)}의 양쪽 끝을 살펴보면 직각 표시가 ${found.length}개 있어요.`,
+      ],
+      [
+        '수직인 변 세기',
+        `변 ${side(asked)}과 직각을 이루는 변은 ${found.join(', ')}이에요. 그래서 모두 ${found.length}개예요.`,
       ],
     ),
   };
@@ -967,13 +1058,17 @@ function parallelSides(): Draft {
     correctAnswer: parallel.length,
     explanations: steps(
       ['평행한 두 변', '길게 늘여도 서로 만나지 않는 두 변은 평행해요.'],
+      [
+        '모눈의 칸 세기',
+        '변마다 가로로 몇 칸, 세로로 몇 칸 가는지 세어요. 같은 쪽으로 같은 만큼 기울어진 두 변이 평행해요.',
+      ],
       mirrored !== undefined && [
         '기울어진 쪽 살펴보기',
-        `${mirrored.names}은 움직인 칸 수가 같지만 서로 다른 쪽으로 기울어서 평행하지 않아요.`,
+        `${mirrored.names}은 칸 수는 같지만 서로 다른 쪽으로 기울어서 평행하지 않아요.`,
       ],
       [
         '평행한 변의 쌍 세기',
-        `변마다 모눈의 가로와 세로로 몇 칸씩 움직이는지 세어 같은 쪽으로 같은 만큼 기울어진 변끼리 짝 지어 보세요. 서로 평행한 변은 ${parallel.map((pair) => pair.names).join(', ')}이므로 모두 ${parallel.length}쌍이에요.`,
+        `서로 평행한 변은 ${parallel.map((pair) => pair.names).join(', ')}이에요. 그래서 모두 ${parallel.length}쌍이에요.`,
       ],
     ),
   };
@@ -993,6 +1088,12 @@ function parallelPairs(): Draft {
       k > i && other === lean ? [`${LINE_NAMES[i]}와 ${LINE_NAMES[k]}`] : [],
     ),
   );
+  // The lines that go the same way, by name, wherever there are two or more
+  const together = [...new Set(leans)]
+    .map((lean) => leans.flatMap((other, i) => (other === lean ? [LINE_NAMES[i]] : [])))
+    .filter((names) => names.length > 1)
+    .map((names) => ({ count: names.length, names: `직선 ${names.join(', ')}` }));
+  const three = together.find(({ count }) => count === 3);
   return {
     subtopic: '평행선의 쌍의 수',
     question: '그림의 직선 가, 나, 다, 라, 마 중에서 평행선은 모두 몇 쌍인가요?',
@@ -1001,9 +1102,30 @@ function parallelPairs(): Draft {
     correctAnswer: pairs.length,
     explanations: steps(
       ['평행한 두 직선', PARALLEL],
-      ['짝 지어 세기', `평행선은 ${pairs.join(', ')}이므로 모두 ${pairs.length}쌍이에요.`],
+      [
+        '평행한 직선끼리 모으기',
+        together
+          .map(({ names }, i) =>
+            i === 0
+              ? `${names}는 같은 쪽으로 같은 만큼 기울어서 서로 평행해요.`
+              : `${names}도 서로 평행해요.`,
+          )
+          .join(' '),
+      ],
+      [
+        '둘씩 짝 지어 세기',
+        `${three ? `${three.names}처럼 3개가 평행하면 둘씩 짝 지어 3쌍이에요. ` : ''}평행선은 ${pairs.join(', ')}로 모두 ${pairs.length}쌍이에요.`,
+      ],
     ),
   };
+}
+
+// A length times 4, as a sentence. Past the times table the tens and the ones are multiplied apart.
+function timesFour(n: number): string {
+  const [tens, ones] = [Math.floor(n / 10) * 10, n % 10];
+  return n <= 10 || !ones
+    ? `${n} × 4 = ${closed(n * 4)}.`
+    : `${n} × 4는 ${tens} × 4 = ${tens * 4}에 ${ones} × 4 = ${josa(ones * 4, '을')} 더하면 돼요. ${tens * 4} + ${ones * 4} = ${closed(n * 4)}.`;
 }
 
 function sumOfSides(): Draft {
@@ -1028,9 +1150,12 @@ function sumOfSides(): Draft {
       explanations: steps(
         [
           `${kind}의 변`,
-          `${josa(kind, '은')} 네 변의 길이가 모두 같으므로 네 변이 모두 ${cm(side)}예요.`,
+          `${josa(kind, '은')} 네 변의 길이가 모두 같아요. 그래서 네 변이 모두 ${cm(side)}예요.`,
         ],
-        ['네 변의 길이의 합 구하기', `${side} × 4 = ${sum}이므로 ${cm(sum)}예요.`],
+        [
+          '네 변의 길이의 합 구하기',
+          `${cm(side)}가 4개니까 4를 곱해요. ${timesFour(side)} 네 변의 길이의 합은 ${cm(sum)}예요.`,
+        ],
       ),
     };
   }
@@ -1053,11 +1178,15 @@ function sumOfSides(): Draft {
     explanations: steps(
       [
         '나머지 두 변의 길이',
-        `${josa(kind, '은')} 마주 보는 변의 길이가 같으므로 변 ㄹㄷ은 ${cm(side)}, 변 ㄱㄹ은 ${cm(base)}예요.`,
+        `${josa(kind, '은')} 마주 보는 변의 길이가 같아요. 그래서 변 ㄹㄷ은 ${cm(side)}, 변 ㄱㄹ은 ${cm(base)}예요.`,
+      ],
+      [
+        '두 변의 길이 더하기',
+        `먼저 변 ㄱㄴ과 변 ㄴㄷ의 길이를 더하면 ${side} + ${base} = ${closed(side + base)}.`,
       ],
       [
         '네 변의 길이의 합 구하기',
-        `${side} + ${base} = ${side + base}이고, 같은 길이가 두 번씩 있으므로 ${side + base} × 2 = ${sum}${copula(sum)}. 네 변의 길이의 합은 ${cm(sum)}예요.`,
+        `같은 길이가 두 번씩 있으니까 2배 해요. ${side + base} × 2 = ${closed(sum)}. 네 변의 길이의 합은 ${cm(sum)}예요.`,
       ],
     ),
   };
@@ -1087,12 +1216,16 @@ function sideFromSum(): Draft {
       correctAnswer: asked,
       explanations: steps(
         [
+          '반으로 나누어 생각하기',
+          '평행사변형은 마주 보는 변의 길이가 같아요. 그래서 네 변의 길이의 합을 반으로 나누면 변 ㄱㄴ과 변 ㄴㄷ의 길이의 합이에요.',
+        ],
+        [
           '이웃한 두 변의 길이의 합',
-          `마주 보는 변의 길이가 같으므로 이웃한 두 변의 길이의 합은 네 변의 길이의 합의 절반이에요. ${half * 2} ÷ 2 = ${cm(half)}`,
+          `${half * 2} ÷ 2 = ${closed(half)}. 변 ㄱㄴ과 변 ㄴㄷ의 길이의 합은 ${cm(half)}예요.`,
         ],
         [
           '변의 길이 구하기',
-          `${half} - ${known} = ${asked}이므로 변 ${SIDES[askedAt]}의 길이는 ${cm(asked)}예요.`,
+          `여기에서 변 ${SIDES[knownAt]}의 길이 ${cm(known)}를 빼요. ${half} - ${known} = ${closed(asked)}. 그래서 변 ${SIDES[askedAt]}의 길이는 ${cm(asked)}예요.`,
         ],
       ),
     };
@@ -1111,12 +1244,13 @@ function sideFromSum(): Draft {
       explanations: steps(
         [
           '네 변의 길이의 합',
-          `철사를 모두 사용했으므로 마름모의 네 변의 길이의 합은 ${cm(one * 4)}예요.`,
+          `철사를 남김없이 모두 썼으니까 마름모의 네 변의 길이의 합은 ${cm(one * 4)}예요.`,
         ],
         [
-          '한 변의 길이 구하기',
-          `마름모는 네 변의 길이가 모두 같으므로 ${one * 4} ÷ 4 = ${one}${copula(one)}. 한 변의 길이는 ${cm(one)}예요.`,
+          '4로 나누기',
+          `마름모는 네 변의 길이가 모두 같아요. 그래서 ${cm(one * 4)}를 4로 나누면 한 변의 길이예요.`,
         ],
+        ['한 변의 길이 구하기', `${quartered(one * 4)} 한 변의 길이는 ${cm(one)}예요.`],
       ),
     };
   }
@@ -1132,12 +1266,20 @@ function sideFromSum(): Draft {
     correctAnswer: answer,
     explanations: steps(
       [
+        '두 변의 길이 더하기',
+        `평행사변형은 마주 보는 변의 길이가 같아요. 먼저 두 변의 길이를 더하면 ${side} + ${base} = ${closed(half)}.`,
+      ],
+      [
         '평행사변형의 네 변의 길이의 합',
-        `${side} + ${base} = ${half}이고, 마주 보는 변의 길이가 같으므로 ${half} × 2 = ${cm(half * 2)}`,
+        `같은 길이가 두 번씩 있으니까 2배 해요. ${half} × 2 = ${closed(half * 2)}. 평행사변형의 네 변의 길이의 합은 ${cm(half * 2)}예요.`,
+      ],
+      [
+        '4로 나누기',
+        `마름모의 네 변의 길이의 합도 ${cm(half * 2)}예요. 마름모는 네 변의 길이가 모두 같으니까 4로 나누면 한 변의 길이예요.`,
       ],
       [
         '마름모의 한 변의 길이 구하기',
-        `마름모의 네 변의 길이의 합도 ${cm(half * 2)}이고 네 변의 길이가 모두 같으므로 ${half * 2} ÷ 4 = ${cm(answer)}`,
+        `${quartered(half * 2)} 마름모의 한 변의 길이는 ${cm(answer)}예요.`,
       ],
     ),
   };
@@ -1170,7 +1312,8 @@ function splitTrapezoid(): Draft {
   const sum = side + across + slope;
   return {
     subtopic: '사다리꼴을 나눈 도형',
-    question: `사다리꼴 ㄱㄴㄷㄹ에 변 ㄱㄴ과 평행한 선분 ㄹㅁ을 그었습니다. ${
+    // Without saying which sides are parallel, 사각형 ㄱㄴㅁㄹ could not be told to be a 평행사변형
+    question: `변 ㄱㄹ과 변 ㄴㄷ이 서로 평행한 사다리꼴 ㄱㄴㄷㄹ에 변 ㄱㄴ과 평행한 선분 ㄹㅁ을 그었습니다. ${
       askSum
         ? `변 ㄱㄴ은 ${cm(side)}, 변 ㄴㄷ은 ${cm(bottom)}, 변 ㄹㄷ은 ${cm(slope)}, 변 ㄱㄹ은 ${cm(top)}입니다. 삼각형 ㄹㅁㄷ의 세 변의 길이의 합은`
         : `변 ㄱㄹ의 길이는 ${cm(top)}, 변 ㄴㄷ의 길이는 ${cm(bottom)}입니다. 선분 ㅁㄷ의 길이는`
@@ -1182,29 +1325,42 @@ function splitTrapezoid(): Draft {
       sides: [cm(side), null, cm(slope), cm(top)],
       lines: [{ from: d, to: e, text: 'ㅁ', textAt: 'end' }],
     }),
-    hint: '사각형 ㄱㄴㅁㄹ은 마주 보는 두 쌍의 변이 서로 평행하므로 평행사변형이에요. 평행사변형은 마주 보는 변의 길이가 같아요.',
+    hint: '사각형 ㄱㄴㅁㄹ은 마주 보는 두 쌍의 변이 서로 평행해요. 이런 사각형에서 마주 보는 변의 길이는 어떤지 떠올려 보세요.',
     correctAnswer: askSum ? sum : across,
     explanations: steps(
       [
         '평행사변형 찾기',
-        `사각형 ㄱㄴㅁㄹ은 평행사변형이고 마주 보는 변의 길이가 같아요. 선분 ㄴㅁ은 변 ㄱㄹ과 같은 ${cm(top)}${askSum ? `, 선분 ㄹㅁ은 변 ㄱㄴ과 같은 ${cm(side)}` : ''}예요.`,
+        '사각형 ㄱㄴㅁㄹ은 마주 보는 두 쌍의 변이 서로 평행해요. 그래서 사각형 ㄱㄴㅁㄹ은 평행사변형이에요.',
+      ],
+      [
+        '길이가 같은 변 찾기',
+        `평행사변형은 마주 보는 변의 길이가 같아요. 선분 ㄴㅁ은 변 ㄱㄹ과 같은 ${cm(top)}${askSum ? `, 선분 ㄹㅁ은 변 ㄱㄴ과 같은 ${cm(side)}` : ''}예요.`,
       ],
       [
         '선분 ㅁㄷ의 길이',
-        `변 ㄴㄷ의 길이에서 선분 ㄴㅁ의 길이를 빼면 ${bottom} - ${top} = ${cm(across)}`,
+        `변 ㄴㄷ에서 선분 ㄴㅁ을 빼면 선분 ㅁㄷ이 남아요. ${bottom} - ${top} = ${closed(across)}. 선분 ㅁㄷ의 길이는 ${cm(across)}예요.`,
       ],
-      askSum && ['세 변의 길이의 합 구하기', `${side} + ${across} + ${slope} = ${cm(sum)}`],
+      askSum && [
+        '세 변의 길이의 합 구하기',
+        `삼각형 ㄹㅁㄷ의 세 변은 선분 ㄹㅁ ${cm(side)}, 선분 ㅁㄷ ${cm(across)}, 변 ㄹㄷ ${cm(slope)}예요. ${side} + ${across} + ${slope} = ${closed(sum)}. 세 변의 길이의 합은 ${cm(sum)}예요.`,
+      ],
     ),
   };
 }
 
 function joinedShapes(): Draft {
-  const [long, side] = [randomInt(6, 12), randomInt(4, 8)];
+  const [long, drawn] = [randomInt(6, 12), randomInt(4, 8)];
+  // With four equal sides the 평행사변형 would look like the 마름모 beside it
+  const side = drawn === long ? drawn - 2 : drawn;
   const withTriangle = Math.random() < 0.5;
   const [a, b, c, d] = slanted(long, side, withTriangle ? 60 : pickOne([60, 65, 70, 75]));
   const e: Vec = [long + side, 0];
   const whole = long + side;
-  const parallelogram = `평행사변형 ㄱㄴㄷㄹ에서 변 ㄱㄴ은 변 ㄹㄷ과 같은 ${cm(side)}, 변 ㄴㄷ은 변 ㄱㄹ과 같은 ${cm(long)}예요.`;
+  const parallelogram: Step = [
+    '평행사변형의 변',
+    `평행사변형은 마주 보는 변의 길이가 같아요. 변 ㄱㄴ은 변 ㄹㄷ과 같은 ${cm(side)}, 변 ㄴㄷ은 변 ㄱㄹ과 같은 ${cm(long)}예요.`,
+  ];
+  const joined = `변 ㄴㅁ은 변 ㄴㄷ과 변 ㄷㅁ을 이은 변이에요. ${long} + ${side} = ${closed(whole)}.`;
   const subtopic = '이어 붙인 도형의 변의 길이';
   if (withTriangle) {
     const sum = whole + long + side * 2;
@@ -1217,14 +1373,18 @@ function joinedShapes(): Draft {
         sides: [null, null, null, cm(side), cm(long)],
         lines: [{ from: d, to: c }],
       }),
-      hint: '정삼각형은 세 변의 길이가 모두 같고, 평행사변형은 마주 보는 변의 길이가 같아요. 변 ㄴㅁ은 변 ㄴㄷ과 변 ㄷㅁ을 이은 것이에요.',
+      hint: '정삼각형은 세 변의 길이가 모두 같아요. 평행사변형은 마주 보는 변의 길이가 같아요. 길이가 같은 변을 그림에서 찾아보세요.',
       correctAnswer: sum,
       explanations: steps(
-        ['길이가 같은 변 찾기', `정삼각형 ㄹㄷㅁ의 세 변은 모두 ${cm(side)}예요. ${parallelogram}`],
-        ['변 ㄴㅁ의 길이', `${long} + ${side} = ${cm(whole)}`],
+        [
+          '정삼각형의 변',
+          `정삼각형은 세 변의 길이가 모두 같아요. 변 ㄹㅁ이 ${cm(side)}니까 변 ㄹㄷ과 변 ㄷㅁ도 ${cm(side)}예요.`,
+        ],
+        parallelogram,
+        ['변 ㄴㅁ의 길이', `${joined} 변 ㄴㅁ의 길이는 ${cm(whole)}예요.`],
         [
           '네 변의 길이의 합 구하기',
-          `변 ㄱㄴ, 변 ㄴㅁ, 변 ㅁㄹ, 변 ㄱㄹ의 길이를 더하면 ${side} + ${whole} + ${side} + ${long} = ${cm(sum)}`,
+          `사각형 ㄱㄴㅁㄹ의 네 변은 변 ㄱㄴ ${cm(side)}, 변 ㄴㅁ ${cm(whole)}, 변 ㅁㄹ ${cm(side)}, 변 ㄱㄹ ${cm(long)}예요. 모두 더하면 ${side} + ${whole} + ${side} + ${long} = ${closed(sum)}. 네 변의 길이의 합은 ${cm(sum)}예요.`,
         ],
       ),
     };
@@ -1239,14 +1399,21 @@ function joinedShapes(): Draft {
       sides: [null, null, null, null, cm(side), cm(long)],
       lines: [{ from: d, to: c }],
     }),
-    hint: '마름모는 네 변의 길이가 모두 같고, 평행사변형은 마주 보는 변의 길이가 같아요. 변 ㄴㅁ은 변 ㄴㄷ과 변 ㄷㅁ을 이은 것이에요.',
+    hint: '마름모는 네 변의 길이가 모두 같아요. 평행사변형은 마주 보는 변의 길이가 같아요. 길이가 같은 변을 그림에서 찾아보세요.',
     correctAnswer: sum,
     explanations: steps(
-      ['길이가 같은 변 찾기', `마름모 ㄹㄷㅁㅂ의 네 변은 모두 ${cm(side)}예요. ${parallelogram}`],
-      ['변 ㄴㅁ과 변 ㄱㅂ의 길이', `두 변 모두 ${long} + ${side} = ${cm(whole)}`],
+      [
+        '마름모의 변',
+        `마름모는 네 변의 길이가 모두 같아요. 변 ㄹㅂ이 ${cm(side)}니까 변 ㄹㄷ, 변 ㄷㅁ, 변 ㅁㅂ도 ${cm(side)}예요.`,
+      ],
+      parallelogram,
+      [
+        '변 ㄴㅁ과 변 ㄱㅂ의 길이',
+        `${joined} 변 ㄱㅂ도 변 ㄱㄹ과 변 ㄹㅂ을 이은 변이에요. 그래서 변 ㄴㅁ과 변 ㄱㅂ은 모두 ${cm(whole)}예요.`,
+      ],
       [
         '네 변의 길이의 합 구하기',
-        `변 ㄱㄴ, 변 ㄴㅁ, 변 ㅁㅂ, 변 ㄱㅂ의 길이를 더하면 ${side} + ${whole} + ${side} + ${whole} = ${cm(sum)}`,
+        `사각형 ㄱㄴㅁㅂ의 네 변은 변 ㄱㄴ ${cm(side)}, 변 ㄴㅁ ${cm(whole)}, 변 ㅁㅂ ${cm(side)}, 변 ㄱㅂ ${cm(whole)}예요. 모두 더하면 ${side} + ${whole} + ${side} + ${whole} = ${closed(sum)}. 네 변의 길이의 합은 ${cm(sum)}예요.`,
       ],
     ),
   };
@@ -1264,11 +1431,11 @@ const FACTS: Record<Exclude<Kind, '그 밖'>, { points: Vec[]; note: string }> =
   },
   평행사변형: {
     points: slanted(7, 4, 60),
-    note: '평행사변형은 마주 보는 두 쌍의 변이 서로 평행해요. 마주 보는 변의 길이와 마주 보는 각의 크기가 각각 같고, 이웃한 두 각의 크기의 합은 180°예요.',
+    note: '평행사변형은 마주 보는 두 쌍의 변이 서로 평행해요. 마주 보는 변의 길이가 같고, 마주 보는 각의 크기도 같아요. 이웃한 두 각의 크기의 합은 180°예요.',
   },
   마름모: {
     points: slanted(5, 5, 60),
-    note: '마름모는 네 변의 길이가 모두 같아요. 마주 보는 두 쌍의 변이 서로 평행하고 마주 보는 각의 크기가 같으며, 이웃한 두 각의 크기의 합은 180°예요.',
+    note: '마름모는 네 변의 길이가 모두 같아요. 마주 보는 두 쌍의 변이 서로 평행하고, 마주 보는 각의 크기가 같아요. 이웃한 두 각의 크기의 합은 180°예요.',
   },
   직사각형: {
     points: slanted(7, 4, 90),
@@ -1385,7 +1552,12 @@ function trueClaim(difficulty: Difficulty): Draft {
     correctAnswer: answer,
     explanations: steps(
       [`${kind}의 성질`, FACTS[kind].note],
-      ['설명을 하나씩 확인하기', shown.map((c, i) => `${MARKS[i]} ${c.told}.`).join(' ')],
+      [
+        '설명을 하나씩 확인하기',
+        shown
+          .map((c, i) => `${MARKS[i]} ${c.isTrue ? '옳아요' : '옳지 않아요'}. ${c.told}.`)
+          .join('\n'),
+      ],
       ['번호 고르기', `${findTrue ? '옳은' : '옳지 않은'} 설명은 ${answer}번이에요.`],
     ),
   };

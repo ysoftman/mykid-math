@@ -1,8 +1,10 @@
 import type React from 'react';
 import { Fragment, useState } from 'react';
 import { GAME_ASSETS } from '../../utils/gameAssets';
+import { josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
 import { FigureDiagram } from '../Quiz/FigureDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 type Point = [number, number];
@@ -33,6 +35,12 @@ const TRIANGLE_MIN = 30;
 const TRIANGLE_MAX_SUM = 140;
 const QUAD_BASE = 130;
 const QUAD_SIDE = 105;
+
+// What the scale that is not read shows. Its number ends in 0 or in 5, so the particle after it changes.
+export const otherScaleNote = (opening: number, other: string) =>
+  opening === RIGHT
+    ? '직각에서는 안쪽 눈금과 바깥쪽 눈금이 모두 90이에요.'
+    : `${other} 눈금 ${josa(180 - opening, '은')} 반대쪽 0에서 시작한 눈금이라 읽지 않아요.`;
 
 const polar = (degree: number, length: number): Point => {
   const angle = (degree * Math.PI) / 180;
@@ -334,6 +342,15 @@ export const AnglesLab: React.FC = () => {
         </p>
       </div>
 
+      <LabConcept
+        points={[
+          '각의 크기를 각도라고 해요. 두 변이 많이 벌어질수록 각도가 커요.',
+          '0°보다 크고 직각(90°)보다 작으면 예각, 직각보다 크고 180°보다 작으면 둔각이에요.',
+          '삼각형의 세 각의 크기의 합은 180°, 사각형의 네 각의 크기의 합은 360°예요.',
+        ]}
+        example="두 각이 50°, 70°인 삼각형에서 나머지 한 각은 180° - 50° - 70° = 60°예요."
+      />
+
       <LabGuide />
 
       <div className="space-y-3 rounded-xl border border-cyan-100 bg-cyan-50 p-4">
@@ -404,11 +421,7 @@ export const AnglesLab: React.FC = () => {
           <div className="mt-1 text-xl font-black text-cyan-300 sm:text-2xl">
             각 ㄱㄴㄷ = {opening}° ({kind})
           </div>
-          <div className="mt-2 text-sm text-slate-300">
-            {kind === '직각'
-              ? '직각에서는 안쪽 눈금과 바깥쪽 눈금이 모두 90이에요.'
-              : `${other} 눈금 ${180 - opening}은 반대쪽에서 잰 값이에요.`}
-          </div>
+          <div className="mt-2 text-sm text-slate-300">{otherScaleNote(opening, other)}</div>
           <div className="mt-3 border-t border-slate-700 pt-3 text-sm font-bold text-cyan-200">
             {kind === '직각' ? (
               '직각과 크기가 같아요.'
@@ -416,7 +429,7 @@ export const AnglesLab: React.FC = () => {
               <>
                 <Keep>
                   {Math.max(opening, RIGHT)}° - {Math.min(opening, RIGHT)}° ={' '}
-                  {Math.abs(opening - RIGHT)}°이므로
+                  {Math.abs(opening - RIGHT)}°라서
                 </Keep>{' '}
                 직각보다{' '}
                 <Keep>
@@ -512,10 +525,10 @@ export const AnglesLab: React.FC = () => {
             <p className="text-sm leading-relaxed text-cyan-950">
               {three
                 ? gathered
-                  ? '세 각이 직선 위에 꼭 맞게 모였어요. 꼭짓점을 어떻게 옮겨도 세 각의 크기의 합은 '
+                  ? '세 각이 직선 위에 꼭 맞게 모였어요. 직선은 180°라서 꼭짓점을 어떻게 옮겨도 세 각의 크기의 합은 '
                   : '두 각의 크기를 바꾸면 꼭짓점 ㄱ이 움직이고, ㄱ의 각도 따라 바뀌어요.'
                 : gathered
-                  ? '네 각이 한 점에 빈틈없이 모였어요. 어떤 사각형이든 네 각의 크기의 합은 '
+                  ? '네 각이 한 점에 빈틈없이 모였어요. 한 바퀴는 360°라서 어떤 사각형이든 네 각의 크기의 합은 '
                   : '점선을 따라 자르면 삼각형 2개가 돼요. 그래서 네 각의 크기의 합은 '}
               {(gathered || !three) && (
                 <Keep>
@@ -545,8 +558,8 @@ export const AnglesLab: React.FC = () => {
         <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
           <strong>기억해요:</strong> 각의 크기는 변의 길이와 상관없이 두 변이 벌어진 정도예요.
-          각도기로 잴 때는 각의 꼭짓점에 각도기의 중심을, 한 변에 밑금을 맞추고 그 변 쪽에서 0부터
-          시작하는 눈금을 읽어요.
+          각도기로 잴 때는 각의 꼭짓점에 각도기의 중심을, 한 변에 밑금을 맞춰요. 그다음 그 변 쪽에서
+          0부터 시작하는 눈금을 읽어요.
         </p>
       </div>
     </section>

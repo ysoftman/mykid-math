@@ -187,11 +187,16 @@ test.each(DIFFICULTIES)('%s answers match an independent calculation', (difficul
     const last = p.explanations.at(-1)?.content ?? '';
     expect(last.match(/\d+(?:\/\d+)?/g) ?? []).toContain(formatAnswer(p));
     if (result > den && result % den > 0) {
-      if (p.answerType === 'fraction') expect(p.question).toContain(NOTE);
       expect(difficulty).not.toBe('easy');
-      // Both as an improper fraction and as a mixed number
-      expect(last).toContain(`${result}/${den}`);
       expect(last).toContain(mixedText(result, den));
+      if (p.answerType === 'fraction') {
+        expect(p.question).toContain(NOTE);
+        // Both as an improper fraction and as a mixed number
+        expect(last).toContain(`${result}/${den}`);
+      } else {
+        // A part of the mixed number is asked, so the improper fraction would only be in the way
+        expect(last).not.toContain(`${result}/${den}`);
+      }
     }
     if (difficulty === 'easy') expect(p.question).not.toContain(NOTE);
   }
@@ -294,6 +299,209 @@ test('hints and wording stay within grade 4', () => {
   }
 });
 
+// ---- what the explanations say ----
+const told = (p: Problem) => [p.hint, ...p.explanations.map((e) => e.content)];
+const eachProblem = (check: (p: Problem, difficulty: Difficulty) => void) => {
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) check(generateFractionAddProblem(difficulty), difficulty);
+  }
+};
+// A number of a text as a fraction over one denominator: "2와 3/5" is 13/5, "2" is 2/1
+const amount = (text: string) => {
+  const [whole, num, den] = parse(text);
+  return (whole * den + num) / den;
+};
+const SIDE = `(?:${NUMBER})(?: [+-] (?:${NUMBER}))*`;
+const CHAIN = new RegExp(`${SIDE}(?: = ${SIDE})+`, 'g');
+const sideValue = (side: string) => {
+  const parts = side.match(new RegExp(`${NUMBER}|[+-]`, 'g')) ?? [];
+  let sum = amount(parts[0]);
+  for (let i = 1; i < parts.length; i += 2) {
+    sum = compute(sum, parts[i], amount(parts[i + 1]));
+  }
+  return sum;
+};
+// Every "a + b = c = d" that is not true. An equation with □ in it is a question, not a result.
+function falseEquations(text: string): string[] {
+  const plain = text
+    .replace(new RegExp(`□ [+-] (?:${NUMBER}) = (?:${NUMBER})`, 'g'), ' ; ')
+    .replace(new RegExp(`(?:${NUMBER}) - □ = (?:${NUMBER})`, 'g'), ' ; ');
+  return [...plain.matchAll(CHAIN)]
+    .map(([chain]) => chain)
+    .filter((chain) => {
+      const [first, ...rest] = chain.split(' = ').map(sideValue);
+      return rest.some((value) => Math.abs(value - first) > 1e-9);
+    });
+}
+
+test('every calculation in a hint or an explanation is true', () => {
+  expect(falseEquations('3과 1/5 - 2/5 = 2와 6/5 - 2/5 = 2와 4/5')).toEqual([]);
+  expect(falseEquations('2와 7/8 = 16/8 + 7/8 = 22/8')).toHaveLength(1);
+  expect(falseEquations('□ + 2 = 5이면 □ = 5 - 2예요.')).toEqual([]);
+  eachProblem((p) => {
+    for (const text of told(p)) {
+      const wrong = falseEquations(text);
+      if (wrong.length > 0) throw new Error(`${wrong[0]} in "${text}" (${p.question})`);
+    }
+  });
+});
+
+test('explanations and hints speak plainly, a short line at a time', () => {
+  eachProblem((p) => {
+    for (const text of told(p)) expect(text).not.toMatch(/입니다|습니다|합니다|됩니다|므로/);
+    for (const { content } of p.explanations) {
+      for (const line of content.split('\n')) {
+        if (line.length > 45) throw new Error(`${line.length} letters: ${line}`);
+      }
+    }
+    expect(p.explanations.length).toBeGreaterThanOrEqual(2);
+    expect(p.explanations.length).toBeLessThanOrEqual(5);
+  });
+});
+
+test('a mixed number becomes an improper fraction one step at a time', () => {
+  // The types whose result is first found as a mixed number
+  const MIXED_FIRST = [
+    '자연수에서 진분수 빼기',
+    '분모가 같은 대분수의 덧셈',
+    '분모가 같은 대분수의 뺄셈',
+    '받아올림이 있는 대분수의 덧셈',
+    '받아내림이 있는 대분수의 뺄셈',
+    '자연수에서 대분수 빼기',
+    '□ 안에 알맞은 분수 구하기',
+    '어떤 수를 찾아 바르게 계산하기',
+  ];
+  const seen = new Set<string>();
+  eachProblem((p) => {
+    const last = p.explanations.at(-1);
+    if (typeof p.correctAnswer === 'number') {
+      expect(last?.title).not.toContain('가분수로 나타내기');
+      return;
+    }
+    const { num, den } = p.correctAnswer;
+    const [whole, rest] = [Math.floor(num / den), num % den];
+    if (last?.title.includes('가분수로 나타내기')) {
+      seen.add(p.subtopic);
+      expect(whole).toBeGreaterThan(0);
+      // "2와 7/8 = 16/8 + 7/8 = 23/8", after why 2 is 16/8
+      expect(last.content).toContain(
+        `${mixedText(num, den)} = ${whole * den}/${den} + ${rest}/${den} = ${num}/${den}`,
+      );
+      expect(last.content).toMatch(
+        whole === 1
+          ? new RegExp(`^자연수 1은 ${den}/${den}[와과] 같아요\\.`)
+          : new RegExp(
+              `^자연수 ${whole}[은는] ${den}/${den}[이가] ${whole}개라서 ${whole * den}/${den}`,
+            ),
+      );
+    } else if (MIXED_FIRST.includes(p.subtopic)) {
+      // Left out only where the result is below 1
+      expect([p.question, whole]).toEqual([p.question, 0]);
+    }
+  });
+  for (const subtopic of [...MIXED_FIRST, STORY]) {
+    expect([subtopic, seen.has(subtopic)]).toEqual([subtopic, true]);
+  }
+});
+
+test('borrowing and carrying show where the new numerator comes from', () => {
+  let [borrowed, carried] = [0, 0];
+  eachProblem((p) => {
+    if (p.subtopic === '받아내림이 있는 대분수의 뺄셈') {
+      const { den, cells } = cellsIn(p.question.replace(NOTE, '').split('를 계산하여')[0]);
+      const [whole, num] = [Math.floor(cells[0] / den), cells[0] % den];
+      const [title, content] = [p.explanations[0].title, p.explanations[0].content];
+      expect(title).toContain('1을 분수로 바꾸기');
+      expect(content).toContain(`자연수 ${whole}에서 1을 꺼내`);
+      // 3과 1/5 is 2와 6/5 because 5/5 + 1/5 = 6/5
+      expect(content).toContain(`${den}/${den} + ${num}/${den} = ${den + num}/${den}`);
+      borrowed++;
+    }
+    if (p.subtopic === '받아올림이 있는 대분수의 덧셈') {
+      const { den, cells } = cellsIn(p.question.replace(NOTE, '').split(/[을를] 계산하여/)[0]);
+      const part = (cells[0] % den) + (cells[1] % den);
+      const join = p.explanations.find((e) => e.title.includes('자연수와 분수 합치기'));
+      expect(join?.content).toMatch(
+        part === den
+          ? new RegExp(`^${den}/${den}[은는] 1이에요\\.`)
+          : new RegExp(
+              `^${den}/${den}[이가] 1이니까 ${part}/${den}[은는] 1과 ${part - den}/${den}`,
+            ),
+      );
+      carried++;
+    }
+  });
+  expect(Math.min(borrowed, carried)).toBeGreaterThan(100);
+});
+
+test('a story says why it adds or takes away and ends on the answer with its unit', () => {
+  const contexts = new Set<string>();
+  eachProblem((p) => {
+    if (p.subtopic !== STORY) return;
+    contexts.add(p.context ?? '');
+    const unit = p.question
+      .match(/몇 (km|kg|m|L)인가요|몇 (kg) 더/)
+      ?.slice(1)
+      .find(Boolean);
+    const closing = p.explanations.at(-1)?.content.split('\n').at(-1) ?? '';
+    const answer = formatAnswer(p);
+    if (unit) expect(closing).toContain(`${answer}${unit}`);
+    else expect(closing).toContain(`한 판의 ${answer}`);
+    // The first step gives the reason before the 식
+    const [why, ...rest] = p.explanations[0].content.split('\n');
+    expect(why).toMatch(/[가-힣]요\.$/);
+    expect(rest.join('\n')).toMatch(/\d [+-] \d/);
+  });
+  expect(contexts.size).toBe(9);
+});
+
+test('a part of a mixed number is named in the last line', () => {
+  let asked = 0;
+  eachProblem((p) => {
+    const part = p.question.match(/대분수로 나타내면 (자연수 부분|분자)[은는]/)?.[1];
+    if (!part) return;
+    asked++;
+    const closing = p.explanations.at(-1)?.content.split('\n').at(-1) ?? '';
+    expect(closing).toMatch(
+      new RegExp(
+        `^대분수 \\d+[와과] \\d+/\\d+의 ${part}[은는] ${p.correctAnswer}(이에요|예요)\\.$`,
+      ),
+    );
+  });
+  expect(asked).toBeGreaterThan(100);
+});
+
+test('hints open the way without counting or calculating the answer', () => {
+  const EXAMPLE: [RegExp, string][] = [
+    [/^□ \+ /, '□ + 2 = 5이면 □ = 5 - 2예요.'],
+    [/ - □ = /, '5 - □ = 2이면 □ = 5 - 2예요.'],
+    [/^□ - /, '□ - 2 = 3이면 □ = 3 + 2예요.'],
+  ];
+  eachProblem((p) => {
+    // Counting the empty cells is the answer itself
+    if (p.subtopic === '1을 두 분수로 가르기') expect(p.hint).not.toContain('색칠하지 않은');
+    if (p.subtopic === '□ 안에 알맞은 분수 구하기') {
+      const example = EXAMPLE.find(([shape]) => shape.test(p.question))?.[1];
+      expect(p.hint.startsWith(example as string)).toBe(true);
+    }
+    if (p.subtopic === '어떤 수를 찾아 바르게 계산하기') {
+      // "어떤 수" is written as □ before anything is calculated
+      const mistake = p.question.includes('잘못하여 더했더니') ? '+' : '-';
+      expect(p.explanations[0].content).toMatch(
+        new RegExp(`잘못 계산한 식: □ \\${mistake} \\d+/\\d+ = `),
+      );
+    }
+    if (p.subtopic === CHOICE) {
+      // Each wrong line: what went wrong, then the whole right equation
+      const lines = p.explanations[0].content.split('\n');
+      expect(lines).toHaveLength(4);
+      for (const i of [1, 3])
+        expect(lines[i]).toMatch(/^바르게 계산하면 .+ [+-] .+ = .+(이에요|예요)\.$/);
+      expect(p.explanations[1].content).toContain(`정답은 ${p.correctAnswer}번이에요.`);
+    }
+  });
+});
+
 type Attrs = Record<string, string>;
 const draw = (props: Omit<ComponentProps<typeof FractionBarsDiagram>, 'kind'>) => {
   const html = renderToStaticMarkup(
@@ -363,4 +571,20 @@ test('the lab renders both activities', async () => {
   expect(html).toContain('쪼개지 않은 1이 3개, 1을 5칸으로 나눈 칸이 1칸 있어요.');
   expect(html).toContain('1을 5칸으로 쪼개기');
   expect(html.match(/role="img"/g)).toHaveLength(2);
+  // The ideas of the unit come first, before how to use the lab
+  expect(html).toContain('핵심 개념');
+  expect(html.indexOf('핵심 개념')).toBeLessThan(html.indexOf('실험 순서'));
+  expect(html).toContain('뺄 칸이 모자라면 자연수 1을 분모와 같은 칸 수로 쪼개요.');
+  // The box at the end warns of the two common slips. What a child reads, each stacked fraction as [a/b]:
+  const reminder = html
+    .slice(html.indexOf('기억해요:'))
+    .replace(/<span class="sr-only">[^<]*<\/span>/g, '')
+    .replace(
+      /<span class="px-0.5">([^<]*)<\/span><span class="px-0.5 border-t[^"]*">([^<]*)<\/span>/g,
+      '[$1/$2]',
+    )
+    .replace(/<[^>]+>/g, '');
+  expect(reminder).toBe(
+    '기억해요: [3/5] + [4/5]는 [1/5]짜리 칸이 7개라서 [7/10]이 아니라 [7/5]이에요. 자연수에서 1을 꺼내 쪼갰으면 자연수를 1만큼 줄이는 것을 잊지 마세요.',
+  );
 });

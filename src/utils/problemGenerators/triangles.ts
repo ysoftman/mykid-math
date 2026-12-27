@@ -1,5 +1,5 @@
 import type { Difficulty, FigureShape, Problem, ProblemVisual } from '../../types/math';
-import { josa, pickOne, randomInt, type Step, shuffle, steps } from '../mathHelpers';
+import { copula, josa, pickOne, randomInt, type Step, shuffle, steps } from '../mathHelpers';
 
 type Point = [number, number];
 type Three<T> = [T, T, T];
@@ -78,10 +78,27 @@ const figure = (...shapes: FigureShape[]): ProblemVisual => ({ kind: 'figure', s
 const NAMES = 'ㄱㄴㄷ';
 
 const ISOSCELES_SIDES = '이등변삼각형은 두 변의 길이가 같은 삼각형이에요.';
-const ISOSCELES_ANGLES =
-  '이등변삼각형은 길이가 같은 두 변과 함께하는 두 각의 크기가 같아요. 삼각형의 세 각의 크기의 합은 180°예요.';
+const TRIANGLE_SUM = '삼각형의 세 각의 크기의 합은 180°예요.';
+const ISOSCELES_ANGLES = `이등변삼각형은 길이가 같은 두 변과 함께하는 두 각의 크기가 같아요. ${TRIANGLE_SUM}`;
 const KIND_NOTE =
-  '예각삼각형은 세 각이 모두 예각인 삼각형, 직각삼각형은 한 각이 직각인 삼각형, 둔각삼각형은 한 각이 둔각인 삼각형이에요.';
+  '예각삼각형은 세 각이 모두 예각인 삼각형이에요.\n직각삼각형은 한 각이 직각인 삼각형이에요.\n둔각삼각형은 한 각이 둔각인 삼각형이에요.';
+const HALVE_ANGLES = '두 각의 크기가 같으니까 2로 나눠요.';
+const HALVE_SIDES = '두 변의 길이가 같으니까 2로 나눠요.';
+// Where the equal angles of an isosceles triangle are: away from the corner its equal sides share
+const equalAngles = (apex: string, corners: string) =>
+  `길이가 같은 두 변은 점 ${apex}에서 만나요. 나머지 두 각인 ${corners}의 크기가 같아요.`;
+// The third angle from the two that are told, one small sum at a time
+const restAngle = (a: number, b: number) =>
+  `두 각의 크기를 더하면 ${a}° + ${b}° = ${a + b}°예요.\n나머지 한 각은 180° - ${a + b}° = ${180 - a - b}°예요.`;
+// What the largest angle says about all three
+const largestNote = (angles: number[]) => {
+  const largest = Math.max(...angles);
+  return largest < 90
+    ? `가장 큰 각 ${largest}°도 직각보다 작아서 세 각이 모두 예각이에요.`
+    : largest === 90
+      ? '가장 큰 각이 90°라서 한 각이 직각이에요.'
+      : `가장 큰 각 ${largest}°가 직각보다 커서 한 각이 둔각이에요.`;
+};
 const WHY: Record<AngleKind, string> = {
   예각삼각형: '세 각이 모두 예각',
   직각삼각형: '한 각이 직각',
@@ -163,7 +180,7 @@ const STATEMENTS: { text: string; is: boolean; why: string }[] = [
   {
     text: '정삼각형은 이등변삼각형이라고 할 수 있습니다.',
     is: true,
-    why: '정삼각형은 두 변의 길이가 같으므로 이등변삼각형이라고 할 수 있어요.',
+    why: '정삼각형은 세 변의 길이가 모두 같으니까 두 변의 길이도 같아요.',
   },
   {
     text: '정삼각형은 예각삼각형이라고 할 수 있습니다.',
@@ -312,17 +329,14 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       hint: '삼각형마다 세 변의 길이를 비교해 보세요. 두 변의 길이가 같으면 이등변삼각형, 세 변의 길이가 모두 같으면 정삼각형이에요.',
       correctAnswer: answer,
       explanations: steps(
-        [
-          '삼각형의 이름',
-          '두 변의 길이가 같은 삼각형을 이등변삼각형, 세 변의 길이가 모두 같은 삼각형을 정삼각형이라고 해요.',
-        ],
+        ['삼각형의 이름', `${ISOSCELES_SIDES}\n정삼각형은 세 변의 길이가 모두 같은 삼각형이에요.`],
         [
           '변의 길이 비교하기',
           order
             .map((sides, i) => `${MARKS[i]} ${sides.map(cm).join(', ')}: ${note(sides)}.`)
-            .join(' '),
+            .join('\n'),
         ],
-        ['번호 찾기', `따라서 ${josa(target, '은')} ${answer}번이에요.`],
+        ['번호 찾기', `그래서 ${josa(target, '은')} ${answer}번이에요.`],
       ),
     };
   }
@@ -345,6 +359,11 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       };
     });
     const answer = kinds.indexOf(target) + 1;
+    const seen: Record<AngleKind, string> = {
+      예각삼각형: '가장 큰 각도 직각보다 작아요. 세 각이 모두 예각이라서 예각삼각형이에요.',
+      직각삼각형: '직각 표시가 있어요. 한 각이 직각이라서 직각삼각형이에요.',
+      둔각삼각형: '가장 큰 각이 직각보다 커요. 한 각이 둔각이라서 둔각삼각형이에요.',
+    };
     return {
       ...base,
       subtopic: '각의 크기로 삼각형 찾기',
@@ -354,11 +373,8 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       correctAnswer: answer,
       explanations: steps(
         ['삼각형의 이름', KIND_NOTE],
-        [
-          '가장 큰 각 살펴보기',
-          kinds.map((kind, i) => `${MARKS[i]} ${WHY[kind]} → ${kind}`).join(', '),
-        ],
-        ['번호 찾기', `따라서 ${josa(target, '은')} ${answer}번이에요.`],
+        ['가장 큰 각 살펴보기', kinds.map((kind, i) => `${MARKS[i]} ${seen[kind]}`).join('\n')],
+        ['번호 찾기', `그래서 ${josa(target, '은')} ${answer}번이에요.`],
       ),
     };
   }
@@ -402,11 +418,16 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
         [
           '이등변삼각형의 성질',
           byAngle
-            ? `두 각의 크기가 ${angle}°로 같으므로 이등변삼각형이에요. 이등변삼각형은 두 변의 길이가 같아요.`
+            ? `두 각의 크기가 ${angle}°로 같아요. 두 각의 크기가 같은 삼각형은 이등변삼각형이에요.\n이등변삼각형은 두 변의 길이가 같아요.`
             : ISOSCELES_SIDES,
         ],
-        ['길이가 같은 두 변 찾기', `${legsText(iso)}의 길이가 같아요.`],
-        ['답 구하기', `${SIDE_NAMES[given]}이 ${cm(leg)}이므로 ${name}도 ${cm(leg)}예요.`],
+        [
+          '길이가 같은 두 변 찾기',
+          byAngle
+            ? `크기가 같은 두 각은 ${SIDE_NAMES[iso.base]}의 양 끝에 있어요.\n나머지 두 변인 ${legsText(iso)}의 길이가 같아요.`
+            : `${legsText(iso)}의 길이가 같아요.`,
+        ],
+        ['답 구하기', `${SIDE_NAMES[given]}이 ${cm(leg)}니까 ${name}도 ${cm(leg)}예요.`],
       ),
     };
   }
@@ -429,15 +450,15 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
         angles: labels,
         rightAngles: angles[iso.apex] === 90 ? [iso.apex] : [],
       }),
-      hint: '이등변삼각형은 길이가 같은 두 변과 함께하는 두 각의 크기가 같아요.',
+      hint: '이등변삼각형은 두 각의 크기가 같아요. 길이가 같은 두 변이 만나는 꼭짓점이 아닌, 나머지 두 꼭짓점의 각을 살펴보세요.',
       correctAnswer: angle,
       explanations: steps(
         [
           '이등변삼각형의 성질',
           '이등변삼각형은 길이가 같은 두 변과 함께하는 두 각의 크기가 같아요.',
         ],
-        ['크기가 같은 두 각 찾기', `${cornersText(iso)}의 크기가 같아요.`],
-        ['답 구하기', `${ANGLE_NAMES[given]}이 ${angle}°이므로 ${name}도 ${angle}°예요.`],
+        ['크기가 같은 두 각 찾기', equalAngles(NAMES[iso.apex], cornersText(iso))],
+        ['답 구하기', `${ANGLE_NAMES[given]}이 ${angle}°니까 ${name}도 ${angle}°예요.`],
       ),
     };
   }
@@ -461,8 +482,14 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         ['정삼각형의 뜻', '정삼각형은 세 변의 길이가 모두 같은 삼각형이에요.'],
         askSum
-          ? ['세 변의 길이의 합 구하기', `${side} × 3 = ${cm(side * 3)}`]
-          : ['한 변의 길이 구하기', `${side * 3} ÷ 3 = ${cm(side)}`],
+          ? [
+              '세 변의 길이의 합 구하기',
+              `길이가 ${cm(side)}인 변이 3개 있어요.\n${side} × 3 = ${side * 3}${copula(side * 3)}.\n그래서 세 변의 길이의 합은 ${cm(side * 3)}예요.`,
+            ]
+          : [
+              '한 변의 길이 구하기',
+              `세 변의 길이의 합을 3으로 똑같이 나누면 한 변의 길이예요.\n${side * 3} ÷ 3 = ${side}${copula(side)}.\n그래서 한 변의 길이는 ${cm(side)}예요.`,
+            ],
       ),
     };
   }
@@ -486,14 +513,23 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         ['예각의 뜻', '예각은 0°보다 크고 직각보다 작은 각이에요.'],
         [
-          '예각 찾기',
-          `${acute.map((a) => `${a}°`).join(', ')}가 예각이므로 예각은 ${count}개예요.`,
+          '세 각을 직각과 비교하기',
+          [
+            `${acute.map((a) => `${a}°`).join(', ')}는 90°보다 작아서 예각이에요.`,
+            ...angles
+              .filter((a) => a >= 90)
+              .map((a) =>
+                a === 90
+                  ? '90°는 직각이라서 예각이 아니에요.'
+                  : `${a}°는 90°보다 커서 예각이 아니에요.`,
+              ),
+          ].join('\n'),
         ],
         [
-          '삼각형의 이름 살펴보기',
+          '예각의 수 세기',
           count === 3
-            ? `예각이 ${count}개, 곧 세 각이 모두 예각이므로 예각삼각형이에요.`
-            : `예각이 ${count}개 있어도 ${WHY[kind]}이므로 예각삼각형이 아니라 ${kind}이에요.`,
+            ? `그래서 예각은 모두 ${count}개예요.\n세 각이 모두 예각이라서 이 삼각형은 예각삼각형이에요.`
+            : `그래서 예각은 모두 ${count}개예요.\n예각이 ${count}개 있어도 ${WHY[kind]}이라서 이 삼각형은 ${kind}이에요.`,
         ],
       ),
     };
@@ -523,8 +559,8 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       }),
       hint: {
         sum: '길이가 같은 두 변을 찾아 세 변의 길이를 모두 알아낸 다음 더해 보세요.',
-        leg: '세 변의 길이의 합에서 나머지 한 변의 길이를 빼면 길이가 같은 두 변의 길이의 합이 남아요.',
-        base: '길이가 같은 두 변의 길이의 합을 먼저 구하고, 세 변의 길이의 합에서 빼 보세요.',
+        leg: '세 변의 길이의 합에서 아는 한 변의 길이를 빼면 무엇이 남는지 생각해 보세요.',
+        base: '길이가 같은 두 변의 길이를 먼저 알아내 보세요. 세 변 중에서 두 변을 알면 나머지 한 변도 구할 수 있어요.',
       }[ask],
       correctAnswer: { sum, leg, base: other }[ask],
       explanations: steps(
@@ -532,17 +568,34 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
           '길이가 같은 두 변',
           ask === 'leg'
             ? `${legsText(iso)}의 길이가 같아요.`
-            : `${SIDE_NAMES[shown]}이 ${cm(leg)}이므로 ${SIDE_NAMES[equal]}도 ${cm(leg)}예요.`,
+            : `${legsText(iso)}의 길이가 같아요. ${SIDE_NAMES[shown]}이 ${cm(leg)}니까 ${SIDE_NAMES[equal]}도 ${cm(leg)}예요.`,
         ],
         ...{
-          sum: [['세 변의 길이의 합 구하기', `${leg} + ${leg} + ${other} = ${cm(sum)}`]] as Step[],
+          sum: [
+            [
+              '세 변의 길이의 합 구하기',
+              `세 변의 길이를 모두 더하면 ${leg} + ${leg} + ${other} = ${sum}${copula(sum)}.\n그래서 세 변의 길이의 합은 ${cm(sum)}예요.`,
+            ],
+          ] as Step[],
           leg: [
-            ['같은 두 변의 길이의 합', `${sum} - ${other} = ${cm(leg * 2)}`],
-            ['한 변의 길이 구하기', `${leg * 2} ÷ 2 = ${cm(leg)}`],
+            [
+              '길이가 같은 두 변의 길이의 합',
+              `세 변의 길이의 합에서 ${SIDE_NAMES[iso.base]}의 길이를 빼요.\n${sum} - ${other} = ${leg * 2}${copula(leg * 2)}.\n그래서 길이가 같은 두 변의 길이의 합은 ${cm(leg * 2)}예요.`,
+            ],
+            [
+              '한 변의 길이 구하기',
+              `${HALVE_SIDES}\n${leg * 2} ÷ 2 = ${leg}${copula(leg)}.\n그래서 ${asked}의 길이는 ${cm(leg)}예요.`,
+            ],
           ] as Step[],
           base: [
-            ['같은 두 변의 길이의 합', `${leg} + ${leg} = ${cm(leg * 2)}`],
-            ['나머지 한 변의 길이 구하기', `${sum} - ${leg * 2} = ${cm(other)}`],
+            [
+              '길이가 같은 두 변의 길이의 합',
+              `길이가 같은 두 변의 길이를 더하면 ${leg} + ${leg} = ${leg * 2}${copula(leg * 2)}.`,
+            ],
+            [
+              '나머지 한 변의 길이 구하기',
+              `세 변의 길이의 합에서 두 변의 길이의 합을 빼요.\n${sum} - ${leg * 2} = ${other}${copula(other)}.\n그래서 ${asked}의 길이는 ${cm(other)}예요.`,
+            ],
           ] as Step[],
         }[ask],
       ),
@@ -573,13 +626,29 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       hint: ISOSCELES_ANGLES,
       correctAnswer: askApex ? top : same,
       explanations: steps(
-        ['크기가 같은 두 각 찾기', `${cornersText(iso)}의 크기가 같아요.`],
+        [
+          '크기가 같은 두 각 찾기',
+          `${equalAngles(NAMES[iso.apex], cornersText(iso))}${
+            askApex
+              ? `\n${ANGLE_NAMES[corner]}이 ${same}°니까 ${ANGLE_NAMES[iso.equalCorners.find((c) => c !== corner) ?? corner]}도 ${same}°예요.`
+              : ''
+          }`,
+        ],
+        [
+          '크기가 같은 두 각의 합',
+          askApex
+            ? `크기가 같은 두 각을 더하면 ${same}° + ${same}° = ${same * 2}°예요.`
+            : `${TRIANGLE_SUM}\n크기가 같은 두 각의 합은 180° - ${top}° = ${same * 2}°예요.`,
+        ],
         askApex
-          ? ['같은 두 각의 합', `${same}° + ${same}° = ${same * 2}°`]
-          : ['같은 두 각의 합', `180° - ${top}° = ${same * 2}°`],
-        askApex
-          ? ['나머지 한 각 구하기', `180° - ${same * 2}° = ${top}°`]
-          : ['한 각의 크기 구하기', `${same * 2}° ÷ 2 = ${same}°`],
+          ? [
+              '나머지 한 각 구하기',
+              `${TRIANGLE_SUM}\n${name}의 크기는 180° - ${same * 2}° = ${top}°예요.`,
+            ]
+          : [
+              '한 각의 크기 구하기',
+              `${HALVE_ANGLES}\n${name}의 크기는 ${same * 2}° ÷ 2 = ${same}°예요.`,
+            ],
       ),
     };
   }
@@ -606,14 +675,11 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       hint: '두 각만 보고는 알 수 없어요. 삼각형의 세 각의 크기의 합이 180°인 것을 이용해 나머지 한 각을 구해 보세요.',
       correctAnswer: answer,
       explanations: steps(
-        [
-          '나머지 한 각 구하기',
-          `${pair[0]}° + ${pair[1]}° = ${pair[0] + pair[1]}°이므로 나머지 한 각은 180° - ${pair[0] + pair[1]}° = ${third()}°예요.`,
-        ],
+        ['나머지 한 각 구하기', restAngle(pair[0], pair[1])],
         ['삼각형의 이름', KIND_NOTE],
         [
           '번호 찾기',
-          `세 각이 ${pair[0]}°, ${pair[1]}°, ${third()}°로 ${WHY[kind]}이므로 ${kind}, ${answer}번이에요.`,
+          `세 각은 ${pair[0]}°, ${pair[1]}°, ${third()}°예요.\n${largestNote([...pair, third()])}\n그래서 ${kind}이고, 답은 ${answer}번이에요.`,
         ],
       ),
     };
@@ -640,12 +706,12 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
     });
     const sideNote =
       side === '정삼각형'
-        ? '세 변의 길이가 모두 같으므로 정삼각형이고, 두 변의 길이가 같으므로 이등변삼각형이라고도 할 수 있어요.'
-        : '두 변의 길이가 같으므로 이등변삼각형이에요.';
+        ? '세 변의 길이가 모두 같아서 정삼각형이에요.\n정삼각형은 두 변의 길이도 같으니까 이등변삼각형이라고도 할 수 있어요.'
+        : '두 변의 길이가 같아서 이등변삼각형이에요.';
     const angleNote =
       side === '정삼각형'
-        ? '정삼각형은 세 각이 모두 60°로 예각이므로 예각삼각형이에요.'
-        : `${WHY[kind]}이므로 ${kind}이에요.`;
+        ? '정삼각형은 세 각이 모두 60°예요.\n세 각이 모두 예각이라서 예각삼각형이에요.'
+        : `${top === 90 ? '직각 표시가 있어서 한 각이 직각이에요.' : largestNote(angles)}\n그래서 ${kind}이에요.`;
     const hint = '변의 길이에 따른 이름과 각의 크기에 따른 이름을 따로 찾아보세요.';
     if (Math.random() < 0.5) {
       const { lines, answer, right } = nameChoices(side, kind);
@@ -659,7 +725,10 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
         explanations: steps(
           ['변의 길이로 이름 찾기', sideNote],
           ['각의 크기로 이름 찾기', angleNote],
-          ['번호 찾기', `이름이 될 수 있는 것은 ${right.join(', ')}이므로 ${answer}번이에요.`],
+          [
+            '번호 찾기',
+            `이름이 될 수 있는 것은 ${right.join(', ')}이에요.\n이것을 모두 쓴 것은 ${answer}번이에요.`,
+          ],
         ),
       };
     }
@@ -679,7 +748,14 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         ['변의 길이로 이름 찾기', sideNote],
         ['각의 크기로 이름 찾기', angleNote],
-        ['번호 찾기', `${josa(wrong, '은')} 이름이 될 수 없으므로 ${answer}번이에요.`],
+        [
+          '번호 찾기',
+          `${
+            wrong === '정삼각형'
+              ? `정삼각형은 세 각이 모두 60°인데, 이 삼각형에는 ${top}°인 각이 있어요.`
+              : `각의 크기에 따른 이름은 ${kind} 하나뿐이에요.`
+          }\n그래서 ${josa(wrong, '은')} 이름이 될 수 없고, 답은 ${answer}번이에요.`,
+        ],
       ),
     };
   }
@@ -719,6 +795,8 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       (_, i): Point => [(i * side) / 2, i % 2 ? side * sin(60) : 0],
     );
     const [last, before] = count % 2 ? [count + 1, count] : [count, count + 1];
+    // Sides of the triangles along the bottom and along the top; one more at each end
+    const [below, above] = [Math.floor((count + 1) / 2), Math.floor(count / 2)];
     return {
       ...base,
       subtopic: '이어 붙인 정삼각형',
@@ -736,11 +814,17 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
         ['정삼각형의 성질', '정삼각형은 세 변의 길이가 모두 같아요.'],
         [
           '바깥쪽 변의 수 세기',
-          `바깥쪽 선에는 정삼각형의 변이 모두 ${count + 2}개 있어요. 안쪽에 있는 변은 세지 않아요.`,
+          `정삼각형의 변이 아래쪽에 ${below}개, 위쪽에 ${above}개, 양쪽 끝에 하나씩 2개 있어요.\n모두 더하면 ${below} + ${above} + 2 = ${count + 2}${copula(count + 2)}.\n그래서 바깥쪽 선에는 정삼각형의 변이 모두 ${count + 2}개 있어요.\n안쪽에 있는 변은 세지 않아요.`,
         ],
         askAround
-          ? ['길이의 합 구하기', `${side} × ${count + 2} = ${cm(around)}`]
-          : ['한 변의 길이 구하기', `${around} ÷ ${count + 2} = ${cm(side)}`],
+          ? [
+              '길이의 합 구하기',
+              `길이가 ${cm(side)}인 변이 ${count + 2}개 있어요.\n${side} × ${count + 2} = ${around}${copula(around)}.\n그래서 바깥쪽 선의 길이의 합은 ${cm(around)}예요.`,
+            ]
+          : [
+              '한 변의 길이 구하기',
+              `바깥쪽 선의 길이의 합을 변의 수 ${josa(count + 2, '으로')} 나눠요.\n${around} ÷ ${count + 2} = ${side}${copula(side)}.\n그래서 정삼각형의 한 변의 길이는 ${cm(side)}예요.`,
+            ],
       ),
     };
   }
@@ -763,11 +847,11 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '나머지 한 변의 길이',
-          `이등변삼각형은 두 변의 길이가 같으므로 나머지 한 변은 ${cm(a)}일 수도 있고 ${cm(b)}일 수도 있어요.`,
+          `이등변삼각형은 두 변의 길이가 같아요.\n그래서 나머지 한 변은 ${cm(a)}일 수도 있고 ${cm(b)}일 수도 있어요.`,
         ],
         [
           '세 변의 길이의 합 구하기',
-          `${short} + ${short} + ${long} = ${cm(short * 2 + long)}, ${short} + ${long} + ${long} = ${cm(short + long * 2)}`,
+          `나머지 한 변이 ${cm(short)}이면 ${short} + ${short} + ${long} = ${cm(short * 2 + long)}예요.\n나머지 한 변이 ${cm(long)}이면 ${short} + ${long} + ${long} = ${cm(short + long * 2)}예요.`,
         ],
         ['답 고르기', `둘 중에서 더 ${askLong ? '긴' : '짧은'} 것은 ${cm(answer)}예요.`],
       ),
@@ -799,20 +883,32 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
           ? steps(
               [
                 '크기가 같은 두 각 찾기',
-                `나머지 두 각의 크기가 서로 다르므로 ${given}°인 각이 하나 더 있어요.`,
+                `이등변삼각형은 두 각의 크기가 같아요.\n나머지 두 각의 크기가 서로 다르니까 그중 한 각이 ${given}°예요.`,
               ],
-              ['같은 두 각의 합', `${given}° + ${given}° = ${given * 2}°`],
-              ['남은 한 각 구하기', `180° - ${given * 2}° = ${answer}°`],
+              [
+                '크기가 같은 두 각의 합',
+                `${given}°인 두 각을 더하면 ${given}° + ${given}° = ${given * 2}°예요.`,
+              ],
+              [
+                '남은 한 각 구하기',
+                `${TRIANGLE_SUM}\n${given}°가 아닌 각의 크기는 180° - ${given * 2}° = ${answer}°예요.`,
+              ],
             )
           : steps(
               [
                 '크기가 같은 두 각 찾기',
                 ask === 'same'
-                  ? '나머지 두 각의 크기가 서로 같아요.'
-                  : `둔각이 두 개이면 두 각의 합이 180°보다 커져서 삼각형이 될 수 없어요. 그래서 나머지 두 각의 크기가 서로 같아요.`,
+                  ? '문제에서 나머지 두 각의 크기가 서로 같다고 했어요.'
+                  : `이등변삼각형은 두 각의 크기가 같아요.\n${given}°인 각이 두 개이면 두 각의 합이 180°보다 커져서 삼각형이 될 수 없어요.\n그래서 나머지 두 각의 크기가 서로 같아요.`,
               ],
-              ['나머지 두 각의 합', `180° - ${given}° = ${rest}°`],
-              ['한 각의 크기 구하기', `${rest}° ÷ 2 = ${answer}°`],
+              [
+                '나머지 두 각의 합',
+                `${TRIANGLE_SUM}\n나머지 두 각의 합은 180° - ${given}° = ${rest}°예요.`,
+              ],
+              [
+                '한 각의 크기 구하기',
+                `${HALVE_ANGLES}\n한 각의 크기는 ${rest}° ÷ 2 = ${answer}°예요.`,
+              ],
             ),
     };
   }
@@ -854,19 +950,39 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
         ask === 'side'
           ? [
               '이등변삼각형 나의 세 변의 길이의 합',
-              `두 변의 길이가 ${cm(leg)}로 같으므로 ${leg} + ${leg} + ${other} = ${cm(sum)}예요.`,
+              `길이가 같은 두 변은 ${cm(leg)}씩이고, 나머지 한 변은 ${cm(other)}예요.\n${leg} + ${leg} + ${other} = ${sum}${copula(sum)}.\n그래서 세 변의 길이의 합은 ${cm(sum)}예요.`,
             ]
-          : ['정삼각형 가의 세 변의 길이의 합', `${side} × 3 = ${cm(sum)}`],
+          : [
+              '정삼각형 가의 세 변의 길이의 합',
+              `정삼각형은 세 변의 길이가 모두 같아요.\n${side} × 3 = ${sum}${copula(sum)}.\n그래서 세 변의 길이의 합은 ${cm(sum)}예요.`,
+            ],
         ...{
           leg: [
-            ['같은 두 변의 길이의 합', `${sum} - ${other} = ${cm(leg * 2)}`],
-            ['한 변의 길이 구하기', `${leg * 2} ÷ 2 = ${cm(leg)}`],
+            [
+              '길이가 같은 두 변의 길이의 합',
+              `이등변삼각형 나의 세 변의 길이의 합도 ${cm(sum)}예요.\n여기서 길이가 다른 한 변의 길이를 빼면 ${sum} - ${other} = ${leg * 2}${copula(leg * 2)}.\n그래서 길이가 같은 두 변의 길이의 합은 ${cm(leg * 2)}예요.`,
+            ],
+            [
+              '한 변의 길이 구하기',
+              `${HALVE_SIDES}\n${leg * 2} ÷ 2 = ${leg}${copula(leg)}.\n그래서 한 변의 길이는 ${cm(leg)}예요.`,
+            ],
           ] as Step[],
           base: [
-            ['같은 두 변의 길이의 합', `${leg} + ${leg} = ${cm(leg * 2)}`],
-            ['나머지 한 변의 길이 구하기', `${sum} - ${leg * 2} = ${cm(other)}`],
+            [
+              '길이가 같은 두 변의 길이의 합',
+              `이등변삼각형 나에서 길이가 같은 두 변은 ${cm(leg)}씩이에요.\n두 변의 길이를 더하면 ${leg} + ${leg} = ${leg * 2}${copula(leg * 2)}.`,
+            ],
+            [
+              '나머지 한 변의 길이 구하기',
+              `이등변삼각형 나의 세 변의 길이의 합도 ${cm(sum)}예요.\n여기서 두 변의 길이의 합을 빼면 ${sum} - ${leg * 2} = ${other}${copula(other)}.\n그래서 길이가 다른 한 변의 길이는 ${cm(other)}예요.`,
+            ],
           ] as Step[],
-          side: [['정삼각형의 한 변의 길이 구하기', `${sum} ÷ 3 = ${cm(side)}`]] as Step[],
+          side: [
+            [
+              '정삼각형의 한 변의 길이 구하기',
+              `정삼각형 가의 세 변의 길이의 합도 ${cm(sum)}예요.\n세 변의 길이가 모두 같으니까 3으로 나눠요.\n${sum} ÷ 3 = ${side}${copula(side)}.\n그래서 정삼각형 가의 한 변의 길이는 ${cm(side)}예요.`,
+            ],
+          ] as Step[],
         }[ask],
       ),
     };
@@ -898,6 +1014,10 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       ㄹ: '각 ㄷㄱㄹ과 각 ㄱㄷㄹ',
     }[apex];
     const asked = { ㄱ: '각 ㄴㄱㄹ', ㄷ: '각 ㄴㄷㄹ' }[corner];
+    // The corner of the equilateral triangle that is one part of the angle asked for
+    const regular = { ㄱ: '각 ㄴㄱㄷ', ㄷ: '각 ㄴㄷㄱ' }[corner];
+    // The angle as large as the one given at ㄹ, where the equal sides do not meet at ㄹ
+    const twin = { ㄱ: '각 ㄱㄷㄹ', ㄷ: '각 ㄷㄱㄹ', ㄹ: '' }[apex];
     return {
       ...base,
       subtopic: '이어 붙인 두 삼각형의 각',
@@ -920,19 +1040,30 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
               ]
             : [[0, 1, apex === 'ㄷ' ? 2 : 3]],
       }),
-      hint: `${asked}에서 정삼각형의 한 각과 이등변삼각형의 한 각을 따로 구해 더해 보세요.`,
+      hint: `${asked}은 정삼각형의 한 각과 이등변삼각형의 한 각으로 나누어져 있어요. 두 각의 크기를 따로 알아보세요.`,
       correctAnswer: answer,
       explanations: steps(
-        ['정삼각형의 한 각', '정삼각형은 세 각의 크기가 모두 60°예요.'],
         [
-          '이등변삼각형의 한 각',
-          apex === 'ㄹ'
-            ? `${same}의 크기가 같아요. 180° - ${given}° = ${half * 2}°, ${half * 2}° ÷ 2 = ${half}°이므로 ${inner}은 ${half}°예요.`
-            : corner === apex
-              ? `${same}의 크기가 ${given}°로 같으므로 ${inner}은 180° - ${given}° - ${given}° = ${far}°예요.`
-              : `${same}의 크기가 같으므로 ${inner}은 ${given}°예요.`,
+          '정삼각형의 한 각',
+          `정삼각형은 세 각의 크기가 모두 60°예요. 그래서 ${regular}은 60°예요.`,
         ],
-        ['두 각의 합 구하기', `${asked}은 60° + ${part}° = ${answer}°예요.`],
+        [
+          '크기가 같은 두 각 찾기',
+          `${equalAngles(apex, same)}${apex === 'ㄹ' ? '' : `\n각 ㄱㄹㄷ이 ${given}°니까 ${twin}도 ${given}°예요.`}`,
+        ],
+        apex === 'ㄹ'
+          ? [
+              '이등변삼각형의 한 각',
+              `${TRIANGLE_SUM}\n크기가 같은 두 각의 합은 180° - ${given}° = ${half * 2}°예요.\n두 각의 크기가 같으니까 ${inner}은 ${half * 2}° ÷ 2 = ${half}°예요.`,
+            ]
+          : corner === apex && [
+              '이등변삼각형의 한 각',
+              `크기가 같은 두 각의 합은 ${given}° + ${given}° = ${given * 2}°예요.\n나머지 한 각인 ${inner}은 180° - ${given * 2}° = ${far}°예요.`,
+            ],
+        [
+          '두 각의 합 구하기',
+          `${asked}은 ${regular}과 ${inner}을 이어 붙인 각이에요.\n${asked}의 크기는 60° + ${part}° = ${answer}°예요.`,
+        ],
       ),
     };
   }
@@ -943,6 +1074,7 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
     const same = (180 - top) / 2;
     const outer = 180 - same;
     const [peak, start, end] = trianglePoints(same, same, 6);
+    const straight = '각 ㄱㄷㄴ과 각 ㄱㄷㄹ을 합하면 직선이 되어 180°예요.';
     return {
       ...base,
       subtopic: '한 변을 늘인 이등변삼각형',
@@ -964,25 +1096,25 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
       correctAnswer: askTop ? top : outer,
       explanations: askTop
         ? steps(
-            [
-              '각 ㄱㄷㄴ의 크기',
-              `한 직선이 이루는 각은 180°이므로 180° - ${outer}° = ${same}°예요.`,
-            ],
+            ['각 ㄱㄷㄴ의 크기', `${straight}\n각 ㄱㄷㄴ은 180° - ${outer}° = ${same}°예요.`],
             [
               '크기가 같은 두 각',
-              `각 ㄱㄴㄷ과 각 ㄱㄷㄴ의 크기가 같으므로 각 ㄱㄴㄷ도 ${same}°예요.`,
+              `${equalAngles('ㄱ', '각 ㄱㄴㄷ과 각 ㄱㄷㄴ')}\n그래서 각 ㄱㄴㄷ도 ${same}°예요.`,
             ],
-            ['각 ㄴㄱㄷ의 크기 구하기', `180° - ${same}° - ${same}° = ${top}°`],
+            [
+              '각 ㄴㄱㄷ의 크기 구하기',
+              `크기가 같은 두 각의 합은 ${same}° + ${same}° = ${same * 2}°예요.\n각 ㄴㄱㄷ의 크기는 180° - ${same * 2}° = ${top}°예요.`,
+            ],
           )
         : steps(
             [
               '크기가 같은 두 각의 합',
-              `각 ㄱㄴㄷ과 각 ㄱㄷㄴ의 크기가 같고, 두 각의 합은 180° - ${top}° = ${same * 2}°예요.`,
+              `${equalAngles('ㄱ', '각 ㄱㄴㄷ과 각 ㄱㄷㄴ')}\n두 각의 합은 180° - ${top}° = ${same * 2}°예요.`,
             ],
-            ['각 ㄱㄷㄴ의 크기', `${same * 2}° ÷ 2 = ${same}°`],
+            ['각 ㄱㄷㄴ의 크기', `${HALVE_ANGLES}\n각 ㄱㄷㄴ은 ${same * 2}° ÷ 2 = ${same}°예요.`],
             [
               '각 ㄱㄷㄹ의 크기 구하기',
-              `한 직선이 이루는 각은 180°이므로 180° - ${same}° = ${outer}°예요.`,
+              `${straight}\n각 ㄱㄷㄹ의 크기는 180° - ${same}° = ${outer}°예요.`,
             ],
           ),
     };
@@ -1012,30 +1144,31 @@ export function generateTrianglesProblem(difficulty: Difficulty): Problem {
   // Two acute angles are told, in an isosceles triangle also ones that do not look equal yet
   const told = shuffle(angles.filter((a) => a < 90)).slice(0, 2);
   const rest = 180 - told[0] - told[1];
+  const all = [...told, rest];
+  const three = all.map((a) => `${a}°`).join(', ');
+  const twice = all.find((a, i) => all.indexOf(a) !== i);
   const { lines, answer, right } = nameChoices(side, kind);
   return {
     ...base,
     subtopic: '두 각으로 이름 모두 찾기',
     question: `세 각 중에서 두 각의 크기가 ${told[0]}°, ${told[1]}°인 삼각형이 있습니다. 이 삼각형의 이름이 될 수 있는 것을 모두 쓴 것은 몇 번인가요?${lines}`,
-    hint: '나머지 한 각을 구한 다음, 크기가 같은 각이 있는지와 가장 큰 각이 직각보다 큰지 살펴보세요.',
+    hint: '먼저 나머지 한 각을 구해 보세요. 그다음 크기가 같은 각이 있는지, 가장 큰 각이 직각보다 큰지 살펴보세요.',
     correctAnswer: answer,
     explanations: steps(
-      [
-        '나머지 한 각 구하기',
-        `${told[0]}° + ${told[1]}° = ${told[0] + told[1]}°이므로 나머지 한 각은 180° - ${told[0] + told[1]}° = ${rest}°예요.`,
-      ],
+      ['나머지 한 각 구하기', restAngle(told[0], told[1])],
       [
         '변의 길이에 따른 이름',
         {
-          정삼각형:
-            '세 각의 크기가 모두 같으므로 세 변의 길이도 모두 같아요. 정삼각형이고 이등변삼각형이라고도 할 수 있어요.',
-          이등변삼각형: '두 각의 크기가 같으므로 두 변의 길이도 같은 이등변삼각형이에요.',
-          '세 변의 길이가 모두 다른 삼각형':
-            '크기가 같은 각이 없으므로 세 변의 길이도 모두 달라요. 이등변삼각형이 아니에요.',
+          정삼각형: `세 각 ${three}의 크기가 모두 같아요.\n세 각의 크기가 모두 같은 삼각형은 정삼각형이에요.\n정삼각형은 이등변삼각형이라고도 할 수 있어요.`,
+          이등변삼각형: `세 각 ${three} 중에서 ${twice}°인 각이 두 개예요.\n두 각의 크기가 같은 삼각형은 이등변삼각형이에요.`,
+          '세 변의 길이가 모두 다른 삼각형': `세 각 ${three}의 크기가 모두 달라요.\n그래서 이등변삼각형도 정삼각형도 아니에요.`,
         }[side],
       ],
-      ['각의 크기에 따른 이름', `${WHY[kind]}이므로 ${kind}이에요.`],
-      ['번호 찾기', `이름이 될 수 있는 것은 ${right.join(', ')}이므로 ${answer}번이에요.`],
+      ['각의 크기에 따른 이름', `${largestNote(all)}\n그래서 ${kind}이에요.`],
+      [
+        '번호 찾기',
+        `이름이 될 수 있는 것은 ${right.join(', ')}이에요.\n이것을 모두 쓴 것은 ${answer}번이에요.`,
+      ],
     ),
   };
 }

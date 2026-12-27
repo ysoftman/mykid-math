@@ -6,6 +6,7 @@ import { fractionBars, mixedText } from '../../utils/problemGenerators/fractionA
 import { GameIcon } from '../GameIcon';
 import { Fraction, MathText } from '../MathText';
 import { FractionBarsDiagram } from '../Quiz/FractionBarsDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 // A line can break on either side of a stacked fraction, so one step of an equation stays on one line
@@ -430,15 +431,25 @@ export const FractionAddLab: React.FC = () => (
       </p>
     </div>
 
+    <LabConcept
+      points={[
+        '분모가 같으면 한 칸의 크기가 같아서 칸 수인 분자끼리 더하고 빼요.',
+        '분모는 한 칸의 크기라서 더하거나 빼지 않고 그대로 써요.',
+        '뺄 칸이 모자라면 자연수 1을 분모와 같은 칸 수로 쪼개요.',
+      ]}
+      example="3/5 + 4/5 = 7/5 = 1과 2/5"
+    />
+
     <LabGuide />
     <JoinBars />
     <CutAndTake />
 
     <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
       <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
-      <p>
-        <strong>기억해요:</strong> 분모가 같은 분수는 분모를 그대로 두고 분자끼리 더하거나 빼요.
-        분수끼리 뺄 수 없을 때는 자연수에서 1만큼을 분수로 바꾸어 빼요.
+      {/* The two slips of this unit, not the ideas of the card above. Taller lines for the stacked fractions. */}
+      <p className="leading-relaxed">
+        <strong>기억해요:</strong>{' '}
+        <MathText text="3/5 + 4/5는 1/5짜리 칸이 7개라서 7/10이 아니라 7/5이에요. 자연수에서 1을 꺼내 쪼갰으면 자연수를 1만큼 줄이는 것을 잊지 마세요." />
       </p>
     </div>
   </section>

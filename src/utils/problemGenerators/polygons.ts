@@ -1,5 +1,5 @@
 import type { Difficulty, FigureShape, Problem, ProblemVisual } from '../../types/math';
-import { josa, pickOne, randomInt, type Step, shuffle, steps } from '../mathHelpers';
+import { copula, josa, pickOne, randomInt, type Step, shuffle, steps } from '../mathHelpers';
 
 type Point = [number, number];
 type Figure = Extract<ProblemVisual, { kind: 'figure' }>;
@@ -112,12 +112,24 @@ export const diagonalsOf = (n: number): Point[] =>
       .filter((b) => b > a + 1 && !(a === 0 && b === n - 1))
       .map((b): Point => [a, b]),
   );
-// "꼭짓점 ㄱ에서 ㄱㄷ, ㄱㄹ, 꼭짓점 ㄴ에서 ㄴㄹ, ㄴㅁ", none of them twice
+// The diagonals of each corner in turn, none of them twice: ㄱㄷ and ㄱㄹ from ㄱ, then ㄴㄹ and ㄴㅁ from ㄴ
+const diagonalsByCorner = (n: number) =>
+  Array.from({ length: n }, (_, a) => diagonalsOf(n).filter((d) => d[0] === a)).filter(
+    (list) => list.length,
+  );
+// One corner to a line, as in "꼭짓점 ㄱ에서 ㄱㄷ, ㄱㄹ (2개)"
 const listDiagonals = (n: number) =>
-  Array.from({ length: n }, (_, a) => diagonalsOf(n).filter((d) => d[0] === a))
-    .filter((list) => list.length)
-    .map((list) => `꼭짓점 ${letters(list[0][0])}에서 ${list.map((d) => letters(...d)).join(', ')}`)
-    .join(' / ');
+  diagonalsByCorner(n)
+    .map(
+      (list) =>
+        `꼭짓점 ${letters(list[0][0])}에서 ${list.map((d) => letters(...d)).join(', ')} (${list.length}개)`,
+    )
+    .join('\n');
+// "2 + 2 + 1 = 5개"
+const addDiagonals = (n: number) =>
+  `${diagonalsByCorner(n)
+    .map((list) => list.length)
+    .join(' + ')} = ${diagonalsOf(n).length}개`;
 
 // 모양 조각 lie on a grid of triangles. A corner [a, b] is a steps to the right and b steps up to the right;
 // a cell is one small triangle, written as the sum of its three corners.
@@ -394,12 +406,27 @@ export const TARGETS: {
     mix: [],
   },
 ];
+const turned = (corners: Point[]) => spun(corners, randomInt(0, 5));
 const targetShape = (corners: Point[]): FigureShape => ({
-  points: spun(corners, randomInt(0, 5)).map(toPoint),
+  points: corners.map(toPoint),
   title: '채울 모양',
 });
-const worth = (id: PieceId) =>
-  `${PIECES[id].name} 조각 1개는 정삼각형 조각 ${sizeOf(id)}개와 크기가 같아요.`;
+const add = (values: number[]) => values.reduce((a, b) => a + b, 0);
+// How to count the small triangles of a shape: row by row from the top, as the picture shows it
+function countCells(corners: Point[]): string {
+  const rows = new Map<number, number>();
+  for (const [, v] of cellsOf(corners)) {
+    const row = Math.floor(v / 3);
+    rows.set(row, (rows.get(row) ?? 0) + 1);
+  }
+  const counts = [...rows.keys()].sort((a, b) => b - a).map((row) => rows.get(row) as number);
+  if (counts.length === 1) return `작은 정삼각형이 한 줄로 ${counts[0]}개 있어요.`;
+  // Three or more rows of the same size are multiplied
+  if (counts.length > 2 && new Set(counts).size === 1)
+    return `위에서부터 한 줄씩 세면 ${counts[0]}개씩 ${counts.length}줄이에요.\n모두 ${counts[0]} × ${counts.length} = ${add(counts)}개예요.`;
+  return `위에서부터 한 줄씩 세면 ${counts.map((count) => `${count}개`).join(', ')}예요.\n모두 더하면 ${counts.join(' + ')} = ${add(counts)}개예요.`;
+}
+const DIVIDE = '채울 모양에 조각의 변과 나란한 선을 그어 작은 정삼각형으로 나누어요.';
 
 // Pieces put side to side, one after another, into a shape without a hole
 function joinPieces(ids: PieceId[]): { corners: Point[]; seams: Edge[] } {
@@ -511,17 +538,16 @@ const QUAD_FACTS = [
     ask: '한 대각선이 다른 대각선을 똑같이 둘로 나누지 않는 사각형',
     right: '사다리꼴',
     wrong: ['직사각형', '평행사변형', '마름모'],
-    why: '직사각형, 평행사변형, 마름모는 한 대각선이 다른 대각선을 똑같이 둘로 나누고, 그림의 사다리꼴은 그렇지 않아요.',
+    why: '직사각형, 평행사변형, 마름모는 한 대각선이 다른 대각선을 똑같이 둘로 나누어요.\n그림의 사다리꼴은 두 대각선이 만나는 점의 양쪽 길이가 서로 달라요.',
   },
   {
     ask: '두 대각선의 길이가 같고 서로 수직으로 만나는 사각형',
     right: '정사각형',
     wrong: ['직사각형', '마름모', '평행사변형'],
-    why: '두 대각선의 길이가 같고, 만나서 이루는 각도 직각인 것은 정사각형이에요.',
+    why: '두 대각선의 길이가 같은지, 직각으로 만나는지 두 가지를 모두 확인해요.\n두 가지가 모두 맞는 것은 정사각형이에요.',
   },
 ];
 
-const NOT_CLOSED = '선분으로 완전히 둘러싸여 있지 않고 열린 곳';
 // A polygon with one side missing, or drawn only part of the way
 function openShape(n: number): FigureShape {
   const points = irregular(n);
@@ -598,7 +624,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
         correctAnswer: number,
         explanations: steps(naming, [
           '번호 찾기',
-          `변이 ${n}개이므로 ${name}이고, ${number}번이에요.`,
+          `그림의 다각형은 변이 ${n}개예요. 변이 ${n}개인 다각형은 ${name}이라서 답은 ${number}번이에요.`,
         ]),
       };
     }
@@ -611,7 +637,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
         correctAnswer: n * 2,
         explanations: steps(
           ['변과 꼭짓점의 수', `${name}은 변이 ${n}개, 꼭짓점이 ${n}개예요.`],
-          ['더하기', `${n} + ${n} = ${n * 2}이므로 모두 ${n * 2}개예요.`],
+          ['더하기', `변의 수와 꼭짓점의 수를 더하면 ${n} + ${n} = ${n * 2}개예요.`],
         ),
       };
     }
@@ -624,7 +650,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       correctAnswer: n + other,
       explanations: steps(
         ['변의 수 알아보기', `${name}은 변이 ${n}개, ${polygonName(other)}은 변이 ${other}개예요.`],
-        ['더하기', `${n} + ${other} = ${n + other}이므로 모두 ${n + other}개예요.`],
+        ['더하기', `두 다각형의 변의 수를 더하면 ${n} + ${other} = ${n + other}개예요.`],
       ),
     };
   }
@@ -684,8 +710,8 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
         explanations: steps(meaning, [
           '번호 찾기',
           closed === 1
-            ? `${number}번만 선분으로 완전히 둘러싸여 있고 나머지는 열린 곳이 있으므로 답은 ${number}번이에요.`
-            : `${number}번은 ${NOT_CLOSED}이 있으므로 다각형이 아니에요. 답은 ${number}번이에요.`,
+            ? `${number}번만 선분으로 완전히 둘러싸여 있어요. 나머지는 열린 곳이 있어서 다각형이 아니에요.\n그래서 답은 ${number}번이에요.`
+            : `${number}번은 열린 곳이 있어서 선분으로 완전히 둘러싸여 있지 않아요.\n그래서 다각형이 아닌 것은 ${number}번이에요.`,
         ]),
       };
     }
@@ -698,8 +724,13 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       correctAnswer: closed,
       explanations: steps(
         meaning,
-        ['다각형이 아닌 것', `${pick(true).join(', ')}는 ${NOT_CLOSED}이 있어요.`],
-        ['개수 세기', `다각형은 ${pick(false).join(', ')}이므로 모두 ${closed}개예요.`],
+        ['다각형이 아닌 것', `${pick(true).join(', ')}는 열린 곳이 있어서 다각형이 아니에요.`],
+        [
+          '개수 세기',
+          closed === 1
+            ? `선분으로 완전히 둘러싸인 도형은 ${pick(false)[0]} 하나뿐이에요. 그래서 다각형은 1개예요.`
+            : `선분으로 완전히 둘러싸인 도형은 ${pick(false).join(', ')}예요. 그래서 다각형은 모두 ${closed}개예요.`,
+        ],
       ),
     };
   }
@@ -759,7 +790,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
           correctAnswer: total,
           explanations: steps(same, [
             '모든 변의 길이의 합',
-            `${side} × ${n} = ${total}이므로 ${cm(total)}예요.`,
+            `${cm(side)}인 변이 ${n}개니까 ${side} × ${n} = ${cm(total)}예요.`,
           ]),
         }
       : {
@@ -767,11 +798,11 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
           subtopic: '정다각형의 한 변의 길이',
           question: `모든 변의 길이의 합이 ${cm(total)}인 ${name}의 한 변의 길이는 몇 cm인가요?`,
           visual: figure({ points: regular(n), sides: ['?'] }),
-          hint: '정다각형은 변의 길이가 모두 같으므로 길이의 합을 변의 수로 나누어요.',
+          hint: '정다각형은 변의 길이가 모두 같아요. 길이가 같은 변이 몇 개 모여서 이 합이 되었는지 생각해 보세요.',
           correctAnswer: side,
           explanations: steps(same, [
             '한 변의 길이 구하기',
-            `${total} ÷ ${n} = ${side}이므로 ${cm(side)}예요.`,
+            `${josa(cm(total), '을')} 변 ${n}개로 똑같이 나누면 ${total} ÷ ${n} = ${cm(side)}예요.`,
           ]),
         };
   }
@@ -796,7 +827,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
         correctAnswer: drawn.length,
         explanations: steps(meaning, [
           '개수 세기',
-          `그은 대각선은 ${drawn.map((d) => `선분 ${letters(...d)}`).join(', ')}이므로 모두 ${drawn.length}개예요.`,
+          `그은 대각선은 ${drawn.map((d) => `선분 ${letters(...d)}`).join(', ')}이에요. 세어 보면 모두 ${drawn.length}개예요.`,
         ]),
       };
     }
@@ -813,7 +844,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       correctAnswer: number,
       explanations: steps(meaning, [
         '번호 찾기',
-        `점 ${letters(right[0])}과 점 ${letters(right[1])}은 이웃하지 않으므로 선분 ${letters(...right)}이 대각선이고, 나머지는 변이에요. 답은 ${number}번이에요.`,
+        `점 ${letters(right[0])}과 점 ${letters(right[1])}은 이웃하지 않아요. 그래서 선분 ${letters(...right)}이 대각선이에요.\n나머지 두 선분은 이웃한 꼭짓점을 이은 변이에요. 답은 ${number}번이에요.`,
       ]),
     };
   }
@@ -823,7 +854,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       type === 'fill_triangles'
         ? 'triangle'
         : pickOne(['rhombus', 'trapezoid', 'hexagon', 'rhombus', 'trapezoid']);
-    const { corners } = pickOne(TARGETS.filter((target) => target.one.includes(piece)));
+    const corners = turned(pickOne(TARGETS.filter((target) => target.one.includes(piece))).corners);
     const cells = cellsOf(corners).length;
     const count = cells / sizeOf(piece);
     const { name } = PIECES[piece];
@@ -838,16 +869,18 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       hint: '채울 모양 위에 조각의 변과 나란한 선을 그어 조각과 같은 크기로 나누어 보세요. 조각은 돌려서 놓아도 돼요.',
       correctAnswer: count,
       explanations: steps(
-        piece !== 'triangle' && ['조각의 크기 비교하기', worth(piece)],
         [
-          '정삼각형으로 나누기',
-          `채울 모양을 정삼각형 조각과 같은 크기로 나누면 ${cells}개가 돼요.`,
+          '작은 정삼각형으로 나누기',
+          piece === 'triangle'
+            ? `${DIVIDE}\n작은 정삼각형 1개가 정삼각형 조각 1개와 크기가 같아요.`
+            : `${DIVIDE}\n작은 정삼각형의 한 변은 조각의 가장 짧은 변과 길이가 같아요.`,
         ],
+        ['작은 정삼각형 세기', countCells(corners)],
         piece === 'triangle'
-          ? ['조각의 수', `정삼각형 조각이 모두 ${count}개 필요해요.`]
+          ? ['조각의 수', `그래서 정삼각형 조각이 모두 ${count}개 필요해요.`]
           : [
               '조각의 수',
-              `${cells} ÷ ${sizeOf(piece)} = ${count}이므로 ${name} 조각이 ${count}개 필요해요.`,
+              `${name} 조각 1개는 작은 정삼각형 ${sizeOf(piece)}개와 크기가 같아요.\n그래서 ${name} 조각은 ${cells} ÷ ${sizeOf(piece)} = ${count}개 필요해요.`,
             ],
       ),
     };
@@ -858,7 +891,8 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
     const item = pickOne(['rhombus', 'house', 'rectangle', 'hexagon'] as const);
     const sidesEqual = item === 'rhombus' || item === 'house';
     const other = side + randomInt(2, 6);
-    const shape = ((): { name: string; shape: FigureShape } => {
+    // `same` is what all sides or all angles share, `differ` two sizes that the picture shows
+    const shape = ((): { name: string; shape: FigureShape; same: string; differ: string[] } => {
       if (item === 'rhombus') {
         const sharp = pickOne([50, 60, 70, 80]);
         const [x, y] = [Math.cos(degrees(sharp)), Math.sin(degrees(sharp))];
@@ -874,6 +908,8 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
             sides: Array(4).fill(cm(side)),
             angles: [180 - sharp, sharp, 180 - sharp, sharp].map((a) => `${a}°`),
           },
+          same: cm(side),
+          differ: [`${sharp}°`, `${180 - sharp}°`],
         };
       }
       if (item === 'house') {
@@ -886,6 +922,8 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
             // The two of 150° have no room side by side, and 60° beside 90° is enough to tell
             angles: anglesOf(points).map((a) => (a === 150 ? null : `${a}°`)),
           },
+          same: cm(side),
+          differ: ['60°', '90°'],
         };
       }
       if (item === 'rectangle')
@@ -896,6 +934,8 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
             sides: [cm(side), cm(other), cm(side), cm(other)],
             rightAngles: [0, 1, 2, 3],
           },
+          same: '직각',
+          differ: [cm(side), cm(other)],
         };
       // All angles are 120° and the sides take turns
       const short = side + 4;
@@ -917,6 +957,8 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
           sides: points.map((_, k) => cm(k % 2 ? long : short)),
           angles: Array(6).fill('120°'),
         },
+        same: '120°',
+        differ: [cm(short), cm(long)],
       };
     })();
     const [reason, untrue] = sidesEqual
@@ -943,10 +985,10 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
         [
           '조건 확인하기',
           sidesEqual
-            ? '이 도형은 변의 길이는 모두 같지만 각의 크기가 달라요.'
-            : '이 도형은 각의 크기는 모두 같지만 변의 길이가 달라요.',
+            ? `변의 길이는 모두 ${shape.same}로 같아요.\n하지만 각의 크기는 ${shape.differ[0]}인 것도 있고 ${shape.differ[1]}인 것도 있어요.`
+            : `각의 크기는 모두 ${josa(shape.same, '으로')} 같아요.\n하지만 변의 길이는 ${shape.differ[0]}인 것도 있고 ${shape.differ[1]}인 것도 있어요.`,
         ],
-        ['번호 찾기', `${reason} 정다각형이 아니므로 답은 ${number}번이에요.`],
+        ['번호 찾기', `${reason} 정다각형이 아니에요. 답은 ${number}번이에요.`],
       ),
     };
   }
@@ -986,7 +1028,12 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
           '정다각형이 아닌 것',
           `${titles.flatMap((title, i) => (shapes[i].why ? [`${title}는 ${josa(shapes[i].why, '이')} 모두 같지 않아요`] : [])).join('. ')}.`,
         ],
-        ['개수 세기', `정다각형은 ${listed.join(', ')}이므로 모두 ${count}개예요.`],
+        [
+          '개수 세기',
+          count === 1
+            ? `두 가지가 모두 같은 도형은 ${listed[0]} 하나뿐이에요. 그래서 정다각형은 1개예요.`
+            : `두 가지가 모두 같은 도형은 ${listed.join(', ')}예요. 그래서 정다각형은 모두 ${count}개예요.`,
+        ],
       ),
     };
   }
@@ -1007,11 +1054,11 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '이웃한 꼭짓점 빼기',
-          `꼭짓점 ${letters(from)}과 이웃한 꼭짓점은 ${near.map((i) => letters(i)).join(', ')}이고, 이 점들과 이으면 변이 돼요.`,
+          `꼭짓점 ${letters(from)}과 이웃한 꼭짓점은 ${near.map((i) => letters(i)).join(', ')}이에요. 이 두 점과 이으면 대각선이 아니라 변이 돼요.`,
         ],
         [
           '대각선의 수',
-          `남은 꼭짓점 ${ends.map((i) => letters(i)).join(', ')}에 선분을 그으면 대각선은 모두 ${ends.length}개예요.`,
+          `남은 꼭짓점은 ${ends.map((i) => letters(i)).join(', ')}이에요.\n남은 꼭짓점마다 대각선을 하나씩 그을 수 있어서 대각선은 모두 ${ends.length}개예요.`,
         ],
       ),
     };
@@ -1021,7 +1068,10 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
     const n = type === 'all_diagonals' ? randomInt(4, 6) : randomInt(5, 6);
     const names = LETTERS.slice(0, n);
     const all = diagonalsOf(n);
-    const list: Step = ['꼭짓점마다 대각선 찾기', `겹치지 않게 찾으면 ${listDiagonals(n)}이에요.`];
+    const list: Step = [
+      '꼭짓점마다 대각선 찾기',
+      `이미 찾은 대각선은 빼고 꼭짓점마다 차례로 찾아요.\n${listDiagonals(n)}`,
+    ];
     if (type === 'all_diagonals') {
       return {
         ...base,
@@ -1030,7 +1080,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
         visual: figure({ points: irregular(n), names }),
         hint: '꼭짓점마다 차례로 대각선을 그어 보세요. 이미 그은 대각선은 다시 세지 않아요.',
         correctAnswer: all.length,
-        explanations: steps(list, ['개수 세기', `대각선은 모두 ${all.length}개예요.`]),
+        explanations: steps(list, ['개수 세기', `모두 더하면 대각선은 ${addDiagonals(n)}예요.`]),
       };
     }
     const drawn = shuffle(all).slice(0, randomInt(n - 4, all.length - 1));
@@ -1044,13 +1094,10 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       correctAnswer: left.length,
       explanations: steps(
         list,
-        [
-          '모든 대각선의 수',
-          `대각선은 모두 ${all.length}개이고, 그중 ${drawn.length}개를 그었어요.`,
-        ],
+        ['모든 대각선의 수', `모두 더하면 대각선은 ${addDiagonals(n)}예요.`],
         [
           '남은 대각선의 수',
-          `${all.length} - ${drawn.length} = ${left.length}이므로 더 그을 수 있는 대각선은 ${left.map((d) => letters(...d)).join(', ')}의 ${left.length}개예요.`,
+          `이 중에서 ${drawn.length}개는 이미 그었어요. 아직 긋지 않은 대각선은 ${left.map((d) => letters(...d)).join(', ')}이에요.\n그래서 ${all.length} - ${drawn.length} = ${left.length}개를 더 그을 수 있어요.`,
         ],
       ),
     };
@@ -1075,7 +1122,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       correctAnswer: number,
       explanations: steps(
         ['대각선 비교하기', why],
-        ['번호 찾기', `${josa(ask, '은')} ${right}이므로 ${number}번이에요.`],
+        ['번호 찾기', `${josa(ask, '은')} ${right}${copula(right)}. 답은 ${number}번이에요.`],
       ),
     };
   }
@@ -1104,12 +1151,9 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '변이 되는 선분 찾기',
-          '이어 붙인 곳은 도형의 안쪽이 되므로 변이 아니에요. 두 조각의 변이 곧게 이어지면 하나의 변이 돼요.',
+          '이어 붙인 곳(점선)은 도형의 안쪽이라서 변이 아니에요. 두 조각의 변이 곧게 이어지면 하나의 변으로 세어요.',
         ],
-        [
-          '개수 세기',
-          `바깥을 둘러싼 선분을 세면 ${corners.length}개이므로 변은 모두 ${corners.length}개예요.`,
-        ],
+        ['개수 세기', `바깥을 둘러싼 선분을 한 바퀴 돌며 세면 변은 모두 ${corners.length}개예요.`],
       ),
     };
   }
@@ -1137,11 +1181,11 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
         explanations: steps(
           [
             `${first}의 모든 변의 길이의 합`,
-            `길이가 같은 변이 ${n}개이므로 ${side} × ${n} = ${cm(sum)}예요.`,
+            `${cm(side)}인 변이 ${n}개니까 ${side} × ${n} = ${cm(sum)}예요.`,
           ],
           [
             `${second}의 한 변의 길이`,
-            `길이가 같은 변이 ${m}개이므로 ${sum} ÷ ${m} = ${cm(other)}예요.`,
+            `${second}의 모든 변의 길이의 합도 ${cm(sum)}예요.\n길이가 같은 변이 ${m}개니까 ${sum} ÷ ${m} = ${cm(other)}예요.`,
           ],
         ),
       };
@@ -1156,7 +1200,7 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
     const askSides = Math.random() < 0.5;
     const usedStep: Step = [
       '사용한 철사의 길이',
-      `${used + left} - ${left} = ${used}이므로 정다각형을 만드는 데 ${josa(cm(used), '을')} 사용했어요.`,
+      `전체 길이에서 남은 길이를 빼면 ${used + left} - ${left} = ${cm(used)}예요. 이만큼을 정다각형을 만드는 데 썼어요.`,
     ];
     return {
       ...base,
@@ -1171,11 +1215,11 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
         askSides
           ? [
               '변의 수 구하기',
-              `변의 길이가 모두 ${cm(side)}이므로 ${used} ÷ ${side} = ${n}, 변은 모두 ${n}개예요.`,
+              `변 1개에 ${cm(side)}씩 쓰니까 변은 모두 ${used} ÷ ${side} = ${n}개예요.`,
             ]
           : [
               '한 변의 길이 구하기',
-              `길이가 같은 변이 ${n}개이므로 ${used} ÷ ${n} = ${cm(side)}예요.`,
+              `${regularName(n)}은 길이가 같은 변이 ${n}개예요.\n${josa(cm(used), '을')} 변 ${n}개로 똑같이 나누면 ${used} ÷ ${n} = ${cm(side)}예요.`,
             ],
       ),
     };
@@ -1186,9 +1230,13 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
     const count = n - 3;
     const withSide = Math.random() < 0.6;
     const side = randomInt(3, 12);
+    const cannot: Step = [
+      '대각선을 그을 수 없는 꼭짓점',
+      '한 꼭짓점에서 자기 자신과 이웃한 두 꼭짓점으로는 대각선을 그을 수 없어요. 이런 꼭짓점은 3개예요.',
+    ];
     const rule: Step = [
       '꼭짓점의 수 구하기',
-      `대각선을 그을 수 있는 꼭짓점 ${count}개에 자기 자신과 이웃한 두 꼭짓점을 더하면 ${count} + 3 = ${n}이므로 꼭짓점은 ${n}개예요.`,
+      `대각선을 그을 수 있는 꼭짓점은 ${count}개예요.\n여기에 3개를 더하면 꼭짓점은 모두 ${count} + 3 = ${n}개예요.`,
     ];
     const hint =
       '한 꼭짓점에서 대각선을 그을 수 없는 꼭짓점은 자기 자신과 이웃한 두 꼭짓점이에요. 작은 다각형부터 그려 보며 규칙을 찾아도 좋아요.';
@@ -1200,9 +1248,16 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
           hint,
           correctAnswer: n * side,
           explanations: steps(
+            cannot,
             rule,
-            ['다각형의 이름', `변도 ${n}개이므로 이 도형은 ${regularName(n)}이에요.`],
-            ['모든 변의 길이의 합', `${side} × ${n} = ${n * side}이므로 ${cm(n * side)}예요.`],
+            [
+              '다각형의 이름',
+              `다각형은 변의 수와 꼭짓점의 수가 같아요. 변도 ${n}개니까 이 도형은 ${regularName(n)}이에요.`,
+            ],
+            [
+              '모든 변의 길이의 합',
+              `${cm(side)}인 변이 ${n}개니까 ${side} × ${n} = ${cm(n * side)}예요.`,
+            ],
           ),
         }
       : {
@@ -1211,9 +1266,9 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
           question: `한 꼭짓점에서 그을 수 있는 대각선이 ${count}개인 다각형이 있습니다. 이 다각형의 변은 모두 몇 개인가요?`,
           hint,
           correctAnswer: n,
-          explanations: steps(rule, [
+          explanations: steps(cannot, rule, [
             '변의 수 구하기',
-            `다각형은 변의 수와 꼭짓점의 수가 같으므로 변은 ${n}개예요. 이 다각형은 ${polygonName(n)}이에요.`,
+            `다각형은 변의 수와 꼭짓점의 수가 같아요. 그래서 이 다각형은 ${polygonName(n)}이에요.\n변은 모두 ${n}개예요.`,
           ]),
         };
   }
@@ -1249,11 +1304,12 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       const property: Step = [
         '대각선의 성질',
         sameLength
-          ? '직사각형은 두 대각선의 길이가 같고, 한 대각선이 다른 대각선을 똑같이 둘로 나누어요.'
-          : `${josa(name, '은')} 한 대각선이 다른 대각선을 똑같이 둘로 나누어요.`,
+          ? '직사각형은 두 대각선의 길이가 같아요. 그리고 한 대각선이 다른 대각선을 똑같이 둘로 나누어요.\n그래서 점 ㅇ에서 네 꼭짓점까지의 길이가 모두 같아요.'
+          : `${josa(name, '은')} 한 대각선이 다른 대각선을 똑같이 둘로 나누어요.\n그래서 선분 ㄱㅇ과 선분 ㄷㅇ의 길이가 같아요. 선분 ㄴㅇ과 선분 ㄹㅇ의 길이도 같아요.`,
       ];
       const given = `${name} ㄱㄴㄷㄹ의 두 대각선이 점 ㅇ에서 만납니다. 선분 ㄱㅇ의 길이가 ${cm(right)}${sameLength ? '' : `, 선분 ㄴㅇ의 길이가 ${cm(left)}`}`;
-      const hint = `${josa(name, '은')} 한 대각선이 다른 대각선을 똑같이 둘로 나누어요. 길이가 같은 선분을 찾아보세요.`;
+      // In a 직사각형 only one half is given, and the other diagonal is as long
+      const hint = `${josa(name, '은')} ${sameLength ? '두 대각선의 길이가 같고, ' : ''}한 대각선이 다른 대각선을 똑같이 둘로 나누어요. 길이가 같은 선분을 찾아보세요.`;
       if (triangle) {
         const total = right + left + below;
         return {
@@ -1268,10 +1324,13 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
             [
               '세 변의 길이 찾기',
               sameLength
-                ? `선분 ㄴㅇ과 선분 ㄷㅇ은 선분 ㄱㅇ과 길이가 같으므로 각각 ${cm(right)}예요.`
-                : `선분 ㄷㅇ은 선분 ㄱㅇ과 길이가 같으므로 ${cm(right)}이고, 선분 ㄴㅇ은 ${cm(left)}예요.`,
+                ? `선분 ㄴㅇ과 선분 ㄷㅇ은 선분 ㄱㅇ과 길이가 같아서 ${cm(right)}씩이에요. 변 ㄴㄷ은 ${cm(below)}예요.`
+                : `선분 ㄷㅇ은 선분 ㄱㅇ과 길이가 같아서 ${cm(right)}예요. 선분 ㄴㅇ은 ${cm(left)}, 변 ㄴㄷ은 ${cm(below)}예요.`,
             ],
-            ['더하기', `${left} + ${below} + ${right} = ${total}이므로 ${cm(total)}예요.`],
+            [
+              '더하기',
+              `세 변의 길이를 차례로 더하면 ${left} + ${below} = ${left + below}, ${left + below} + ${right} = ${cm(total)}예요.`,
+            ],
           ),
         };
       }
@@ -1287,17 +1346,18 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
           property,
           [
             '대각선의 길이 구하기',
-            `대각선 ㄱㄷ은 ${right} × 2 = ${cm(right * 2)}, 대각선 ㄴㄹ은 ${sameLength ? `길이가 같으므로 ${cm(right * 2)}` : `${left} × 2 = ${cm(left * 2)}`}예요.`,
+            `대각선 ㄱㄷ은 선분 ㄱㅇ의 2배니까 ${right} × 2 = ${cm(right * 2)}예요.\n${sameLength ? `대각선 ㄴㄹ도 길이가 같아서 ${cm(right * 2)}예요.` : `대각선 ㄴㄹ은 선분 ㄴㅇ의 2배니까 ${left} × 2 = ${cm(left * 2)}예요.`}`,
           ],
-          ['더하기', `${right * 2} + ${left * 2} = ${total}이므로 ${cm(total)}예요.`],
+          ['더하기', `두 대각선의 길이를 더하면 ${right * 2} + ${left * 2} = ${cm(total)}예요.`],
         ),
       };
     }
   }
 
   if (type === 'fill_two') {
-    const { corners, mix } = pickOne(TARGETS.filter((target) => target.mix.length));
-    const [first, used, second] = pickOne(mix);
+    const target = pickOne(TARGETS.filter(({ mix }) => mix.length));
+    const corners = turned(target.corners);
+    const [first, used, second] = pickOne(target.mix);
     const cells = cellsOf(corners).length;
     const taken = used * sizeOf(first);
     const rest = cells - taken;
@@ -1308,22 +1368,29 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
       subtopic: '두 가지 조각으로 모양 채우기',
       question: `채울 모양을 ${a} 조각 ${used}개와 ${b} 조각으로 빈틈없이 겹치지 않게 채우려고 합니다. ${b} 조각은 몇 개 필요한가요?`,
       visual: figure(pieceShape(first), pieceShape(second), targetShape(corners)),
-      hint: '채울 모양과 조각이 각각 정삼각형 몇 개의 크기와 같은지 알아보세요.',
+      hint: '채울 모양과 조각이 각각 작은 정삼각형 몇 개의 크기와 같은지 알아보세요.',
       correctAnswer: count,
       explanations: steps(
         [
-          '정삼각형으로 나누기',
-          `채울 모양을 가장 작은 정삼각형으로 나누면 ${cells}개가 돼요. ${a} 조각 1개는 정삼각형 ${sizeOf(first)}개와 크기가 같아요.`,
+          '작은 정삼각형으로 나누어 세기',
+          `${DIVIDE}\n작은 정삼각형의 한 변은 조각의 가장 짧은 변과 길이가 같아요.\n${countCells(corners)}`,
+        ],
+        [
+          `${a} 조각이 차지하는 크기`,
+          `${a} 조각 1개는 작은 정삼각형 ${sizeOf(first)}개와 크기가 같아요.${used > 1 ? `\n${used}개면 ${sizeOf(first)} × ${used} = ${taken}개만큼 차지해요.` : ''}`,
         ],
         [
           '남은 부분의 크기',
-          `${a} 조각 ${used}개는 정삼각형 ${taken}개만큼이므로 ${cells} - ${taken} = ${rest}, 정삼각형 ${rest}개만큼 남아요.`,
+          `남은 부분은 작은 정삼각형 ${cells} - ${taken} = ${rest}개만큼이에요.`,
         ],
         second === 'triangle'
-          ? ['조각의 수', `남은 부분을 채우려면 정삼각형 조각이 ${count}개 필요해요.`]
+          ? [
+              '조각의 수',
+              `작은 정삼각형 1개에 정삼각형 조각 1개가 들어가요.\n그래서 정삼각형 조각은 ${count}개 필요해요.`,
+            ]
           : [
               '조각의 수',
-              `${b} 조각 1개는 정삼각형 ${sizeOf(second)}개와 크기가 같으므로 ${rest} ÷ ${sizeOf(second)} = ${count}, ${b} 조각이 ${count}개 필요해요.`,
+              `${b} 조각 1개는 작은 정삼각형 ${sizeOf(second)}개와 크기가 같아요.\n그래서 ${b} 조각은 ${rest} ÷ ${sizeOf(second)} = ${count}개 필요해요.`,
             ],
       ),
     };
@@ -1349,25 +1416,21 @@ export function generatePolygonsProblem(difficulty: Difficulty): Problem {
     hint: `조각마다 ${name} 조각 몇 개와 크기가 같은지 알아보세요.`,
     correctAnswer: total,
     explanations: steps(
-      [
-        '조각의 크기 비교하기',
-        `${sources
-          .filter((source) => source !== target)
-          .map(
-            (source) =>
-              `${PIECES[source].name} 조각 1개는 ${name} 조각 ${sizeOf(source) / sizeOf(target)}개`,
-          )
-          .join(', ')}와 크기가 같아요.`,
-      ],
-      [
-        '조각별로 바꾸기',
-        sources
-          .map((_, i) => `${listed[i]} → ${counts[i]} × ${parts[i]} = ${counts[i] * parts[i]}개`)
-          .join(', '),
-      ],
+      ...sources.map((source, i): Step => {
+        const from = PIECES[source].name;
+        if (source === target)
+          return [
+            `${from} 조각 그대로 쓰기`,
+            `${listed[i]}는 바꾸지 않고 그대로 ${counts[i]}개를 써요.`,
+          ];
+        return [
+          `${from} 조각 바꾸기`,
+          `${from} 조각 1개는 ${name} 조각 ${parts[i]}개와 크기가 같아요.${counts[i] > 1 ? `\n${counts[i]}개면 ${parts[i]} × ${counts[i]} = ${parts[i] * counts[i]}개와 크기가 같아요.` : ''}`,
+        ];
+      }),
       [
         '더하기',
-        `${counts[0] * parts[0]} + ${counts[1] * parts[1]} = ${total}이므로 ${name} 조각이 모두 ${total}개 필요해요.`,
+        `${name} 조각은 모두 ${counts[0] * parts[0]} + ${counts[1] * parts[1]} = ${total}개 필요해요.`,
       ],
     ),
   };

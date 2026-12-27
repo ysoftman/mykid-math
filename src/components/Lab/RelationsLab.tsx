@@ -10,6 +10,7 @@ import {
 } from '../../utils/problemGenerators/relations';
 import { GameIcon } from '../GameIcon';
 import { ShapePatternDiagram } from '../Quiz/ShapePatternDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 type Op = '+' | '-';
@@ -25,6 +26,7 @@ const OPS = {
     front: [1, 15],
     back: [1, 15],
     rule: '한 수가 커진 만큼 다른 수가 작아지면 더한 값이 같아요.',
+    example: '12 + 8 = 10 + 10 (앞의 수가 2만큼 작아지고 뒤의 수가 2만큼 커졌어요)',
     together: [
       { label: '앞의 수 1 작게, 뒤의 수 1 크게', by: [-1, 1] },
       { label: '앞의 수 1 크게, 뒤의 수 1 작게', by: [1, -1] },
@@ -39,6 +41,7 @@ const OPS = {
     front: [11, 25],
     back: [1, 10],
     rule: '두 수가 똑같이 커지거나 똑같이 작아지면 뺀 값이 같아요.',
+    example: '15 - 6 = 18 - 9 (앞의 수와 뒤의 수가 똑같이 3만큼 커졌어요)',
     together: [
       { label: '두 수 모두 1 크게', by: [1, 1] },
       { label: '두 수 모두 1 작게', by: [-1, -1] },
@@ -252,9 +255,9 @@ function Bars({ op, sides, sizes }: { op: Op; sides: [Two, Two]; sizes: Two }) {
 const moved = (by: number, end: '고' | '아요') =>
   `${Math.abs(by)}만큼 ${end === '고' ? (by > 0 ? '크고' : '작고') : by > 0 ? '커요' : '작아요'}`;
 
-function Balance() {
-  const [op, setOp] = useState<Op>('+');
-  const [sides, setSides] = useState(OPS['+'].start);
+// The kind of calculation is chosen here and kept by the lab, whose concept card follows it
+function Balance({ op, onOp }: { op: Op; onOp: (op: Op) => void }) {
+  const [sides, setSides] = useState(OPS[op].start);
   const { front, back, together, rule } = OPS[op];
   const [left, right] = sides;
   const size = ([a, b]: Two) => (op === '+' ? a + b : a - b);
@@ -275,7 +278,7 @@ function Balance() {
   return (
     <Section
       title="1. 양쪽의 크기가 같을까요?"
-      intro="수를 바꾸면 저울이 기울어요. 어느 쪽으로도 기울지 않을 때만 등호(=)를 쓸 수 있어요. 크기가 다르면 ≠로 나타냈어요."
+      intro="수를 바꾸면 저울이 기울어요. 어느 쪽으로도 기울지 않을 때만 등호(=)를 쓸 수 있어요. ≠는 양쪽의 크기가 같지 않다는 표시예요."
     >
       <Tabs
         name="계산 고르기"
@@ -285,7 +288,7 @@ function Balance() {
         ]}
         chosen={op}
         onChoose={(id) => {
-          setOp(id);
+          onOp(id);
           setSides(OPS[id].start);
         }}
       />
@@ -361,7 +364,7 @@ function Balance() {
           {gap !== 0
             ? `오른쪽이 ${Math.abs(gap)}만큼 더 ${gap > 0 ? '커서' : '작아서'} 등호를 쓸 수 없어요.`
             : same
-              ? '양쪽의 식이 똑같아요. 위의 단추로 오른쪽의 두 수를 함께 바꿔 보세요.'
+              ? "양쪽의 식이 똑같아요. '오른쪽의 두 수를 함께 바꾸기' 단추를 눌러 보세요."
               : `왼쪽과 비교하면 오른쪽은 앞의 수가 ${moved(right[0] - left[0], '고')}, 뒤의 수${op === '+' ? '는' : '도'} ${moved(right[1] - left[1], '아요')}. ${rule}`}
         </p>
       </div>
@@ -380,8 +383,8 @@ const MAX_STAGE = 6;
 function growth(rule: ShapeRule) {
   const [, second, third] = additions(rule, 3);
   return second === third
-    ? `한 단계마다 ${second}칸씩 늘어나요.`
-    : `둘째에서 ${second}칸, 셋째에서 ${third}칸처럼 늘어나는 칸이 ${third - second}칸씩 많아져요.`;
+    ? `한 단계마다 사각형이 ${second}개씩 늘어나요.`
+    : `늘어나는 수가 ${second}개, ${third}개처럼 한 단계마다 ${third - second}개씩 많아져요.`;
 }
 
 function ShapeStages() {
@@ -396,7 +399,7 @@ function ShapeStages() {
   return (
     <Section
       title="2. 모양이 어떻게 커질까요?"
-      intro="단계를 하나씩 늘려 보세요. 새로 생긴 칸은 노란색으로 나타나고, 식에는 그 수가 하나씩 더해져요."
+      intro="단계를 하나씩 늘려 보세요. 새로 생긴 사각형은 노란색으로 나타나요. 식에는 새로 생긴 사각형의 수가 하나씩 더해져요."
     >
       <div className="space-y-3 tablet:lg:flex tablet:lg:items-center tablet:lg:gap-5 tablet:lg:space-y-0">
         <Tabs name="모양 고르기" tabs={SHAPE_TABS} chosen={shape} onChoose={setShape} />
@@ -420,8 +423,8 @@ function ShapeStages() {
       />
       <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-bold text-slate-700">
         {[
-          ['bg-violet-300', '앞 단계에도 있던 칸'],
-          ['bg-amber-400', '새로 생긴 칸'],
+          ['bg-violet-300', '앞 모양에도 있던 사각형'],
+          ['bg-amber-400', '새로 생긴 사각형'],
         ].map(([color, label]) => (
           <li key={label} className="flex items-center gap-1.5">
             <span className={`h-3.5 w-3.5 border border-slate-600 ${color}`} />
@@ -431,7 +434,7 @@ function ShapeStages() {
       </ul>
 
       <div className="rounded-2xl bg-slate-900 p-4 text-center text-white">
-        <div className="text-xs text-slate-300">{ORDINALS[stage - 1]} 모양의 칸 수</div>
+        <div className="text-xs text-slate-300">{ORDINALS[stage - 1]} 모양의 사각형 수</div>
         <div className="mt-1 text-xl font-black sm:text-2xl">
           {terms.map((n, i) => (
             // The number of new squares has their color
@@ -446,15 +449,15 @@ function ShapeStages() {
         </div>
         <p aria-live="polite" className="mt-2 text-sm leading-relaxed text-slate-200">
           {stage === 1
-            ? `첫째 모양은 ${count}칸이에요. 단계를 늘려 보세요.`
-            : `${josa(ORDINALS[stage - 1], '은')} ${ORDINALS[stage - 2]}보다 ${fresh}칸 많아요. ${growth(rule)}`}
+            ? `첫째 모양은 사각형이 ${count}개예요. 단계를 늘려 보세요.`
+            : `${ORDINALS[stage - 1]} 모양은 ${ORDINALS[stage - 2]} 모양보다 사각형이 ${fresh}개 많아요. ${growth(rule)}`}
           {shape === 'square' &&
             stage > 1 &&
             ` ${stage} × ${stage} = ${josa(count, '으로')}도 구할 수 있어요.`}
         </p>
         {stage < MAX_STAGE && (
           <p className="mt-1 text-sm font-bold text-amber-200">
-            {ORDINALS[stage]}는 몇 칸일까요? 먼저 생각해 보고 단계를 늘려 확인해요.
+            {ORDINALS[stage]} 모양은 사각형이 몇 개일까요? 먼저 생각해 보고 단계를 늘려 확인해요.
           </p>
         )}
       </div>
@@ -462,33 +465,45 @@ function ShapeStages() {
   );
 }
 
-export const RelationsLab: React.FC = () => (
-  <section className="space-y-5 rounded-2xl border border-purple-100 bg-white p-5 shadow-sm sm:p-6">
-    <div className="border-b border-slate-100 pb-4">
-      <h3 className="flex items-center gap-2 text-xl font-bold text-slate-800">
-        <img
-          src={GAME_ASSETS.topicRelations}
-          alt=""
-          className="h-9 w-9 object-contain"
-          draggable={false}
-        />
-        관계와 규칙 실험실
-      </h3>
-      <p className="mt-1 text-sm text-slate-500">
-        저울로 등호의 뜻을 알아보고, 모양이 커지는 규칙을 찾아 식으로 나타내 봐요.
-      </p>
-    </div>
+export const RelationsLab: React.FC = () => {
+  const [op, setOp] = useState<Op>('+');
+  return (
+    <section className="space-y-5 rounded-2xl border border-purple-100 bg-white p-5 shadow-sm sm:p-6">
+      <div className="border-b border-slate-100 pb-4">
+        <h3 className="flex items-center gap-2 text-xl font-bold text-slate-800">
+          <img
+            src={GAME_ASSETS.topicRelations}
+            alt=""
+            className="h-9 w-9 object-contain"
+            draggable={false}
+          />
+          관계와 규칙 실험실
+        </h3>
+        <p className="mt-1 text-sm text-slate-500">
+          저울로 등호의 뜻을 알아보고, 모양이 커지는 규칙을 찾아 식으로 나타내 봐요.
+        </p>
+      </div>
 
-    <LabGuide />
-    <Balance />
-    <ShapeStages />
+      <LabConcept
+        points={[
+          '등호(=)는 왼쪽과 오른쪽의 크기가 같을 때만 쓰는 표시예요.',
+          `${OPS[op].label}에서는 ${OPS[op].rule}`,
+          '규칙은 바로 앞의 것과 비교해서 얼마나 달라졌는지 보면 찾을 수 있어요.',
+        ]}
+        example={OPS[op].example}
+      />
+      <LabGuide />
+      <Balance op={op} onOp={setOp} />
+      <ShapeStages />
 
-    <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-      <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
-      <p>
-        <strong>기억해요:</strong> 등호(=)는 답을 쓰라는 표시가 아니라 왼쪽과 오른쪽의 크기가 같다는
-        표시예요. 규칙을 찾을 때는 바로 앞의 것과 비교해 무엇이 얼마나 달라졌는지 살펴봐요.
-      </p>
-    </div>
-  </section>
-);
+      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
+        <p>
+          <strong>기억해요:</strong> 등호(=) 바로 뒤에 꼭 계산한 답만 오는 것은 아니에요.{' '}
+          <span className="whitespace-nowrap">12 + 8 = 10 + 10처럼</span> 크기가 같은 두 식을 이을
+          수도 있어요. 찾은 규칙이 맞는지는 다음 모양을 먼저 생각해 보고 확인해요.
+        </p>
+      </div>
+    </section>
+  );
+};

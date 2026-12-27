@@ -4,6 +4,7 @@ import type { FigureShape } from '../../types/math';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { FigureDiagram } from '../Quiz/FigureDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 type Vec = [number, number];
@@ -184,7 +185,7 @@ function TurnLine() {
     : degree === 90
       ? [
           '서로 수직이에요',
-          '두 직선이 직각으로 만나요. 직선 나는 직선 가에 대한 수선이고, 직선 가도 직선 나에 대한 수선이에요.',
+          '두 직선이 직각으로 만나요. 이때 한 직선을 다른 직선에 대한 수선이라고 해요. 직선 나는 직선 가에 대한 수선이에요.',
         ]
       : [
           '수직도 평행도 아니에요',
@@ -272,7 +273,7 @@ function MeasureDistance() {
   return (
     <Section
       title="2. 평행선 사이의 거리를 재어 봐요"
-      intro="왼쪽 점선은 두 직선에 수직인 선분이에요. 자리를 옮겨도 길이가 같은지, 오른쪽 점선을 기울이면 길이가 어떻게 되는지 살펴보세요."
+      intro="왼쪽 점선은 두 직선과 직각으로 만나는 수선이에요. 자리를 옮겨도 길이가 같은지, 오른쪽 점선을 기울이면 길이가 어떻게 되는지 살펴보세요."
     >
       <Activity
         resultUnder="picture"
@@ -485,7 +486,7 @@ function QuadProperties() {
         ? [`네 각이 모두 ${degrees(90)}`, `${kind}은 네 각이 모두 직각이에요.`]
         : [
             `${degrees(slant)} + ${degrees(180 - slant)} = 180°`,
-            `마주 보는 각의 크기가 같아서 각 ㄱㄴㄷ과 각 ㄱㄹㄷ은 ${degrees(slant, ',')} 각 ㄴㄱㄹ과 각 ㄴㄷㄹ은 ${degrees(180 - slant, '예요.')} 이웃한 두 각의 크기의 합은 180°\u2060예요.`,
+            `마주 보는 각의 크기가 같아요. 각 ㄱㄴㄷ과 각 ㄱㄹㄷ은 ${degrees(slant, ',')} 각 ㄴㄱㄹ과 각 ㄴㄷㄹ은 ${degrees(180 - slant, '예요.')} 이웃한 두 각의 크기의 합은 180°\u2060예요.`,
           ],
   };
   const cm = (key: 'base' | 'side' | 'top' | 'all', label: string, min: number, max: number) => (
@@ -577,6 +578,15 @@ export const QuadsLab: React.FC = () => (
       </p>
     </div>
 
+    <LabConcept
+      points={[
+        '두 직선이 직각으로 만나면 서로 수직이라고 해요.',
+        '아무리 길게 늘여도 만나지 않는 두 직선은 서로 평행해요.',
+        '사각형은 평행한 변이 몇 쌍인지, 변의 길이와 각이 어떤지에 따라 이름이 달라요.',
+      ]}
+      example="평행한 변이 한 쌍이라도 있으면 사다리꼴, 두 쌍이면 평행사변형이에요."
+    />
+
     <LabGuide />
     <TurnLine />
     <MeasureDistance />
@@ -584,10 +594,11 @@ export const QuadsLab: React.FC = () => (
 
     <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
       <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
+      {/* One slip for each activity, not the ideas of the card above */}
       <p>
-        <strong>기억해요:</strong> 직각으로 만나면 수직, 아무리 늘여도 만나지 않으면 평행이에요.
-        평행선 사이의 거리는 수선의 길이로 재요. 평행사변형과 마름모는 마주 보는 각의 크기가 같고,
-        이웃한 두 각의 크기의 합이 180°예요.
+        <strong>기억해요:</strong> 평행해 보이는 두 직선도 길게 늘였을 때 만나면 평행이 아니에요.
+        평행선 사이의 거리는 비스듬한 선분이 아니라 수선의 길이로 재요. 평행사변형과 마름모에서
+        크기가 같은 각은 마주 보는 각이고, 이웃한 두 각은 크기의 합이 {degrees(180, '예요')}.
       </p>
     </div>
   </section>

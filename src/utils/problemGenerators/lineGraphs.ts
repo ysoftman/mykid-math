@@ -11,6 +11,9 @@ const mark = (text: string, particle: Parameters<typeof josa>[1]) =>
   text.endsWith('g') ? `${text}${particle}` : josa(text, particle);
 const ending = (text: string) => (text.endsWith('g') ? '이에요' : copula(text));
 const is = (text: string) => `${text}${ending(text)}`;
+// "50g이니까", "0.5cm니까", "30이니까"
+const since = (text: number | string) =>
+  `${text}${ending(String(text)) === '이에요' ? '이니까' : '니까'}`;
 
 // How a change is told ("올랐나요", "오른 때") and how two values compare ("더 높습니다", "더 높은 때")
 interface Way {
@@ -341,15 +344,22 @@ function tools(chart: Chart) {
     // The biggest minus the smallest of two values
     gap: (i: number, j: number) => {
       const [low, high] = [values[i], values[j]].sort((a, b) => a - b);
-      return { low, high, diff: tidy(high - low), text: `${high} - ${low} = ${tidy(high - low)}` };
+      const diff = tidy(high - low);
+      // "20 - 18 = 2니까"
+      return { low, high, diff, so: `${high} - ${low} = ${since(diff)}` };
     },
     read: (...points: number[]): Step => [
       '그래프 읽기',
       `${points.map((i) => `${at(i)}의 ${josa(what, '은')} ${amount(values[i])}`).join(', ')}${ending(unit)}.`,
     ],
+    // 4학년 does not divide a decimal, so steps of 0.1 are counted up to 0.5 instead
     cell: [
       '세로 눈금 한 칸의 크기 알아보기',
-      `${from > 0 ? `세로 눈금은 물결선 위의 ${amount(from)}부터 시작해요. ` : ''}세로 눈금 5칸이 ${mark(amount(step * 5), '을')} 나타내므로 한 칸은 ${is(amount(step))}.`,
+      `${from > 0 ? `세로 눈금은 물결선 위의 ${amount(from)}부터 시작해요.\n` : ''}세로 눈금 ${josa(from, '과')} ${tidy(from + step * 5)} 사이가 5칸이에요.\n${
+        step < 1
+          ? `5칸이 ${is(amount(step * 5))}.\n${josa(step, '이')} 5개이면 ${since(tidy(step * 5))} 한 칸은 ${is(amount(step))}.`
+          : `5칸이 ${since(amount(step * 5))} 한 칸은 ${step * 5} ÷ 5 = ${is(amount(step))}.`
+      }`,
     ] as Step,
     shown: `${josa(theme.intro, '을')} 나타낸 꺾은선그래프입니다.`,
     list: labels.map((_, i) => `${at(i)} ${amount(values[i])}`).join(', '),
@@ -394,7 +404,7 @@ const STATEMENTS: { text: string; good: boolean; why: string }[] = [
   {
     text: '조사하지 않은 중간의 값을 짐작할 수 있습니다.',
     good: true,
-    why: '점과 점 사이를 이은 선을 보고 조사하지 않은 중간의 값을 짐작할 수 있어요',
+    why: '점과 점을 이은 선을 보면 중간의 값을 짐작할 수 있어요',
   },
   {
     text: '선이 많이 기울어질수록 변화가 큽니다.',
@@ -419,7 +429,7 @@ const STATEMENTS: { text: string; good: boolean; why: string }[] = [
   {
     text: '필요 없는 부분을 물결선으로 줄이면 변화가 더 잘 보입니다.',
     good: true,
-    why: '필요 없는 부분을 물결선으로 줄이면 눈금 한 칸을 작게 할 수 있어 변화가 더 잘 보여요',
+    why: '물결선으로 줄이면 눈금 한 칸을 작게 할 수 있어서 변화가 잘 보여요',
   },
   {
     text: '자료의 값을 막대의 길이로 나타냅니다.',
@@ -480,8 +490,14 @@ function pickGraph(difficulty: Difficulty) {
   const [time, time2] = shuffle(OVER_TIME);
   const [kind, kind2] = shuffle(BY_KIND);
   const use =
-    '시간에 따른 변화를 알아볼 때에는 꺾은선그래프가, 종류별 수를 비교할 때에는 막대그래프가 알맞아요.';
-  const make = (question: string, choices: string[], right: string, content: string) => {
+    '시간에 따라 변하는 모습을 볼 때에는 꺾은선그래프가 알맞아요.\n종류별로 수를 비교할 때에는 막대그래프가 알맞아요.';
+  const make = (
+    question: string,
+    choices: string[],
+    right: string,
+    content: string,
+    found = '답은',
+  ) => {
     const number = choices.indexOf(right) + 1;
     return {
       subtopic: '막대그래프와 꺾은선그래프 고르기',
@@ -490,7 +506,7 @@ function pickGraph(difficulty: Difficulty) {
       correctAnswer: number,
       explanations: steps(
         ['그래프의 쓰임 떠올리기', use],
-        ['알맞은 번호 찾기', `${number}번은 ${content}`],
+        ['알맞은 번호 찾기', `${number}번은 ${content}\n그래서 ${found} ${number}번이에요.`],
       ),
     };
   };
@@ -501,7 +517,8 @@ function pickGraph(difficulty: Difficulty) {
       '자료에 알맞은 그래프를 골라 짝 지었습니다. 그래프를 알맞지 않게 고른 것은 몇 번인가요?',
       shuffle([wrong, `${kind2} → 막대그래프`, `${time} → 꺾은선그래프`]),
       wrong,
-      '종류별 수를 비교하는 자료이므로 꺾은선그래프가 아니라 막대그래프가 알맞아요.',
+      '종류별로 수를 비교하는 자료예요.\n꺾은선그래프가 아니라 막대그래프가 알맞아요.',
+      '알맞지 않게 고른 것은',
     );
   }
   const line = difficulty === 'easy' || Math.random() < 0.5;
@@ -510,8 +527,8 @@ function pickGraph(difficulty: Difficulty) {
     shuffle(line ? [time, kind, kind2] : [kind, time, time2]),
     line ? time : kind,
     line
-      ? '시간에 따라 변하는 자료이므로 꺾은선그래프로 나타내기에 알맞아요.'
-      : '종류별 수를 비교하는 자료이므로 막대그래프로 나타내기에 알맞아요.',
+      ? '시간에 따라 변하는 자료라서 꺾은선그래프가 알맞아요.\n나머지는 종류별로 수를 비교하는 자료라서 막대그래프가 알맞아요.'
+      : '종류별로 수를 비교하는 자료라서 막대그래프가 알맞아요.\n나머지는 시간에 따라 변하는 자료라서 꺾은선그래프가 알맞아요.',
   );
 }
 
@@ -528,7 +545,10 @@ function features() {
     hint: '꺾은선그래프를 어떻게 그리는지, 선의 기울어진 모양이 무엇을 알려 주는지 떠올려 보세요.',
     correctAnswer: number,
     explanations: steps(
-      ['설명을 하나씩 살펴보기', `${choices.map((s, i) => `${MARKS[i]} ${s.why}`).join('. ')}.`],
+      [
+        '설명을 하나씩 살펴보기',
+        choices.map((s, i) => `${MARKS[i]} ${s.good ? '맞아요' : '틀려요'}. ${s.why}.`).join('\n'),
+      ],
       ['번호 찾기', `${word} 것은 ${number}번이에요.`],
     ),
   };
@@ -574,9 +594,12 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '가로와 세로 살펴보기',
-          `가로는 ${josa(when, '을')}, 세로는 ${josa(what, '을')} 나타내요. 꺾은선은 ${what}의 변화를 나타내요.`,
+          `가로에는 ${josa(when, '이')} 적혀 있고, 세로에는 ${josa(what, '을')} 나타내는 눈금이 있어요.\n그래서 가로는 ${josa(when, '을')}, 세로는 ${josa(what, '을')} 나타내요.\n꺾은선은 ${what}의 변화를 나타내요.`,
         ],
-        ['번호 찾기', `${ask} 나타내는 것은 ${answer}이므로 ${number}번이에요.`],
+        [
+          '번호 찾기',
+          `${ask} 나타내는 것은 ${answer}${copula(answer)}.\n그래서 답은 ${number}번이에요.`,
+        ],
       ),
     };
   }
@@ -596,7 +619,7 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
         ['눈금의 칸 수 세기', `세로 눈금 0과 ${step * 5} 사이는 5칸으로 나누어져 있어요.`],
         [
           '한 칸의 크기 구하기',
-          `${step * 5} ÷ 5 = ${step}이므로 세로 눈금 한 칸은 ${mark(t.amount(step), '을')} 나타내요.`,
+          `5칸이 ${since(t.amount(step * 5))} 한 칸은 ${step * 5} ÷ 5 = ${is(t.amount(step))}.`,
         ],
       ),
     };
@@ -606,16 +629,31 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
     const chart = makeChart(fromZero);
     const t = tools(chart);
     const i = pickOne(POINTS);
+    const { step } = chart;
+    const value = chart.values[i];
+    // Counted from the nearest number below the point, as every 5th line has one
+    const extra = chart.cells[i] % 5;
+    const below = value - extra * step;
+    const found = `${t.at(i)}의 점은 세로 눈금 ${below}에서 ${extra}칸 위에 있어요.`;
+    const worth = `한 칸이 ${since(t.amount(step))} ${extra}칸은`;
+    // One square, or squares of 1, need no multiplication
+    const plain = step === 1 || extra === 1;
     return {
       ...base,
       subtopic: '꺾은선그래프에서 값 읽기',
       question: `${t.shown} ${t.at(i)}의 ${josa(chart.theme.what, '은')} 몇 ${chart.theme.unit}인가요?`,
       visual: t.visual(),
       hint: `가로에서 ${josa(chart.theme.labels[i], '을')} 찾아 위로 올라가 점을 찾고, 그 점의 세로 눈금을 읽어요.`,
-      correctAnswer: chart.values[i],
+      correctAnswer: value,
       explanations: steps(t.cell, [
         '점의 높이 읽기',
-        `${t.at(i)}의 점은 세로 눈금 0에서 위로 ${chart.cells[i]}칸인 곳에 있으므로 ${is(t.amount(chart.values[i]))}.`,
+        extra === 0
+          ? `${t.at(i)}의 점은 세로 눈금 ${below}에 있어요.\n그래서 ${is(t.amount(value))}.`
+          : below === 0
+            ? `${found}\n${worth} ${plain ? '' : `${extra} × ${step} = `}${is(t.amount(value))}.`
+            : plain
+              ? `${found}\n한 칸이 ${is(t.amount(step))}.\n${below} + ${extra * step} = ${since(value)} ${is(t.amount(value))}.`
+              : `${found}\n${worth} ${extra} × ${step} = ${is(t.amount(extra * step))}.\n${below} + ${extra * step} = ${since(value)} ${is(t.amount(value))}.`,
       ]),
     };
   }
@@ -650,17 +688,17 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
     const { what, unit } = chart.theme;
     const t = tools(chart);
     const { did } = t.wayOf(chart.changes[i]);
-    const { diff, text } = t.gap(i, i + 1);
+    const { diff, so } = t.gap(i, i + 1);
     return {
       ...base,
       subtopic: '두 점 사이에 변한 양',
       question: `${t.shown} ${t.at(i)}부터 ${t.at(i + 1)}까지 ${josa(what, '은')} 몇 ${unit} ${did}나요?`,
       visual: t.visual(),
-      hint: '두 점의 세로 눈금을 각각 읽고 큰 값에서 작은 값을 빼요.',
+      hint: '두 때의 점을 각각 찾아 세로 눈금을 읽어 보세요. 그다음 두 값이 얼마나 차이 나는지 알아보세요.',
       correctAnswer: diff,
       explanations: steps(t.read(i, i + 1), [
         '변한 양 구하기',
-        `${text}이므로 ${t.amount(diff)} ${did}어요.`,
+        `큰 값에서 작은 값을 빼요.\n${so} ${t.amount(diff)} ${did}어요.`,
       ]),
     };
   }
@@ -685,12 +723,12 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
         [
           '선의 기울어진 정도 살펴보기',
           flat
-            ? '변화가 없으면 두 점의 높이가 같아서 선이 기울어지지 않아요.'
-            : '선이 많이 기울어질수록 변화가 커요.',
+            ? '변화가 없으면 두 점의 높이가 같아요.\n그래서 선이 기울어지지 않아요.'
+            : '선이 많이 기울어질수록 변화가 커요.\n가장 많이 기울어진 선을 찾아요.',
         ],
         [
           '변한 양 비교하기',
-          `${PARTS.map((k) => `${MARKS[k]} ${sizes[k] ? t.amount(t.gap(k, k + 1).diff) : '변화 없음'}`).join(', ')}이므로 변화가 ${flat ? '없는' : '가장 큰'} 때는 ${i + 1}번이에요.`,
+          `사이마다 변한 양을 구해 봐요.\n${PARTS.map((k) => `${MARKS[k]} ${sizes[k] ? t.amount(t.gap(k, k + 1).diff) : '변화 없음'}`).join(', ')}\n변화가 ${flat ? '없는' : '가장 큰'} 때는 ${i + 1}번이에요.`,
         ],
       ),
     };
@@ -716,7 +754,10 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
     const sizes = chart.changes.map((c) => c * sign);
     const i = sizes.indexOf(Math.max(...sizes));
     const { did, that } = t.wayOf(sign);
-    const { diff, text } = t.gap(i, i + 1);
+    const { diff, so } = t.gap(i, i + 1);
+    // A steeper part that goes the other way is the trap of the hard graphs
+    const trap = sizes.indexOf(Math.min(...sizes));
+    const [up, down] = sign > 0 ? ['위', '아래'] : ['아래', '위'];
     return {
       ...base,
       subtopic: '가장 많이 변한 때의 변한 양',
@@ -727,10 +768,14 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '가장 많이 기울어진 곳 찾기',
-          `선이 오른쪽 ${sign > 0 ? '위' : '아래'}로 가장 많이 기울어진 곳은 ${is(t.between(i))}.`,
+          `선이 오른쪽 ${up}로 가장 많이 기울어진 곳은 ${is(t.between(i))}.${
+            -sizes[trap] > sizes[i]
+              ? `\n${t.between(trap)}는 더 많이 기울어졌어요.\n하지만 오른쪽 ${down}로 ${sign > 0 ? '내려간' : '올라간'} 곳이라서 답이 아니에요.`
+              : ''
+          }`,
         ],
         t.read(i, i + 1),
-        ['변한 양 구하기', `${text}이므로 ${t.amount(diff)} ${did}어요.`],
+        ['변한 양 구하기', `큰 값에서 작은 값을 빼요.\n${so} ${t.amount(diff)} ${did}어요.`],
       ),
     };
   }
@@ -739,17 +784,17 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
     const chart = makeChart(whole, ({ cells }) => Math.abs(cells[4] - cells[0]) > 1);
     const { what, unit } = chart.theme;
     const t = tools(chart);
-    const { diff, text } = t.gap(0, 4);
+    const { diff, so } = t.gap(0, 4);
     return {
       ...base,
       subtopic: '처음과 마지막의 차',
       question: `${t.shown} ${josa(t.at(0), '과')} ${t.at(4)}의 ${what}의 차는 몇 ${unit}인가요?`,
       visual: t.visual(),
-      hint: '첫 번째 점과 마지막 점의 세로 눈금을 읽고 큰 값에서 작은 값을 빼요.',
+      hint: '맨 왼쪽 점과 맨 오른쪽 점의 세로 눈금을 각각 읽어 보세요. 그다음 두 값이 얼마나 차이 나는지 알아보세요.',
       correctAnswer: diff,
       explanations: steps(t.cell, t.read(0, 4), [
         '차 구하기',
-        `${text}이므로 차는 ${is(t.amount(diff))}.`,
+        `큰 값에서 작은 값을 빼요.\n${so} 차는 ${is(t.amount(diff))}.`,
       ]),
     };
   }
@@ -775,19 +820,19 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
       subtopic: '조사하지 않은 값 짐작하기',
       question: `${t.shown} ${between[i]}의 ${josa(what, '을')} ${josa(t.at(i), '과')} ${t.at(i + 1)}의 ${what}의 한가운데 값으로 짐작하면 몇 ${unit}인가요?`,
       visual: t.visual(),
-      hint: '두 점의 값을 읽고, 두 값의 차의 반만큼 작은 값에서 올라가 보세요.',
+      hint: '한가운데 값은 두 값에서 똑같이 떨어져 있어요. 먼저 두 점의 값을 읽고 두 값의 차를 구해 보세요.',
       correctAnswer: answer,
       explanations: steps(
         t.read(i, i + 1),
         [
           '차의 반 구하기',
           chart.step < 1
-            ? `두 점은 세로 눈금 ${squares}칸만큼 차이가 나고, ${squares}칸의 반은 ${squares / 2}칸이에요. ${squares / 2}칸은 ${is(t.amount(half))}.`
-            : `두 값의 차는 ${high} - ${low} = ${diff}, 차의 반은 ${diff} ÷ 2 = ${half}${copula(half)}.`,
+            ? `두 점은 세로 눈금 ${squares}칸만큼 차이가 나요.\n${squares}칸의 반은 ${squares / 2}칸이에요.\n한 칸이 ${since(t.amount(chart.step))} ${squares / 2}칸은 ${is(t.amount(half))}.`
+            : `두 값의 차는 ${high} - ${low} = ${diff}${copula(diff)}.\n한가운데까지는 차의 반인 ${diff} ÷ 2 = ${half}만큼이에요.`,
         ],
         [
           '한가운데 값 구하기',
-          `${low} + ${half} = ${answer}이므로 ${between[i]}의 ${josa(what, '은')} ${mark(t.amount(answer), '으로')} 짐작할 수 있어요.`,
+          `작은 값에 차의 반을 더해요.\n${low} + ${half} = ${answer}${copula(answer)}.\n${between[i]}의 ${josa(what, '은')} ${mark(t.amount(answer), '으로')} 짐작할 수 있어요.`,
         ],
       ),
     };
@@ -815,15 +860,15 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
         t.cell,
         from > 0 && [
           '시작하는 눈금과의 차 구하기',
-          `${value} - ${from} = ${above}이므로 ${t.amount(from)}보다 ${t.amount(above)}만큼 위에 있어요.`,
+          `${value} - ${from} = ${since(above)} ${t.amount(from)}보다 ${t.amount(above)} 위에 찍어야 해요.`,
         ],
         [
           '칸 수 구하기',
           step < 1
-            ? `${josa(above, '은')} 0.1이 ${count}개인 수이므로 위로 ${count}칸인 곳에 찍어요.`
+            ? `한 칸이 ${since(t.amount(step))} ${step}이 몇 개인지 세어 봐요.\n${josa(above, '은')} ${step}이 ${count}개인 수라서 위로 ${count}칸인 곳에 찍어요.`
             : step === 1
-              ? `한 칸이 ${t.amount(1)}이므로 위로 ${count}칸인 곳에 찍어요.`
-              : `${above} ÷ ${step} = ${count}이므로 위로 ${count}칸인 곳에 찍어요.`,
+              ? `한 칸이 ${since(t.amount(1))} ${mark(t.amount(above), '은')} ${count}칸이에요.\n그래서 위로 ${count}칸인 곳에 찍어요.`
+              : `${mark(t.amount(above), '은')} ${t.amount(step)}씩 몇 칸인지 나눗셈으로 구해요.\n${above} ÷ ${step} = ${since(count)} 위로 ${count}칸인 곳에 찍어요.`,
         ],
       ),
     };
@@ -857,7 +902,7 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
         ['가장 작은 값 찾기', `가장 작은 값은 ${is(least)}.`],
         [
           '값이 없는 부분 찾기',
-          `${range(0, from)}에는 자료의 값이 없으므로 물결선으로 줄여도 돼요. 답은 ${number}번이에요.`,
+          `${range(0, from)}에는 자료의 값이 하나도 없어요.\n나머지 두 부분에는 가장 작은 값 ${mark(least, '이')} 들어 있어서 줄일 수 없어요.\n물결선으로 줄여도 되는 부분은 ${number}번이에요.`,
         ],
       ),
     };
@@ -895,10 +940,13 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
           [
             '한 번에 변한 양 구하기',
             chart.step < 1
-              ? `두 점은 세로 눈금 ${squares}칸만큼 차이가 나고, ${squares}칸의 반은 ${squares / 2}칸이에요. ${squares / 2}칸은 ${is(t.amount(half))}.`
-              : `두 값의 차는 ${high} - ${low} = ${diff}, 한 번에 변한 양은 ${diff} ÷ 2 = ${half}${copula(half)}.`,
+              ? `두 점은 세로 눈금 ${squares}칸만큼 차이가 나요.\n똑같이 두 번 변했으니까 한 번에 ${squares / 2}칸씩 변했어요.\n한 칸이 ${since(t.amount(chart.step))} ${squares / 2}칸은 ${is(t.amount(half))}.`
+              : `두 값의 차는 ${high} - ${low} = ${diff}${copula(diff)}.\n똑같이 두 번 변했으니까 한 번에 ${diff} ÷ 2 = ${half}씩 변했어요.`,
           ],
-          ['지워진 값 구하기', `${low} + ${half} = ${value}이므로 ${is(t.amount(value))}.`],
+          [
+            '지워진 값 구하기',
+            `작은 값에 한 번에 변한 양을 더해요.\n${low} + ${half} = ${since(value)} ${t.at(i)}의 ${josa(what, '은')} ${is(t.amount(value))}.`,
+          ],
         ),
       };
     }
@@ -913,7 +961,7 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
       correctAnswer: value,
       explanations: steps(t.cell, t.read(ref), [
         '지워진 값 구하기',
-        `${chart.values[ref]} ${more ? '+' : '-'} ${diff} = ${value}이므로 ${is(t.amount(value))}.`,
+        `${t.at(ref)}보다 ${t.amount(diff)} 더 ${t.wayOf(more ? 1 : -1).adj} 값을 구해요.\n${chart.values[ref]} ${more ? '+' : '-'} ${diff} = ${since(value)} ${t.at(i)}의 ${josa(what, '은')} ${is(t.amount(value))}.`,
       ]),
     };
   }
@@ -936,7 +984,7 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
     );
     const { unit } = chart.theme;
     const t = tools(chart);
-    const { diff, text } = t.gap(i, i + 1);
+    const { diff, so } = t.gap(i, i + 1);
     const count = diff / after;
     return {
       ...base,
@@ -947,10 +995,14 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
       correctAnswer: count,
       explanations: steps(
         t.read(i, i + 1),
-        ['두 값의 차 구하기', `${text}이므로 차는 ${is(`${diff}${unit}`)}.`],
+        ['두 값의 차 구하기', `큰 값에서 작은 값을 빼요.\n${so} 차는 ${is(`${diff}${unit}`)}.`],
         [
           '새 눈금의 칸 수 구하기',
-          `한 칸이 ${mark(t.amount(after), '을')} 나타내면 ${diff} ÷ ${after} = ${count}이므로 ${count}칸만큼 차이가 나요.`,
+          `눈금을 바꾸어도 두 값의 차 ${mark(`${diff}${unit}`, '은')} 그대로예요.\n${
+            after === 1
+              ? `한 칸이 ${mark(t.amount(1), '이')} 되면 ${mark(`${diff}${unit}`, '은')} ${count}칸이에요.\n그래서`
+              : `한 칸이 ${mark(t.amount(after), '이')} 되면 ${diff} ÷ ${after} = ${since(count)}`
+          } ${count}칸만큼 차이가 나요.`,
         ],
       ),
     };
@@ -979,7 +1031,7 @@ export function generateLineGraphsProblem(difficulty: Difficulty): Problem {
       t.read(ref),
       [
         '찾는 값 구하기',
-        `${chart.values[ref]} ${more ? '+' : '-'} ${diff} = ${chart.values[i]}이므로 ${value}인 때를 찾아요.`,
+        `${t.at(ref)}보다 ${t.amount(diff)} 더 ${t.wayOf(more ? 1 : -1).adj} 값을 구해요.\n${chart.values[ref]} ${more ? '+' : '-'} ${diff} = ${since(chart.values[i])} ${value}인 때를 찾아요.`,
       ],
       ['그래프에서 찾기', `세로 눈금이 ${value}인 점을 찾아 아래로 내려가면 ${is(t.at(i))}.`],
     ),
