@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { type ComponentProps, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { FigureShape, TopicId } from '../../types/math';
-import { generateProblem } from '../../utils/problemGenerators';
+import { generateProblemStrict as generateProblem } from '../../utils/problemGenerators';
 import { triangleOf } from '../Lab/TrianglesLab';
 import { FigureDiagram } from './FigureDiagram';
 

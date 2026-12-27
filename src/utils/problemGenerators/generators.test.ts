@@ -3,7 +3,8 @@ import type { Difficulty, TopicId } from '../../types/math';
 import { checkAnswer, formatAnswer } from '../answer';
 import { gcd, josa } from '../mathHelpers';
 import { KID_CALL } from '../profile';
-import { generateProblem, TOPICS } from '.';
+// The strict one: generateProblem draws again when a generator throws, which would hide it here
+import { generateProblemStrict as generateProblem, TOPICS } from '.';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Difficulty, TopicId } from '../types/math';
-import { generateProblem, TOPICS } from '../utils/problemGenerators';
+import { generateProblemStrict as generateProblem, TOPICS } from '../utils/problemGenerators';
 import { MathText } from './MathText';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];

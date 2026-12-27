@@ -409,7 +409,29 @@ const recentKey = ({ topicId, question, correctAnswer, visual }: Problem) =>
     return key === 'points' ? value.length : key === 'lines' ? undefined : value;
   });
 
+// A generator that throws on a rare branch usually gives a problem on the next draw, so the quiz goes on.
+// Each failure is logged, and the last one is thrown when every draw fails.
+export function drawAgainOnThrow<T>(draw: () => T, redraws = 5): T {
+  for (let failures = 1; ; failures++) {
+    try {
+      return draw();
+    } catch (error) {
+      if (failures > redraws) throw error;
+      console.error(`A problem generator threw, drawing again (${failures}/${redraws})`, error);
+    }
+  }
+}
+
 export function generateProblem(topicId: TopicId, difficulty: Difficulty = 'medium'): Problem {
+  return drawAgainOnThrow(() => generateProblemStrict(topicId, difficulty));
+}
+
+// Throws as soon as a generator does. Tests draw with this one, so that drawing again cannot hide a
+// generator that throws once in a while.
+export function generateProblemStrict(
+  topicId: TopicId,
+  difficulty: Difficulty = 'medium',
+): Problem {
   let problem = generateFreshProblem(topicId, difficulty);
   for (let i = 0; i < 20 && recentQuestions.includes(recentKey(problem)); i++) {
     problem = generateFreshProblem(topicId, difficulty);
