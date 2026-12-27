@@ -251,6 +251,7 @@ export const App: React.FC = () => {
               onClose={() => setCurrentTab('roadmap')}
               onRefreshStats={refreshStats}
               onReward={setReward}
+              getScreenBottom={getScreenBottom}
             />
           )}
 
