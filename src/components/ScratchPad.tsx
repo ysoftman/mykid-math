@@ -78,9 +78,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      sound.playSwish();
-      onClose();
+      if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -145,7 +143,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
 
   return (
     <div
-      className={`${isOpen ? 'flex' : 'hidden'} fixed inset-0 sm:inset-auto sm:inset-x-0 sm:mx-auto sm:bottom-6 sm:w-[calc(min(100%,64rem)-3rem)] lg:w-[calc(min(100%,64rem)-4rem)] sm:h-[420px] tablet:h-[min(420px,44dvh)] sm:max-h-[calc(100dvh-3rem)] bg-white rounded-2xl shadow-2xl border-2 border-indigo-200 z-50 flex-col overflow-hidden animate-in fade-in zoom-in-95`}
+      className={`${isOpen ? 'flex' : 'hidden'} fixed inset-0 sm:inset-auto sm:inset-x-0 sm:mx-auto sm:bottom-6 sm:w-[calc(min(100%,64rem)-3rem)] lg:w-[calc(min(100%,64rem)-4rem)] sm:h-[420px] tablet:h-[min(420px,44dvh)] sm:max-h-[calc(100dvh-3rem)] bg-white rounded-2xl shadow-2xl border-2 border-indigo-200 z-45 flex-col overflow-hidden animate-in fade-in zoom-in-95`}
     >
       {/* Header */}
       <div className="bg-indigo-600 text-white px-4 py-3 flex items-center justify-between select-none">
@@ -161,10 +159,7 @@ export const ScratchPad: React.FC<ScratchPadProps> = ({ isOpen, onClose }) => {
             모두 지우기
           </button>
           <button
-            onClick={() => {
-              sound.playSwish();
-              onClose();
-            }}
+            onClick={onClose}
             aria-label="연습장 닫기"
             className="w-8 h-8 tablet:w-11 rounded-xl bg-indigo-700 hover:bg-indigo-800 flex items-center justify-center font-bold text-sm"
           >

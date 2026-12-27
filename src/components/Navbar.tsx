@@ -27,7 +27,8 @@ interface NavbarProps {
   currentTab: Tab;
   onTabChange: (tab: Tab) => void;
   stats: UserStats;
-  onOpenScratchPad: () => void;
+  isScratchPadOpen: boolean;
+  onToggleScratchPad: () => void;
   wrongCount: number;
 }
 
@@ -35,7 +36,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentTab,
   onTabChange,
   stats,
-  onOpenScratchPad,
+  isScratchPadOpen,
+  onToggleScratchPad,
   wrongCount,
 }) => {
   const [soundOn, setSoundOn] = useState<boolean>(sound.isEnabled());
@@ -150,10 +152,15 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center gap-2">
           {/* Scratchpad Button */}
           <button
-            onClick={() => onOpenScratchPad()}
-            title="수학 연습장 / 칠판 열기"
-            aria-label="연습장"
-            className="flex items-center gap-1 whitespace-nowrap text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl transition-colors border border-slate-200"
+            onClick={onToggleScratchPad}
+            title={isScratchPadOpen ? '연습장 닫기' : '연습장 열기'}
+            aria-label={isScratchPadOpen ? '연습장 닫기' : '연습장 열기'}
+            aria-expanded={isScratchPadOpen}
+            className={`flex items-center gap-1 whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-xl transition-colors border ${
+              isScratchPadOpen
+                ? 'text-indigo-700 bg-indigo-100 hover:bg-indigo-200 border-indigo-300'
+                : 'text-slate-700 bg-slate-100 hover:bg-slate-200 border-slate-200'
+            }`}
           >
             <GameIcon name="uiPencil" />
             <span className="hidden sm:inline tablet:lg:max-xl:hidden">연습장</span>

@@ -58,14 +58,16 @@ const QUESTION_GAP = 12;
 interface QuizRunnerProps {
   topicId: TopicId;
   onStatsUpdated: () => void;
-  onOpenScratchPad: () => void;
+  isScratchPadOpen: boolean;
+  onToggleScratchPad: () => void;
   onReward: (r: RewardResult) => void;
 }
 
 export const QuizRunner: React.FC<QuizRunnerProps> = ({
   topicId,
   onStatsUpdated,
-  onOpenScratchPad,
+  isScratchPadOpen,
+  onToggleScratchPad,
   onReward,
 }) => {
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
@@ -248,11 +250,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
           </button>
 
           <button
-            onClick={() => onOpenScratchPad()}
+            onClick={onToggleScratchPad}
+            aria-expanded={isScratchPadOpen}
             className="flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-xl transition-colors border border-indigo-200"
           >
             <GameIcon name="uiPencil" />
-            <span>연습장 열기</span>
+            <span>{isScratchPadOpen ? '연습장 닫기' : '연습장 열기'}</span>
           </button>
 
           {/* Difficulty selector */}

@@ -40,9 +40,11 @@ import { ReviewNote } from './components/Review/ReviewNote';
 import { RewardModal } from './components/RewardModal';
 import { Roadmap } from './components/Roadmap';
 import { ScratchPad } from './components/ScratchPad';
+import { ScratchPadToggle } from './components/ScratchPadToggle';
 import { Shop } from './components/Shop';
 import { TopicBar } from './components/TopicBar';
 import type { TopicId, UserStats } from './types/math';
+import { sound } from './utils/audio';
 import { DEFAULT_TOPIC_ID } from './utils/problemGenerators';
 import { getStats, getWrongNotes, type RewardResult } from './utils/storage';
 
@@ -70,6 +72,16 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('storage', handleStorage);
   }, [refreshStats]);
 
+  // Closing swishes whichever control did it; opening is silent
+  const closeScratchPad = useCallback(() => {
+    sound.playSwish();
+    setIsScratchPadOpen(false);
+  }, []);
+  const toggleScratchPad = () => {
+    if (isScratchPadOpen) closeScratchPad();
+    else setIsScratchPadOpen(true);
+  };
+
   const handleSelectTopicFromRoadmap = (topicId: TopicId) => {
     setSelectedTopicId(topicId);
     setCurrentTab('lab'); // First guide to interactive lab, or user can jump to quiz
@@ -82,14 +94,16 @@ export const App: React.FC = () => {
         currentTab={currentTab}
         onTabChange={setCurrentTab}
         stats={stats}
-        onOpenScratchPad={() => setIsScratchPadOpen((open) => !open)}
+        isScratchPadOpen={isScratchPadOpen}
+        onToggleScratchPad={toggleScratchPad}
         wrongCount={wrongNotesCount}
       />
 
       {/* Main Content Area */}
       <main
-        // Room to scroll the problem up from behind the pad, which lies over the lower half
-        className={`flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6 ${isScratchPadOpen ? 'sm:pb-[480px] lg:pb-[480px]' : ''}`}
+        // Room to scroll the end of the page up from behind the pad button, which is clear of the page from xl
+        // up, or the problem up from behind the open pad, which lies over the lower half
+        className={`flex-1 max-w-5xl w-full mx-auto px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8 space-y-6 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] ${isScratchPadOpen ? 'sm:pb-[480px]' : 'xl:pb-8'}`}
       >
         {(currentTab === 'lab' || currentTab === 'quiz') && (
           <TopicBar
@@ -156,7 +170,8 @@ export const App: React.FC = () => {
             topicId={selectedTopicId}
             onStatsUpdated={refreshStats}
             onReward={setReward}
-            onOpenScratchPad={() => setIsScratchPadOpen((open) => !open)}
+            isScratchPadOpen={isScratchPadOpen}
+            onToggleScratchPad={toggleScratchPad}
           />
         )}
 
@@ -182,7 +197,8 @@ export const App: React.FC = () => {
       </main>
 
       {/* Floating ScratchPad Modal */}
-      <ScratchPad isOpen={isScratchPadOpen} onClose={() => setIsScratchPadOpen(false)} />
+      <ScratchPad isOpen={isScratchPadOpen} onClose={closeScratchPad} />
+      <ScratchPadToggle isOpen={isScratchPadOpen} onToggle={toggleScratchPad} />
 
       <RewardModal reward={reward} onClose={() => setReward(null)} />
     </div>
