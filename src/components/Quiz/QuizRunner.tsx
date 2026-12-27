@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Difficulty, Problem, TopicId } from '../../types/math';
 import {
@@ -14,6 +14,13 @@ import { sound } from '../../utils/audio';
 import confetti from '../../utils/confetti';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { generateProblem } from '../../utils/problemGenerators';
+import {
+  EDGE_GAP,
+  hiddenBelow,
+  menuBottom,
+  type ScreenBottom,
+  viewportBottom,
+} from '../../utils/screenBottom';
 import {
   addWrongNote,
   consumePowerUp,
@@ -54,8 +61,107 @@ const STACKED = 'tablet:lg:flex-col tablet:lg:items-stretch tablet:lg:gap-4';
 // Presses closer together than this count as one, like a double click
 const DOUBLE_PRESS_MS = 500;
 
-// Space left between the menu and a question brought out from behind it
-const QUESTION_GAP = 12;
+const NEXT_BUTTON =
+  'w-full sm:w-auto whitespace-nowrap px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all text-base flex items-center justify-center gap-2';
+
+interface ResultBannerProps {
+  problem: Problem;
+  // What was marked, as "3", "0.5" or "3/10"
+  typedAnswer: string;
+  isCorrect: boolean;
+  comboBonus: boolean;
+  boostBonus: boolean;
+  showSolution: boolean;
+  onToggleSolution: () => void;
+  ref?: React.Ref<HTMLDivElement>;
+}
+
+// What the marking found. After a miss the typed answer stands beside the right one, in the largest letters
+// here, because that pair is the first thing to look for.
+export const ResultBanner: React.FC<ResultBannerProps> = ({
+  problem,
+  typedAnswer,
+  isCorrect,
+  comboBonus,
+  boostBonus,
+  showSolution,
+  onToggleSolution,
+  ref,
+}) => (
+  <div
+    ref={ref}
+    role="status"
+    className={`flex flex-wrap items-center gap-x-4 gap-y-2 p-4 rounded-2xl animate-in fade-in ${
+      isCorrect
+        ? 'bg-emerald-50 border border-emerald-200 text-emerald-900'
+        : 'bg-rose-50 border border-rose-200 text-rose-900'
+    }`}
+  >
+    <div className="flex items-center gap-3">
+      <GameIcon name={isCorrect ? 'uiCheer' : 'uiBulb'} className="h-10 w-10" />
+      <div>
+        <div className="font-extrabold text-base">
+          {isCorrect ? (
+            <>
+              정답입니다! 참 잘했어요!{' '}
+              <span className="whitespace-nowrap">
+                (+2 <GameIcon name="uiStar" />)
+              </span>
+            </>
+          ) : (
+            '아쉬워요! 풀이를 보고 다시 원리를 익혀볼까요?'
+          )}
+        </div>
+        {comboBonus && (
+          <div className="text-sm font-bold text-amber-800 mt-0.5">
+            <GameIcon name="uiFire" className="h-4 w-4" /> +1 콤보 보너스{' '}
+            <GameIcon name="uiStar" className="h-4 w-4" />
+          </div>
+        )}
+        {boostBonus && (
+          <div className="text-sm font-bold text-amber-800 mt-0.5">
+            <GameIcon name="uiBolt" className="h-4 w-4" /> +{XP_BOOST_STARS} 부스터 보너스{' '}
+            <GameIcon name="uiStar" className="h-4 w-4" />
+          </div>
+        )}
+      </div>
+    </div>
+
+    {/* The answers keep their button beside them, so the banner is two rows at most in the narrow column
+        beside a picture and one row where there is room */}
+    <div className="flex flex-auto items-center gap-3">
+      <div className="flex flex-1 flex-wrap items-center gap-x-2 text-sm font-bold">
+        {!isCorrect && (
+          <span className="whitespace-nowrap">
+            내 답{' '}
+            <strong className="text-lg font-extrabold">
+              <MathText text={typedAnswer} />
+            </strong>
+          </span>
+        )}
+        <span className="whitespace-nowrap">
+          {!isCorrect && <span aria-hidden>→ </span>}
+          정답{' '}
+          <strong className="rounded-lg border border-current/20 bg-white px-1.5 py-0.5 text-lg font-extrabold">
+            <MathText text={formatAnswer(problem)} />
+          </strong>
+        </span>
+      </div>
+
+      <button
+        type="button"
+        onClick={onToggleSolution}
+        className={`shrink-0 text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors ${
+          isCorrect
+            ? 'bg-emerald-100 border-emerald-300 text-emerald-800 hover:bg-emerald-200'
+            : 'bg-rose-100 border-rose-300 text-rose-800 hover:bg-rose-200'
+        }`}
+      >
+        {showSolution ? '풀이 접기' : '상세 풀이 보기'}
+      </button>
+    </div>
+  </div>
+);
 
 interface QuizRunnerProps {
   topicId: TopicId;
@@ -66,6 +172,7 @@ interface QuizRunnerProps {
   // False while another tab shows. The quiz stays in the page then, hidden, so that the problem, the typed
   // answer and the combo are still there on the way back from the lab.
   isActive?: boolean;
+  getScreenBottom?: ScreenBottom;
 }
 
 export const QuizRunner: React.FC<QuizRunnerProps> = ({
@@ -75,6 +182,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   onToggleScratchPad,
   onReward,
   isActive = true,
+  getScreenBottom = viewportBottom,
 }) => {
   const [difficulty, setDifficulty] = useState<Difficulty>(
     () => getLastChoice().difficulty ?? 'medium',
@@ -99,7 +207,10 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const questionRef = useRef<HTMLHeadingElement>(null);
   const answerBoxRef = useRef<HTMLDivElement>(null);
   const nextButtonRef = useRef<HTMLButtonElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const hintRef = useRef<HTMLDivElement>(null);
   const lastPressRef = useRef(0);
+  const answerId = useId();
 
   // Boosters can be bought or used up on another tab while this one is hidden
   const [wasActive, setWasActive] = useState(isActive);
@@ -108,10 +219,30 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     if (isActive) setBoost(readBoost());
   }
 
-  // Grading disables the answer box, which drops the keyboard focus, so hand it to the next step
   useEffect(() => {
-    if (isAnswered) nextButtonRef.current?.focus();
-  }, [isAnswered]);
+    if (!isAnswered) return;
+    // Grading disables the answer box, which drops the keyboard focus, so hand it to the next step
+    nextButtonRef.current?.focus();
+
+    // The result and the solution come in below the answer, mostly below the screen. The question goes up
+    // to the menu to make the most room for them. Where even the result does not fit then, as above the
+    // open pad, the result comes before the question.
+    const question = questionRef.current?.getBoundingClientRect();
+    const menu = menuBottom();
+    if (!question?.height || menu === undefined) return;
+    const top = Math.max(
+      question.top - menu - EDGE_GAP,
+      hiddenBelow(resultRef.current, getScreenBottom),
+    );
+    if (top > 0) window.scrollBy({ top });
+  }, [isAnswered, getScreenBottom]);
+
+  // A hint opens below its button, which is often the last thing on the screen
+  useEffect(() => {
+    if (!showHint) return;
+    const top = hiddenBelow(hintRef.current, getScreenBottom);
+    if (top > 0) window.scrollBy({ top });
+  }, [showHint, getScreenBottom]);
 
   const handleUseBooster = () => {
     if (consumePowerUp('xp_booster')) {
@@ -155,20 +286,40 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   // The page stays where the last answer was, which can leave the new question behind the sticky menu
   const showQuestion = () => {
     const top = questionRef.current?.getBoundingClientRect().top;
-    const menuBottom = document.querySelector('header')?.getBoundingClientRect().bottom;
-    if (top === undefined || menuBottom === undefined || top >= menuBottom) return;
-    window.scrollBy({ top: top - menuBottom - QUESTION_GAP });
+    const menu = menuBottom();
+    if (top === undefined || menu === undefined || top >= menu) return;
+    window.scrollBy({ top: top - menu - EDGE_GAP });
   };
+
+  const handleNext = (e: React.MouseEvent) => {
+    // The first of these buttons takes the place of the check button, so a double press there lands here
+    // and would skip the result. detail is 0 for a key press, which is never such a press.
+    const isDoublePress = e.timeStamp - lastPressRef.current < DOUBLE_PRESS_MS;
+    lastPressRef.current = e.timeStamp;
+    if (isDoublePress && e.detail !== 0) return;
+    flushSync(loadNewProblem);
+    // A tap keeps the focus here so the phone keyboard stays closed
+    if (e.detail === 0) answerBoxRef.current?.querySelector('input')?.focus();
+    // A picture can take two frames to get its height
+    requestAnimationFrame(() => requestAnimationFrame(showQuestion));
+  };
+
+  // A held Enter must not skip past the result
+  const ignoreRepeat = (e: React.KeyboardEvent) => {
+    if (e.repeat) e.preventDefault();
+  };
+
+  // What is in the answer box. The box is locked once marked, so this is also what was marked.
+  const userAnsStr =
+    problem.answerType !== 'fraction'
+      ? numAnswer
+      : fracDen.trim()
+        ? `${fracNum}/${fracDen}`
+        : fracNum;
 
   const handleCheckAnswer = () => {
     if (isAnswered) return;
 
-    const userAnsStr =
-      problem.answerType !== 'fraction'
-        ? numAnswer
-        : fracDen.trim()
-          ? `${fracNum}/${fracDen}`
-          : fracNum;
     const result = checkAnswer(problem, userAnsStr);
     if (result === 'empty') {
       sound.playNotice();
@@ -352,7 +503,13 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               onKeyDown={handleAnswerKeyDown}
               className="flex flex-col items-start gap-2 w-full sm:w-auto"
             >
-              <label className="text-xs font-bold text-slate-600">내 답안:</label>
+              {problem.answerType === 'fraction' ? (
+                <span className="text-xs font-bold text-slate-600">내 답안:</span>
+              ) : (
+                <label htmlFor={answerId} className="text-xs font-bold text-slate-600">
+                  내 답안:
+                </label>
+              )}
 
               {problem.answerType === 'fraction' ? (
                 <div className="flex items-center gap-3">
@@ -362,6 +519,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                     onChangeNumerator={setFracNum}
                     onChangeDenominator={setFracDen}
                     disabled={isAnswered}
+                    label="내 답안"
                   />
                   <span className="text-xs text-slate-500">
                     (
@@ -374,6 +532,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               ) : (
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   <input
+                    id={answerId}
                     type="text"
                     inputMode="decimal"
                     value={numAnswer}
@@ -402,23 +561,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               ) : (
                 <button
                   ref={nextButtonRef}
-                  onKeyDown={(e) => {
-                    // A held Enter must not skip past the result
-                    if (e.repeat) e.preventDefault();
-                  }}
-                  onClick={(e) => {
-                    // This button takes the place of the check button, so a double press there lands here
-                    // and would skip the result. detail is 0 for a key press, which is never such a press.
-                    const isDoublePress = e.timeStamp - lastPressRef.current < DOUBLE_PRESS_MS;
-                    lastPressRef.current = e.timeStamp;
-                    if (isDoublePress && e.detail !== 0) return;
-                    flushSync(loadNewProblem);
-                    // A tap keeps the focus here so the phone keyboard stays closed
-                    if (e.detail === 0) answerBoxRef.current?.querySelector('input')?.focus();
-                    // A picture can take two frames to get its height
-                    requestAnimationFrame(() => requestAnimationFrame(showQuestion));
-                  }}
-                  className="w-full sm:w-auto whitespace-nowrap px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all text-base flex items-center justify-center gap-2"
+                  onKeyDown={ignoreRepeat}
+                  onClick={handleNext}
+                  className={NEXT_BUTTON}
                 >
                   <span>다음 문제 풀기</span>
                   <GameIcon name="arrowRight" />
@@ -429,60 +574,16 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
 
           {/* Result Feedback Banner */}
           {isAnswered && (
-            <div
-              className={`p-4 rounded-2xl flex items-start justify-between gap-3 animate-in fade-in ${answerStack} ${
-                isCorrect
-                  ? 'bg-emerald-50 border border-emerald-200 text-emerald-900'
-                  : 'bg-rose-50 border border-rose-200 text-rose-900'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <GameIcon name={isCorrect ? 'uiCheer' : 'uiBulb'} className="h-10 w-10" />
-                <div>
-                  <div className="font-extrabold text-base">
-                    {isCorrect ? (
-                      <>
-                        정답입니다! 참 잘했어요!{' '}
-                        <span className="whitespace-nowrap">
-                          (+2 <GameIcon name="uiStar" />)
-                        </span>
-                      </>
-                    ) : (
-                      '아쉬워요! 풀이를 보고 다시 원리를 익혀볼까요?'
-                    )}
-                  </div>
-                  {comboBonus && (
-                    <div className="text-sm font-bold text-amber-800 mt-0.5">
-                      <GameIcon name="uiFire" className="h-4 w-4" /> +1 콤보 보너스{' '}
-                      <GameIcon name="uiStar" className="h-4 w-4" />
-                    </div>
-                  )}
-                  {boostBonus && (
-                    <div className="text-sm font-bold text-amber-800 mt-0.5">
-                      <GameIcon name="uiBolt" className="h-4 w-4" /> +{XP_BOOST_STARS} 부스터 보너스{' '}
-                      <GameIcon name="uiStar" className="h-4 w-4" />
-                    </div>
-                  )}
-                  <div className="text-xs mt-0.5 opacity-90">
-                    정답:{' '}
-                    <strong>
-                      <MathText text={formatAnswer(problem)} />
-                    </strong>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setShowSolution(!showSolution)}
-                className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors ${
-                  isCorrect
-                    ? 'bg-emerald-100 border-emerald-300 text-emerald-800 hover:bg-emerald-200'
-                    : 'bg-rose-100 border-rose-300 text-rose-800 hover:bg-rose-200'
-                }`}
-              >
-                {showSolution ? '풀이 접기' : '상세 풀이 보기'}
-              </button>
-            </div>
+            <ResultBanner
+              ref={resultRef}
+              problem={problem}
+              typedAnswer={userAnsStr}
+              isCorrect={isCorrect === true}
+              comboBonus={comboBonus}
+              boostBonus={boostBonus}
+              showSolution={showSolution}
+              onToggleSolution={() => setShowSolution(!showSolution)}
+            />
           )}
 
           {/* Hint Accordion */}
@@ -497,7 +598,10 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
               </button>
 
               {showHint && (
-                <div className="mt-2 p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs sm:text-sm text-amber-900 animate-in fade-in">
+                <div
+                  ref={hintRef}
+                  className="mt-2 p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs sm:text-sm text-amber-900 animate-in fade-in"
+                >
                   <MathText text={problem.hint} />
                 </div>
               )}
@@ -524,6 +628,13 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
                 </div>
               </div>
             ))}
+          </div>
+          {/* The one above is off the screen by the end of a long solution */}
+          <div className="flex justify-end">
+            <button onKeyDown={ignoreRepeat} onClick={handleNext} className={NEXT_BUTTON}>
+              <span>다음 문제 풀기</span>
+              <GameIcon name="arrowRight" />
+            </button>
           </div>
         </div>
       )}

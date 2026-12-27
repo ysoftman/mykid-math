@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GameHub } from './components/Games/GameHub';
 import { AnglesLab } from './components/Lab/AnglesLab';
@@ -96,6 +96,30 @@ export const App: React.FC = () => {
     else setIsScratchPadOpen(true);
   };
 
+  // The top of the open pad, where it lies over the lower part of the screen. Nothing for a closed pad, or for
+  // one that takes the whole screen, as on a phone. Read from the layout, which its opening animation leaves alone.
+  const padRef = useRef<HTMLDivElement>(null);
+  const getPadTop = useCallback(() => {
+    const pad = padRef.current?.firstElementChild;
+    const menuBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+    return pad instanceof HTMLElement && pad.offsetHeight > 0 && pad.offsetTop > menuBottom
+      ? pad.offsetTop
+      : null;
+  }, []);
+
+  // The y where a box of the page stops showing: the top of the pad, or of the pad button for a box that
+  // reaches under its corner
+  const padButtonRef = useRef<HTMLButtonElement>(null);
+  const getScreenBottom = useCallback(
+    (box: DOMRect) => {
+      const padTop = getPadTop();
+      if (padTop !== null) return padTop;
+      const button = padButtonRef.current?.getBoundingClientRect();
+      return button && box.right > button.left ? button.top : window.innerHeight;
+    },
+    [getPadTop],
+  );
+
   // A screen that fails to draw is left behind by moving to another tab or unit
   const screenKey = `${currentTab}:${selectedTopicId}`;
 
@@ -147,6 +171,7 @@ export const App: React.FC = () => {
               isScratchPadOpen={isScratchPadOpen}
               onToggleScratchPad={toggleScratchPad}
               isActive={currentTab === 'quiz'}
+              getScreenBottom={getScreenBottom}
             />
           </ErrorBoundary>
         </div>
@@ -225,8 +250,10 @@ export const App: React.FC = () => {
       </main>
 
       {/* Floating ScratchPad Modal */}
-      <ScratchPad isOpen={isScratchPadOpen} onClose={closeScratchPad} />
-      <ScratchPadToggle isOpen={isScratchPadOpen} onToggle={toggleScratchPad} />
+      <div ref={padRef} className="contents">
+        <ScratchPad isOpen={isScratchPadOpen} onClose={closeScratchPad} />
+      </div>
+      <ScratchPadToggle ref={padButtonRef} isOpen={isScratchPadOpen} onToggle={toggleScratchPad} />
 
       <RewardModal reward={reward} onClose={() => setReward(null)} />
     </div>
