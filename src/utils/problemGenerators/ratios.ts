@@ -1,14 +1,33 @@
 import type { Difficulty, Problem } from '../../types/math';
-import { copula, gcd, josa, lcm, pickOne, randomInt, randomNumerator } from '../mathHelpers';
+import {
+  copula,
+  gcd,
+  josa,
+  lcm,
+  pickOne,
+  randomInt,
+  randomNumerator,
+  type Step,
+  since,
+  steps,
+} from '../mathHelpers';
 import { KID_CALL } from '../profile';
 
-// "52/80 = 13/20 = 65/100이므로 ...": reduced first, unless one step already makes the denominator 100
-function percentStep(part: number, total: number): string {
+// part/total as a percent: the denominator is brought to 100, after 약분 where one step cannot do it
+function percentLines(part: number, total: number): string {
   const percent = (part * 100) / total;
-  if (total === 100) return `분모가 이미 100이므로 ${part}/100 = ${percent}%입니다.`;
+  const last = `${percent}/100 = ${percent}%`;
+  if (total === 100) return `분모가 100이니까 분자가 바로 백분율이에요.\n${part}/100 = ${percent}%`;
+  const times = (den: number) =>
+    `분모 ${den}에 ${josa(100 / den, '을')} 곱하면 100이 돼요. 분자에도 ${josa(100 / den, '을')} 곱해요.`;
+  if (100 % total === 0) return `${times(total)}\n${part}/${total} = ${last}`;
+  if (total % 100 === 0) {
+    const k = total / 100;
+    return `분모가 100이 되도록 분모와 분자를 ${josa(k, '으로')} 나누어요.\n${total} ÷ ${k} = 100, ${part} ÷ ${k} = ${percent}\n${part}/${total} = ${last}`;
+  }
   const g = gcd(part, total);
-  const reduced = 100 % total === 0 || total % 100 === 0 ? '' : ` = ${part / g}/${total / g}`;
-  return `${part}/${total}${reduced} = ${percent}/100이므로 백분율은 ${percent}%입니다.`;
+  const reduced = `${part / g}/${total / g}`;
+  return `먼저 약분해요. ${part}/${total} = ${reduced}\n${times(total / g)}\n${reduced} = ${last}`;
 }
 
 export function generateRatioProblem(difficulty: Difficulty): Problem {
@@ -44,7 +63,6 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
 
     if (difficulty === 'hard') {
       // The sale price is given and the rate is asked for
-      const g = gcd(discount, price);
       return {
         id,
         topicId: 'ratios',
@@ -52,18 +70,35 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         difficulty,
         context: '할인 쇼핑',
         question: `정가가 ${price}원인 장난감을 ${sale}원에 할인하여 팔고 있습니다. 이 장난감의 할인율은 몇 %인가요?`,
-        hint: `먼저 할인 금액(정가 - 판매 가격)을 구한 다음, 정가에 대한 할인 금액의 비율을 백분율로 나타내요.`,
+        hint: `할인율은 정가에 대한 할인 금액의 비율이에요. 먼저 얼마를 깎아 주었는지 구해 보세요.`,
         answerType: 'number',
         correctAnswer: rate,
-        explanations: [
-          { title: '1단계: 할인 금액 구하기', content: `${price} - ${sale} = ${discount}원` },
-          {
-            title: '2단계: 할인율 구하기',
-            content: `정가에 대한 할인 금액의 비율은 ${discount}/${price} = ${discount / g}/${price / g} = ${rate}/100이므로 할인율은 ${rate}%입니다.`,
-          },
-        ],
+        explanations: steps(
+          [
+            '할인 금액 구하기',
+            `정가에서 판매 가격을 빼면 깎아 준 돈이에요.\n${price} - ${sale} = ${discount}원`,
+          ],
+          [
+            '비율 구하기',
+            `할인율은 정가에 대한 할인 금액의 비율이에요.\n정가 ${price}원이 기준량이라서 비율은 ${discount}/${price}${copula(`${discount}/${price}`)}.`,
+          ],
+          ['백분율로 나타내기', `${percentLines(discount, price)}\n할인율은 ${rate}%예요.`],
+        ),
       };
     }
+
+    // The discount in the order that is easiest in the head: a half, a half of a half, or tenths
+    const tenth = price / 10;
+    const discountLines =
+      rate === 50
+        ? `50%는 전체의 절반이에요.\n${price} ÷ 2 = ${discount}원`
+        : rate === 25
+          ? `50%는 절반인 ${price / 2}원이에요.\n25%는 그 절반이라서 ${price / 2} ÷ 2 = ${discount}원`
+          : rate === 10
+            ? `10%는 전체를 10으로 나눈 것 중 하나예요.\n${price} ÷ 10 = ${discount}원`
+            : rate === 15
+              ? `10%는 ${price} ÷ 10 = ${tenth}원, 5%는 그 절반인 ${tenth / 2}원이에요.\n15%는 ${tenth} + ${tenth / 2} = ${discount}원`
+              : `10%는 ${price} ÷ 10 = ${tenth}원이에요.\n${rate}%는 10%의 ${rate / 10}배라서 ${tenth} × ${rate / 10} = ${discount}원`;
 
     return {
       id,
@@ -72,19 +107,20 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       difficulty,
       context: '할인 쇼핑',
       question: `${KID_CALL}가 갖고 싶은 ${price}원짜리 장난감을 ${rate}% 할인하여 팔고 있습니다. 할인된 가격은 얼마인가요?`,
-      hint: `먼저 할인 금액(정가 × ${rate}/100)을 구한 다음 정가에서 빼 보세요.`,
+      hint: `${rate}% 할인은 정가의 ${rate}/100만큼 값을 깎아 준다는 뜻이에요. 깎아 주는 돈을 먼저 구해 보세요.`,
       answerType: 'number',
       correctAnswer: sale,
-      explanations: [
-        {
-          title: '1단계: 할인 금액 구하기',
-          content: `${price} × ${rate}/100 = ${discount}원`,
-        },
-        {
-          title: '2단계: 판매 가격 구하기',
-          content: `${price} - ${discount} = ${sale}원`,
-        },
-      ],
+      explanations: steps(
+        [
+          '할인의 뜻 알아보기',
+          `${rate}% 할인은 정가 ${price}원의 ${rate}%만큼 값을 깎아 준다는 뜻이에요.`,
+        ],
+        ['할인 금액 구하기', discountLines],
+        [
+          '할인된 가격 구하기',
+          `정가에서 할인 금액을 빼요.\n${price} - ${discount} = ${sale}, 할인된 가격은 ${sale}원이에요.`,
+        ],
+      ),
     };
   }
 
@@ -102,19 +138,23 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       subtopic: '비율을 분수로',
       difficulty,
       question: `비 ${sa * m} : ${sb * m}의 비율을 기약분수로 나타내세요.`,
-      hint: `비 A : B의 비율은 A/B (비교하는 양 ÷ 기준량)이에요. 약분도 잊지 마세요!`,
+      hint: `비 ○ : △의 비율은 ○ ÷ △예요. 분수로 나타낸 다음 약분해 보세요.`,
       answerType: 'fraction',
       correctAnswer: { num: sa, den: sb },
-      explanations: [
-        {
-          title: '1단계: 비율을 분수로 쓰기',
-          content: `비교하는 양 ${sa * m}, 기준량 ${sb * m}이므로 비율은 ${sa * m}/${sb * m}입니다.`,
-        },
-        {
-          title: '2단계: 약분하기',
-          content: `분자와 분모를 최대공약수 ${josa(m, '으로')} 나누면 ${sa * m}/${sb * m} = ${sa}/${sb}입니다.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '기준량과 비교하는 양 찾기',
+          `비 ${sa * m} : ${sb * m}에서 기호 : 의 오른쪽 ${josa(sb * m, '이')} 기준량이에요.\n왼쪽 ${josa(sa * m, '은')} 비교하는 양이에요.`,
+        ],
+        [
+          '비율을 분수로 쓰기',
+          `비율은 (비교하는 양) ÷ (기준량)이에요.\n${sa * m} ÷ ${sb * m} = ${sa * m}/${sb * m}`,
+        ],
+        [
+          '약분하기',
+          `분자와 분모를 최대공약수 ${josa(m, '으로')} 나누어요.\n${sa * m}/${sb * m} = ${sa}/${sb}\n비율은 ${sa}/${sb}${copula(`${sa}/${sb}`)}.`,
+        ],
+      ),
     };
   }
 
@@ -146,19 +186,21 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         : `비율은 (비교하는 양) ÷ (기준량)이에요. 분수로 나타낸 다음 분모를 10이나 100으로 만들어 보세요.`,
       answerType: 'number',
       correctAnswer: value,
-      explanations: [
-        {
-          title: '1단계: 비율을 분수로 나타내기',
-          content: `비교하는 양 ${num}, 기준량 ${den}이므로 비율은 ${num}/${den}입니다.`,
-        },
-        {
-          title: '2단계: 소수로 나타내기',
-          content:
-            scale === den
-              ? `분모가 ${den}이므로 ${num}/${den} = ${value}입니다.`
-              : `분모를 ${josa(scale, '으로')} 만들면 ${num}/${den} = ${scaled}/${scale} = ${value}입니다.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '비율을 분수로 나타내기',
+          `${
+            batting
+              ? `전체 타수 ${josa(den, '이')} 기준량, 안타 수 ${josa(num, '이')} 비교하는 양이에요.`
+              : `비 ${num} : ${den}에서 뒤의 ${josa(den, '이')} 기준량이에요.`
+          }\n비율은 ${num} ÷ ${den} = ${num}/${den}`,
+        ],
+        scale !== den && [
+          `분모를 ${josa(scale, '으로')} 만들기`,
+          `분모 ${den}에 ${josa(scale / den, '을')} 곱하면 ${josa(scale, '이')} 돼요. 분자에도 ${josa(scale / den, '을')} 곱해요.\n${num}/${den} = ${scaled}/${scale}`,
+        ],
+        ['소수로 나타내기', `${josa(`${scaled}/${scale}`, '은')} 소수로 ${value}${copula(value)}.`],
+      ),
     };
   }
 
@@ -178,6 +220,8 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
           : `${a}의 ${b}에 대한 비`;
     const eul = josa(read, '을').slice(read.length);
     const blankFirst = Math.random() < 0.5;
+    const answer = blankFirst ? a : b;
+    const found = `□에 알맞은 수는 ${answer}${copula(answer)}.`;
 
     return {
       id,
@@ -185,22 +229,32 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       subtopic: '비로 나타내기',
       difficulty,
       question: `'${read}'${eul} 비로 나타내면 ${blankFirst ? '□' : a} : ${blankFirst ? b : '□'}입니다. □에 알맞은 수를 구하세요.`,
-      hint: `비 ○ : △는 '△에 대한 ○의 비'라고 읽어요. 기준량(△)이 뒤에 와요.`,
+      hint:
+        difficulty === 'easy'
+          ? `'○ 대 △'와 '○와 △의 비'는 읽은 순서 그대로 ○ : △로 써요.`
+          : `'△에 대한'이라고 하면 △가 기준량이에요. 기준량은 기호 : 의 오른쪽에 써요.`,
       answerType: 'number',
-      correctAnswer: blankFirst ? a : b,
-      explanations: [
-        {
-          title: '1단계: 기준량과 비교하는 양 찾기',
-          content:
-            difficulty === 'easy'
-              ? `'${read}'에서 ${josa(a, '을')} ${josa(b, '과')} 비교하므로 비교하는 양은 ${a}, 기준량은 ${b}입니다.`
-              : `'에 대한' 앞의 수가 기준량이므로 '${read}'에서 기준량은 ${b}, 비교하는 양은 ${a}입니다.`,
-        },
-        {
-          title: '2단계: 비로 나타내기',
-          content: `(비교하는 양) : (기준량)으로 쓰면 ${a} : ${b}입니다.`,
-        },
-      ],
+      correctAnswer: answer,
+      explanations:
+        difficulty === 'easy'
+          ? steps(
+              ['읽는 방법 떠올리기', `비 ○ : △는 '○ 대 △' 또는 '○와 △의 비'라고 읽어요.`],
+              [
+                '비로 나타내기',
+                `'${read}'${eul} 읽은 순서 그대로 쓰면 ${a} : ${b}${copula(b)}.\n${found}`,
+              ],
+            )
+          : steps(
+              ['기준량 찾기', `'${b}에 대한'이라고 했으니까 ${josa(b, '이')} 기준량이에요.`],
+              [
+                '비교하는 양 찾기',
+                `기준량과 비교하려는 수는 ${a}${copula(a)}. ${josa(a, '이')} 비교하는 양이에요.`,
+              ],
+              [
+                '비로 나타내기',
+                `(비교하는 양) : (기준량)으로 쓰면 ${a} : ${b}${copula(b)}.\n${found}`,
+              ],
+            ),
     };
   }
 
@@ -219,49 +273,47 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       `${blankFirst ? '□' : x} : ${blankFirst ? y : '□'}입니다. □에 알맞은 수를 구하세요.`;
     let question: string;
     let answer: number;
-    let explanations: Problem['explanations'];
+    let work: Step[];
+    // The ratio that comes out, with the number that goes in the blank
+    const found = (x: number, y: number) =>
+      `비율이 같은 비는 ${x} : ${y}${copula(y)}.\n□에 알맞은 수는 ${answer}${copula(answer)}.`;
     if (difficulty === 'easy') {
       question = `비 ${a} : ${b}의 전항과 후항에 ${josa(k, '을')} 곱하면 ${shown(a * k, b * k)}`;
       answer = blankFirst ? a * k : b * k;
-      explanations = [
-        {
-          title: '1단계: 비의 성질',
-          content: `비의 전항과 후항에 0이 아닌 같은 수를 곱하여도 비율은 같습니다.`,
-        },
-        {
-          title: '2단계: 같은 수 곱하기',
-          content: `${a} × ${k} = ${a * k}, ${b} × ${k} = ${b * k}이므로 ${a * k} : ${b * k}입니다.`,
-        },
+      work = [
+        ['비의 성질 떠올리기', '전항과 후항에 0이 아닌 같은 수를 곱해도 비율은 같아요.'],
+        [`전항과 후항에 ${k} 곱하기`, `전항: ${a} × ${k} = ${a * k}\n후항: ${b} × ${k} = ${b * k}`],
+        ['□에 알맞은 수 찾기', `${a} : ${josa(b, '과')} ${found(a * k, b * k)}`],
       ];
     } else if (difficulty === 'medium') {
       question = `비 ${a * k} : ${b * k}의 전항과 후항을 ${josa(k, '으로')} 나누면 ${shown(a, b)}`;
       answer = blankFirst ? a : b;
-      explanations = [
-        {
-          title: '1단계: 비의 성질',
-          content: `비의 전항과 후항을 0이 아닌 같은 수로 나누어도 비율은 같습니다.`,
-        },
-        {
-          title: '2단계: 같은 수로 나누기',
-          content: `${a * k} ÷ ${k} = ${a}, ${b * k} ÷ ${k} = ${b}이므로 ${a} : ${b}입니다.`,
-        },
+      work = [
+        ['비의 성질 떠올리기', '전항과 후항을 0이 아닌 같은 수로 나누어도 비율은 같아요.'],
+        [
+          `전항과 후항을 ${josa(k, '으로')} 나누기`,
+          `전항: ${a * k} ÷ ${k} = ${a}\n후항: ${b * k} ÷ ${k} = ${b}`,
+        ],
+        ['□에 알맞은 수 찾기', `${a * k} : ${josa(b * k, '과')} ${found(a, b)}`],
       ];
     } else {
       // One term of the equal ratio is given, so the multiplier has to be found first
       const [from, to, other] = blankFirst ? [b, b * k, a] : [a, a * k, b];
+      const [given, asked] = blankFirst ? ['후항', '전항'] : ['전항', '후항'];
       question = blankFirst
         ? `${a} : ${josa(b, '과')} 비율이 같은 비 중에서 후항이 ${b * k}인 비는 □ : ${b * k}입니다. □에 알맞은 수를 구하세요.`
         : `${a} : ${josa(b, '과')} 비율이 같은 비 중에서 전항이 ${a * k}인 비는 ${a * k} : □입니다. □에 알맞은 수를 구하세요.`;
       answer = blankFirst ? a * k : b * k;
-      explanations = [
-        {
-          title: '1단계: 몇 배인지 알아보기',
-          content: `${josa(from, '이')} ${josa(to, '이')} 되려면 ${to} ÷ ${from} = ${k}이므로 ${k}배 해야 합니다.`,
-        },
-        {
-          title: '2단계: 다른 항에도 같은 수 곱하기',
-          content: `비의 성질에 따라 ${other}에도 ${josa(k, '을')} 곱하면 ${other} × ${k} = ${other * k}이므로 ${a * k} : ${b * k}입니다.`,
-        },
+      work = [
+        [
+          '몇 배인지 알아보기',
+          `${given} ${josa(from, '이')} ${josa(to, '이')} 되었어요.\n${to} ÷ ${from} = ${k}, ${k}배가 되었어요.`,
+        ],
+        [
+          `${asked}에도 같은 수 곱하기`,
+          `비율이 같으려면 ${asked} ${other}에도 ${josa(k, '을')} 곱해야 해요.\n${other} × ${k} = ${other * k}`,
+        ],
+        ['□에 알맞은 수 찾기', `${a} : ${josa(b, '과')} ${found(a * k, b * k)}`],
       ];
     }
 
@@ -271,10 +323,10 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       subtopic: '비의 성질',
       difficulty,
       question,
-      hint: `비의 전항과 후항에 0이 아닌 같은 수를 곱하거나 나누어도 비율은 같아요.`,
+      hint: `비 ○ : △에서 ○는 전항, △는 후항이에요. 전항과 후항에 0이 아닌 같은 수를 곱하거나 나누어도 비율은 같아요.`,
       answerType: 'number',
       correctAnswer: answer,
-      explanations,
+      explanations: steps(...work),
     };
   }
 
@@ -292,7 +344,7 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       const l = lcm(b, d);
       whole = [a * (l / b), c * (l / d)];
       shown = [`${a}/${b}`, `${c}/${d}`];
-      toWhole = `두 분모 ${josa(b, '과')} ${d}의 최소공배수 ${josa(l, '을')} 전항과 후항에 곱하면 ${whole[0]} : ${whole[1]}입니다.`;
+      toWhole = `분모 ${josa(b, '과')} ${d}의 최소공배수는 ${l}${copula(l)}. 전항과 후항에 ${josa(l, '을')} 곱해요.\n${shown[0]} × ${l} = ${whole[0]}, ${shown[1]} × ${l} = ${whole[1]}`;
     } else {
       let x = randomInt(1, 9);
       let y = randomInt(2, 9);
@@ -309,17 +361,24 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       const scale = difficulty === 'easy' ? 1 : 10;
       shown = [`${(x * k) / scale}`, `${(y * k) / scale}`];
       if (difficulty === 'medium') {
-        toWhole = `전항과 후항에 10을 곱하면 ${whole[0]} : ${whole[1]}입니다.`;
+        toWhole = `소수 한 자리 수라서 전항과 후항에 10을 곱해요.\n${shown[0]} × 10 = ${whole[0]}, ${shown[1]} × 10 = ${whole[1]}`;
       }
     }
     const g = gcd(whole[0], whole[1]);
     const p = whole[0] / g;
     const q = whole[1] / g;
     const blankFirst = Math.random() < 0.5;
-    const divide =
+    const answer = blankFirst ? p : q;
+    const divide: Step =
       g > 1
-        ? `${josa(whole[0], '과')} ${whole[1]}의 최대공약수 ${josa(g, '으로')} 전항과 후항을 나누면 ${p} : ${q}입니다.`
-        : `${whole[0]} : ${josa(whole[1], '은')} 1 말고는 공약수가 없으므로 이미 가장 간단한 자연수의 비입니다.`;
+        ? [
+            '최대공약수로 나누기',
+            `${josa(whole[0], '과')} ${whole[1]}의 최대공약수는 ${g}${copula(g)}. 전항과 후항을 ${josa(g, '으로')} 나누어요.\n${whole[0]} ÷ ${g} = ${p}, ${whole[1]} ÷ ${g} = ${q}`,
+          ]
+        : [
+            '더 나눌 수 있는지 살펴보기',
+            `${josa(whole[0], '과')} ${josa(whole[1], '은')} 1 말고는 공약수가 없어요. 더 간단하게 만들 수 없어요.`,
+          ];
 
     return {
       id,
@@ -327,74 +386,109 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       subtopic: '간단한 자연수의 비',
       difficulty,
       question: `${shown[0]} : ${josa(shown[1], '을')} 가장 간단한 자연수의 비로 나타내면 ${blankFirst ? '□' : p} : ${blankFirst ? q : '□'}입니다. □에 알맞은 수를 구하세요.`,
-      hint: `비의 전항과 후항에 0이 아닌 같은 수를 곱하거나 나누어도 비율은 같아요. 자연수의 비로 만든 다음 최대공약수로 나누어 보세요.`,
+      hint:
+        difficulty === 'easy'
+          ? `전항과 후항을 두 수의 공약수로 나누어도 비율은 같아요. 더 나눌 수 없을 때까지 나누어 보세요.`
+          : difficulty === 'medium'
+            ? `소수의 비는 전항과 후항에 10을 곱해 자연수의 비로 먼저 바꾸어요. 그다음 두 수의 최대공약수로 나누어요.`
+            : `분수의 비는 전항과 후항에 두 분모의 공배수를 곱해 자연수의 비로 먼저 바꾸어요. 그다음 두 수의 최대공약수로 나누어요.`,
       answerType: 'number',
-      correctAnswer: blankFirst ? p : q,
-      explanations: toWhole
-        ? [
-            { title: '1단계: 자연수의 비로 만들기', content: toWhole },
-            { title: '2단계: 최대공약수로 나누기', content: divide },
-          ]
-        : [{ title: '1단계: 최대공약수로 나누기', content: divide }],
+      correctAnswer: answer,
+      explanations: steps(toWhole !== '' && ['자연수의 비로 만들기', toWhole], divide, [
+        '가장 간단한 자연수의 비 쓰기',
+        `가장 간단한 자연수의 비는 ${p} : ${q}${copula(q)}.\n□에 알맞은 수는 ${answer}${copula(answer)}.`,
+      ]),
     };
   }
 
   if (type === 'proportion_word') {
     // Hard sometimes gives the second quantity and asks for the first: a : b = □ : known
     const reversed = difficulty === 'hard' && Math.random() < 0.5;
-    let a: number;
-    let b: number;
-    let known: number;
-    let x: number;
-    let question: string;
+    // Both products of the finished 비례식, which holds the answer in one of them
+    const check = (outer: [number, number], inner: [number, number]): Step => [
+      '비례식의 성질로 확인하기',
+      `외항의 곱: ${outer[0]} × ${outer[1]} = ${outer[0] * outer[1]}\n내항의 곱: ${inner[0]} × ${inner[1]} = ${inner[0] * inner[1]}\n두 곱이 같으니까 맞게 구했어요.`,
+    ];
+
     if (Math.random() < 0.5) {
       // a cookies need b grams of flour, so c cookies need c × (grams per cookie)
-      a = randomInt(2, difficulty === 'easy' ? 4 : 6);
+      const a = randomInt(2, difficulty === 'easy' ? 4 : 6);
       const perCookie = randomInt(1, 4) * 5;
-      const maxCookies = 10;
-      let c = randomInt(2, maxCookies);
-      while (c === a) c = randomInt(2, maxCookies);
-      b = a * perCookie;
-      [known, x] = reversed ? [c * perCookie, c] : [c, c * perCookie];
-      question = reversed
-        ? `쿠키 ${a}개를 만드는 데 밀가루 ${b}g이 필요합니다. 같은 비율로 밀가루 ${known}g을 모두 사용하면 쿠키를 몇 개 만들 수 있나요?`
-        : `쿠키 ${a}개를 만드는 데 밀가루 ${b}g이 필요합니다. 같은 비율로 쿠키 ${known}개를 만들려면 밀가루는 몇 g 필요한가요?`;
-    } else {
+      let c = randomInt(2, 10);
+      while (c === a) c = randomInt(2, 10);
+      const b = a * perCookie;
+      const flour = c * perCookie;
+
+      return {
+        id,
+        topicId: 'ratios',
+        subtopic: '비례식 활용',
+        difficulty,
+        question: reversed
+          ? `쿠키 ${a}개를 만드는 데 밀가루 ${b}g이 필요합니다. 같은 비율로 밀가루 ${flour}g을 모두 사용하면 쿠키를 몇 개 만들 수 있나요?`
+          : `쿠키 ${a}개를 만드는 데 밀가루 ${b}g이 필요합니다. 같은 비율로 쿠키 ${c}개를 만들려면 밀가루는 몇 g 필요한가요?`,
+        hint: `구하려는 양을 □로 놓고, (쿠키 수) : (밀가루 양)이 같아지도록 비례식을 세워 보세요.`,
+        answerType: 'number',
+        correctAnswer: reversed ? c : flour,
+        explanations: steps(
+          [
+            '비례식 세우기',
+            `(쿠키 수) : (밀가루 양)으로 비례식을 세워요.\n${a} : ${b} = ${reversed ? `□ : ${flour}` : `${c} : □`}`,
+          ],
+          [
+            '쿠키 1개에 드는 밀가루 구하기',
+            `${a} : ${b}의 전항과 후항을 ${josa(a, '으로')} 나누면 1 : ${perCookie}${copula(perCookie)}.\n쿠키 1개에 밀가루가 ${perCookie}g 들어요.`,
+          ],
+          reversed
+            ? [
+                '쿠키 수 구하기',
+                `밀가루 ${flour}g을 ${perCookie}g씩 나누어요.\n${flour} ÷ ${perCookie} = ${c}, 쿠키를 ${c}개 만들 수 있어요.`,
+              ]
+            : [
+                '밀가루 양 구하기',
+                `쿠키 ${c}개에는 ${perCookie}g의 ${c}배가 필요해요.\n${perCookie} × ${c} = ${flour}, 밀가루는 ${flour}g 필요해요.`,
+              ],
+          check([a, flour], [b, c]),
+        ),
+      };
+    }
+
+    let a = randomInt(1, difficulty === 'easy' ? 4 : 9);
+    let b = randomInt(2, difficulty === 'easy' ? 5 : 9);
+    while (a === b || gcd(a, b) !== 1) {
       a = randomInt(1, difficulty === 'easy' ? 4 : 9);
       b = randomInt(2, difficulty === 'easy' ? 5 : 9);
-      while (a === b || gcd(a, b) !== 1) {
-        a = randomInt(1, difficulty === 'easy' ? 4 : 9);
-        b = randomInt(2, difficulty === 'easy' ? 5 : 9);
-      }
-      const m = randomInt(2, difficulty === 'easy' ? 5 : difficulty === 'medium' ? 10 : 20);
-      [known, x] = reversed ? [b * m, a * m] : [a * m, b * m];
-      question = reversed
-        ? `빨간 물감과 노란 물감을 ${a} : ${b}의 비로 섞어 주황색 물감을 만들려고 합니다. 노란 물감을 ${known}mL 넣었다면 빨간 물감은 몇 mL 넣어야 하나요?`
-        : `빨간 물감과 노란 물감을 ${a} : ${b}의 비로 섞어 주황색 물감을 만들려고 합니다. 빨간 물감을 ${known}mL 넣었다면 노란 물감은 몇 mL 넣어야 하나요?`;
     }
-    const equation = reversed ? `${a} : ${b} = □ : ${known}` : `${a} : ${b} = ${known} : □`;
-    // 외항의 곱 = 내항의 곱, written with the blank's partner on the left
-    const [partner, p, q] = reversed ? [b, a, known] : [a, b, known];
+    const m = randomInt(2, difficulty === 'easy' ? 5 : difficulty === 'medium' ? 10 : 20);
+    const [red, yellow] = [a * m, b * m];
+    const [given, term, amount, asked, other, answer] = reversed
+      ? ['노란', b, yellow, '빨간', a, red]
+      : ['빨간', a, red, '노란', b, yellow];
 
     return {
       id,
       topicId: 'ratios',
       subtopic: '비례식 활용',
       difficulty,
-      question,
-      hint: `구하려는 양을 □로 놓고 ${equation}처럼 비례식을 세워 보세요.`,
+      question: `빨간 물감과 노란 물감을 ${a} : ${b}의 비로 섞어 주황색 물감을 만들려고 합니다. ${given} 물감을 ${amount}mL 넣었다면 ${asked} 물감은 몇 mL 넣어야 하나요?`,
+      hint: `구하려는 양을 □로 놓고, (빨간 물감) : (노란 물감)이 ${a} : ${josa(b, '과')} 같아지도록 비례식을 세워 보세요.`,
       answerType: 'number',
-      correctAnswer: x,
-      explanations: [
-        {
-          title: '1단계: 비례식 세우기',
-          content: equation,
-        },
-        {
-          title: '2단계: 외항의 곱 = 내항의 곱',
-          content: `${partner} × □ = ${p} × ${q} = ${p * q}, □ = ${p * q} ÷ ${partner} = ${x}`,
-        },
-      ],
+      correctAnswer: answer,
+      explanations: steps(
+        [
+          '비례식 세우기',
+          `(빨간 물감) : (노란 물감)으로 비례식을 세워요.\n${a} : ${b} = ${reversed ? `□ : ${yellow}` : `${red} : □`}`,
+        ],
+        [
+          '몇 배인지 알아보기',
+          `비에서 ${given} 물감은 ${term}인데 실제로는 ${amount}mL를 넣었어요.\n${amount} ÷ ${term} = ${m}, ${m}배예요.`,
+        ],
+        [
+          `${asked} 물감의 양 구하기`,
+          `${asked} 물감 ${other}도 ${m}배 해요.\n${other} × ${m} = ${answer}, ${asked} 물감은 ${answer}mL 넣어야 해요.`,
+        ],
+        check([a, yellow], [b, red]),
+      ),
     };
   }
 
@@ -420,20 +514,17 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       hint: `기준량은 탄산수가 아니라 주스 전체의 양(시럽 + 탄산수)이에요!`,
       answerType: 'number',
       correctAnswer: percent,
-      explanations: [
-        {
-          title: '1단계: 기준량(주스 양) 구하기',
-          content: `${syrup} + ${total - syrup} = ${total}mL`,
-        },
-        {
-          title: '2단계: 비율 구하기',
-          content: `비교하는 양은 딸기 시럽 ${syrup}mL이므로 비율은 ${syrup}/${total}입니다.`,
-        },
-        {
-          title: '3단계: 백분율로 나타내기',
-          content: percentStep(syrup, total),
-        },
-      ],
+      explanations: steps(
+        [
+          '기준량(주스 양) 구하기',
+          `주스 양은 시럽과 탄산수를 합한 양이에요.\n${syrup} + ${total - syrup} = ${total}mL`,
+        ],
+        [
+          '비율 구하기',
+          `주스 ${total}mL가 기준량, 딸기 시럽 ${syrup}mL가 비교하는 양이에요.\n비율은 ${syrup} ÷ ${total} = ${syrup}/${total}`,
+        ],
+        ['백분율로 나타내기', `${percentLines(syrup, total)}\n딸기 시럽의 비율은 ${percent}%예요.`],
+      ),
     };
   }
 
@@ -456,6 +547,7 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       let [hours2, speed2] = trip();
       while (speed2 === speed) [hours2, speed2] = trip();
       const best = Math.max(speed, speed2);
+      const winner = speed > speed2 ? '자동차' : '버스';
 
       return {
         id,
@@ -467,17 +559,20 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         hint: `걸린 시간에 대한 달린 거리의 비율(거리 ÷ 시간)이 클수록 빨라요. 자동차와 버스의 비율을 각각 구해 비교해요.`,
         answerType: 'number',
         correctAnswer: best,
-        explanations: [
-          { title: '1단계: 자동차의 비율 구하기', content: `${distance} ÷ ${hours} = ${speed}` },
-          {
-            title: '2단계: 버스의 비율 구하기',
-            content: `${speed2 * hours2} ÷ ${hours2} = ${speed2}`,
-          },
-          {
-            title: '3단계: 비교하기',
-            content: `${best} > ${Math.min(speed, speed2)}이므로 ${speed > speed2 ? '자동차' : '버스'}가 더 빠르고, 1시간 동안 ${best}km를 달린 셈입니다.`,
-          },
-        ],
+        explanations: steps(
+          [
+            '자동차의 비율 구하기',
+            `자동차가 1시간 동안 달린 거리를 구해요.\n${distance} ÷ ${hours} = ${speed}`,
+          ],
+          [
+            '버스의 비율 구하기',
+            `버스가 1시간 동안 달린 거리를 구해요.\n${speed2 * hours2} ÷ ${hours2} = ${speed2}`,
+          ],
+          [
+            '비교하기',
+            `${josa(best, '이')} ${Math.min(speed, speed2)}보다 커서 ${winner}가 더 빨라요.\n${winner}는 1시간 동안 ${best}km를 달린 셈이에요.`,
+          ],
+        ),
       };
     }
 
@@ -491,16 +586,16 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       hint: `걸린 시간이 기준량, 달린 거리가 비교하는 양이에요. 거리 ÷ 시간을 계산해요.`,
       answerType: 'number',
       correctAnswer: speed,
-      explanations: [
-        {
-          title: '1단계: 기준량과 비교하는 양',
-          content: `기준량은 걸린 시간 ${hours}시간, 비교하는 양은 거리 ${distance}km입니다.`,
-        },
-        {
-          title: '2단계: 비율 구하기',
-          content: `${distance} ÷ ${hours} = ${speed}, 1시간에 ${speed}km를 달린 셈입니다.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '기준량과 비교하는 양 찾기',
+          `'걸린 시간에 대한'이라고 했으니까 걸린 시간 ${hours}시간이 기준량이에요.\n달린 거리 ${distance}km는 비교하는 양이에요.`,
+        ],
+        [
+          '비율 구하기',
+          `비율은 (비교하는 양) ÷ (기준량)이에요.\n${distance} ÷ ${hours} = ${speed}, 1시간 동안 ${speed}km를 달린 셈이에요.`,
+        ],
+      ),
     };
   }
 
@@ -529,19 +624,16 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         `반장 선거에서 전체 ${total}표 중 ${KID_CALL}가 ${part}표를 얻었습니다. ${KID_CALL}의 득표율은 몇 %인가요?`,
         `${KID_CALL}가 농구 자유투를 ${total}번 던져 ${part}번 성공했습니다. 자유투 성공률은 몇 %인가요?`,
       ]),
-      hint: `백분율은 기준량을 100으로 할 때의 비율이에요. 비율에 100을 곱하거나 분모를 100으로 만들어 보세요.`,
+      hint: `백분율은 기준량을 100으로 볼 때의 비율이에요. 비율을 분수로 쓴 다음 분모를 100으로 만들어 보세요.`,
       answerType: 'number',
       correctAnswer: percent,
-      explanations: [
-        {
-          title: '1단계: 비율 구하기',
-          content: `기준량은 ${total}, 비교하는 양은 ${part}이므로 비율은 ${part}/${total}입니다.`,
-        },
-        {
-          title: '2단계: 백분율로 나타내기',
-          content: percentStep(part, total),
-        },
-      ],
+      explanations: steps(
+        [
+          '비율을 분수로 나타내기',
+          `전체 ${josa(total, '이')} 기준량, ${josa(part, '이')} 비교하는 양이에요.\n비율은 ${part} ÷ ${total} = ${part}/${total}`,
+        ],
+        ['백분율로 나타내기', percentLines(part, total)],
+      ),
     };
   }
 
@@ -558,12 +650,14 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
     // An n : n ratio makes the blank trivially equal to c
     let b = randomInt(bMin, bMax);
     while (b === a) b = randomInt(bMin, bMax);
-    const multiplier =
+    let multiplier =
       difficulty === 'easy'
         ? randomInt(2, 4)
         : difficulty === 'medium'
           ? randomInt(2, 6)
           : randomInt(4, 9);
+    // Every term stays a two-digit number: 15 × 9 = 135 is more than a head should hold
+    while (Math.max(a, b) * multiplier > 99) multiplier = randomInt(4, 9);
     const c = a * multiplier;
     const x = b * multiplier;
     const terms = [a, b, c, x];
@@ -578,10 +672,11 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
     // Which term of the other ratio sits in the same place, and which term grew m times
     const [from, to] = blank % 2 === 0 ? [b, x] : [a, c];
     const same = blank < 2 ? terms[blank + 2] : terms[blank - 2];
+    const grown = `앞의 비의 ${josa(from, '이')} 뒤의 비에서 ${josa(to, '이')} 되었어요. ${multiplier}배예요.`;
     const scaling =
       blank >= 2
-        ? `${josa(from, '이')} ${multiplier}배 되어 ${josa(to, '이')} 되었으므로 ${same}도 똑같이 ${multiplier}배 되어야 합니다: ${same} × ${multiplier} = ${answer}`
-        : `${josa(from, '이')} ${multiplier}배 되어 ${josa(to, '이')} 되었으므로 □도 ${multiplier}배 되어 ${josa(same, '이')} 되어야 합니다: ${same} ÷ ${multiplier} = ${answer}`;
+        ? `${grown}\n${same}도 ${multiplier}배 하면 ${same} × ${multiplier} = ${answer}`
+        : `${grown}\n□도 ${multiplier}배 하면 ${same}${copula(same)}.\n□ = ${same} ÷ ${multiplier} = ${answer}`;
 
     return {
       id,
@@ -589,17 +684,17 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       subtopic: '비례식의 성질',
       difficulty,
       question: `다음 비례식에서 □에 알맞은 수를 구하세요: ${shown[0]} : ${shown[1]} = ${shown[2]} : ${shown[3]}`,
-      hint: `비례식에서는 '외항의 곱 = 내항의 곱'이 성립해요! 또는 두 비에서 같은 자리의 항끼리 몇 배인지 살펴보세요.`,
+      hint: `비례식에서 바깥쪽 두 수(외항)의 곱과 안쪽 두 수(내항)의 곱은 같아요. 두 비에서 같은 자리의 수가 몇 배가 되었는지 살펴봐도 좋아요.`,
       answerType: 'number',
       correctAnswer: answer,
       explanations: [
         {
-          title: '방법 1: 전항과 후항의 배수 관계',
+          title: '방법 1: 같은 자리의 수가 몇 배인지 보기',
           content: scaling,
         },
         {
           title: '방법 2: 외항의 곱 = 내항의 곱',
-          content: `${partner} × □ = ${p} × ${q} = ${p * q}이므로 □ = ${p * q} ÷ ${partner} = ${answer}`,
+          content: `바깥쪽 두 수(외항)의 곱과 안쪽 두 수(내항)의 곱은 같아요.\n${partner} × □ = ${p} × ${q} = ${p * q}\n□ = ${p * q} ÷ ${partner} = ${answer}`,
         },
       ],
     };
@@ -609,6 +704,8 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
     const unitPrice = randomInt(2, difficulty === 'easy' ? 8 : 15) * 100;
     const unitCount = randomInt(2, difficulty === 'hard' ? 6 : 5);
     const totalPrice = unitPrice * unitCount;
+    // Without the two zeros first: "18 ÷ 3 = 6이니까 1800 ÷ 3 = 600"
+    const perPencil = `${totalPrice / 100} ÷ ${unitCount} = ${since(unitPrice / 100)} ${totalPrice} ÷ ${unitCount} = ${unitPrice}`;
 
     if (difficulty !== 'easy') {
       // The price of another number of pencils at the same rate
@@ -625,16 +722,13 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         hint: `연필 1자루의 값을 먼저 구하거나, ${unitCount} : ${totalPrice} = ${want} : □ 비례식을 세워 보세요.`,
         answerType: 'number',
         correctAnswer: unitPrice * want,
-        explanations: [
-          {
-            title: '1단계: 한 자루의 값 구하기',
-            content: `${totalPrice} ÷ ${unitCount} = ${unitPrice}원`,
-          },
-          {
-            title: `2단계: ${want}자루의 값 구하기`,
-            content: `${unitPrice} × ${want} = ${unitPrice * want}원`,
-          },
-        ],
+        explanations: steps(
+          ['한 자루의 값 구하기', `전체 값을 자루 수로 나누어요.\n${perPencil}`],
+          [
+            `${want}자루의 값 구하기`,
+            `한 자루의 값에 ${josa(want, '을')} 곱해요.\n${unitPrice / 100} × ${want} = ${since((unitPrice / 100) * want)} ${unitPrice} × ${want} = ${unitPrice * want}\n${want}자루를 사려면 ${unitPrice * want}원이 필요해요.`,
+          ],
+        ),
       };
     }
 
@@ -648,16 +742,13 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       hint: `전체 가격을 연필 개수로 나누면 한 자루의 값을 알 수 있어요.`,
       answerType: 'number',
       correctAnswer: unitPrice,
-      explanations: [
-        {
-          title: '1단계: 한 자루의 값 구하기',
-          content: `${totalPrice}원을 ${unitCount}자루로 똑같이 나누어요.`,
-        },
-        {
-          title: '2단계: 나누어 계산하기',
-          content: `${totalPrice} ÷ ${unitCount} = ${unitPrice}원`,
-        },
-      ],
+      explanations: steps(
+        [
+          '한 자루의 값을 구하는 방법',
+          `연필 ${unitCount}자루가 ${totalPrice}원이에요.\n한 자루의 값은 전체 값을 자루 수로 나누어 구해요.`,
+        ],
+        ['나누어 계산하기', `${perPencil}\n연필 1자루의 값은 ${unitPrice}원이에요.`],
+      ),
     };
   }
 
@@ -671,9 +762,14 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
     );
     const step = 100 / gcd(percent, 100); // smallest total that gives a whole-number answer
     const maxTotal = difficulty === 'hard' ? 200 : 100;
-    const total = step * randomInt(Math.ceil(10 / step), Math.floor(maxTotal / step));
+    let total = step * randomInt(Math.ceil(10 / step), Math.floor(maxTotal / step));
+    // "100의 75%" would only repeat the percent
+    while (total === 100) {
+      total = step * randomInt(Math.ceil(10 / step), Math.floor(maxTotal / step));
+    }
     const answer = (total * percent) / 100;
     const g = gcd(percent, 100); // 75% = 3/4, so divide by 4 and multiply by 3
+    const [n, d] = [percent / g, 100 / g];
     const story = difficulty !== 'easy' && Math.random() < 0.5;
 
     return {
@@ -684,22 +780,27 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       question: story
         ? `사탕 ${total}개 중 ${percent}%를 친구에게 나누어 주었습니다. 친구에게 준 사탕은 몇 개인가요?`
         : `${total}의 ${percent}%는 얼마인가요?`,
-      hint: `${percent}%는 ${josa(`${percent}/100`, '과')} 같아요. 전체에 곱해 보세요.`,
+      hint: `${percent}%는 전체를 100으로 나눈 것 중 ${percent}만큼이에요. 분수 ${josa(`${percent}/100`, '으로')} 바꾸어 생각해 보세요.`,
       answerType: 'number',
       correctAnswer: answer,
-      explanations: [
-        {
-          title: '1단계: 백분율을 기약분수로',
-          content: `${percent}% = ${percent}/100${g > 1 ? ` = ${percent / g}/${100 / g}` : ''}`,
-        },
-        {
-          title: '2단계: 나누고 곱하기',
-          content:
-            percent === g
-              ? `${total} ÷ ${100 / g} = ${answer}`
-              : `${total} ÷ ${100 / g} × ${percent / g} = ${total / (100 / g)} × ${percent / g} = ${answer}`,
-        },
-      ],
+      explanations: steps(
+        [
+          '백분율을 분수로 바꾸기',
+          `${percent}%는 ${percent}/100${copula(`${percent}/100`)}.${g > 1 ? ` 약분하면 ${n}/${d}${copula(`${n}/${d}`)}.` : ''}`,
+        ],
+        [
+          '전체의 얼마인지 구하기',
+          n === 1
+            ? `${total}의 ${josa(`1/${d}`, '은')} ${josa(total, '을')} ${josa(d, '으로')} 똑같이 나눈 것 중 하나예요.\n${total} ÷ ${d} = ${answer}`
+            : `${total}의 ${josa(`${n}/${d}`, '은')} ${josa(total, '을')} ${josa(d, '으로')} 나눈 것 중 ${n}만큼이에요.\n${total} ÷ ${d} = ${total / d}, ${total / d} × ${n} = ${answer}`,
+        ],
+        [
+          '답 말하기',
+          story
+            ? `친구에게 준 사탕은 ${answer}개예요.`
+            : `${total}의 ${percent}%는 ${answer}${copula(answer)}.`,
+        ],
+      ),
     };
   }
 
@@ -728,17 +829,17 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       answerType: 'number',
       correctAnswer: percent,
       explanations: asDecimal
-        ? [
-            { title: '1단계: 100 곱하기', content: `${shown} × 100 = ${percent}` },
-            { title: '2단계: % 붙이기', content: `따라서 ${percent}%입니다.` },
-          ]
-        : [
-            {
-              title: '1단계: 분모를 100으로 만들기',
-              content: `분모 ${den}에 ${josa(100 / den, '을')} 곱하면 100이 되므로 분자에도 곱해요: ${num}/${den} = ${percent}/100`,
-            },
-            { title: '2단계: % 붙이기', content: `${percent}/100 = ${percent}%` },
-          ],
+        ? steps(
+            ['100 곱하기', `비율에 100을 곱하면 백분율이 돼요.\n${shown} × 100 = ${percent}`],
+            ['% 붙이기', `기호 %를 붙이면 ${percent}%예요.`],
+          )
+        : steps(
+            [
+              '분모를 100으로 만들기',
+              `분모 ${den}에 ${josa(100 / den, '을')} 곱하면 100이 돼요. 분자에도 ${josa(100 / den, '을')} 곱해요.\n${num}/${den} = ${percent}/100`,
+            ],
+            ['% 붙이기', `분모가 100일 때 분자가 백분율이에요.\n${percent}/100 = ${percent}%`],
+          ),
     };
   }
 
@@ -757,18 +858,30 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       question: two
         ? `${KID_CALL}가 공부한 시간 중 ${p1}%는 수학, ${p2}%는 국어였습니다. 나머지 과목을 공부한 시간은 전체의 몇 %인가요?`
         : `피자 한 판의 ${p1}%를 먹었습니다. 남은 피자는 전체의 몇 %인가요?`,
-      hint: `전체는 100%예요.`,
+      hint: two
+        ? `전체는 100%예요. 수학, 국어, 나머지 과목을 모두 합하면 100%가 돼요.`
+        : `전체는 100%예요. 먹은 부분과 남은 부분을 합하면 100%가 돼요.`,
       answerType: 'number',
       correctAnswer: rest,
-      explanations: [
-        { title: '1단계: 전체는 100%', content: `전체를 100%로 생각해요.` },
-        {
-          title: '2단계: 빼기',
-          content: two
-            ? `100 - ${p1} - ${p2} = ${rest}이므로 ${rest}%입니다.`
-            : `100 - ${p1} = ${rest}이므로 ${rest}%입니다.`,
-        },
-      ],
+      explanations: two
+        ? steps(
+            ['전체는 100%', `공부한 시간 전체가 100%예요.`],
+            [
+              '수학과 국어 더하기',
+              `${p1} + ${p2} = ${p1 + p2}, 수학과 국어를 공부한 시간은 ${p1 + p2}%예요.`,
+            ],
+            [
+              '나머지 구하기',
+              `전체에서 수학과 국어를 빼요.\n100 - ${p1 + p2} = ${rest}, 나머지 과목은 전체의 ${rest}%예요.`,
+            ],
+          )
+        : steps(
+            ['전체는 100%', `피자 한 판 전체가 100%예요.`],
+            [
+              '먹은 만큼 빼기',
+              `전체에서 먹은 부분을 빼요.\n100 - ${p1} = ${rest}, 남은 피자는 전체의 ${rest}%예요.`,
+            ],
+          ),
     };
   }
 
@@ -796,16 +909,17 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         hint: `${small} 수를 ${big} 수로 나누어 보세요. 나눗셈의 몫은 분수로 나타낼 수 있어요.`,
         answerType: 'fraction',
         correctAnswer: { num: p, den: q },
-        explanations: [
-          {
-            title: '1단계: 나눗셈으로 비교하기',
-            content: `${small} 수를 ${big} 수로 나누면 ${p * m} ÷ ${q * m} = ${p * m}/${q * m}입니다.`,
-          },
-          {
-            title: '2단계: 약분하기',
-            content: `분자와 분모를 최대공약수 ${josa(m, '으로')} 나누면 ${p * m}/${q * m} = ${p}/${q}이므로 ${small} 수는 ${big} 수의 ${p}/${q}배입니다.`,
-          },
-        ],
+        explanations: steps(
+          [
+            '나눗셈으로 비교하기',
+            `몇 배인지는 나눗셈으로 알아봐요.\n(${small} 수) ÷ (${big} 수) = ${p * m} ÷ ${q * m} = ${p * m}/${q * m}`,
+          ],
+          [
+            '약분하기',
+            `분자와 분모를 최대공약수 ${josa(m, '으로')} 나누어요.\n${p * m}/${q * m} = ${p}/${q}`,
+          ],
+          ['답 말하기', `${small} 수는 ${big} 수의 ${p}/${q}배예요.`],
+        ),
       };
     }
 
@@ -822,16 +936,16 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       hint: `몇 배인지는 나눗셈으로 비교해요. (${big} 수) ÷ (${small} 수)를 계산해 보세요.`,
       answerType: 'number',
       correctAnswer: k,
-      explanations: [
-        {
-          title: '1단계: 뺄셈으로 비교하기',
-          content: `${a} - ${b} = ${a - b}이므로 ${big} 수가 ${small} 수보다 ${a - b}${unit} 더 많습니다.`,
-        },
-        {
-          title: '2단계: 나눗셈으로 비교하기',
-          content: `${a} ÷ ${b} = ${k}이므로 ${big} 수는 ${small} 수의 ${k}배입니다.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '비교하는 방법 고르기',
+          `뺄셈으로 비교하면 '몇 ${unit} 더 많은지' 알 수 있어요.\n나눗셈으로 비교하면 '몇 배인지' 알 수 있어요.`,
+        ],
+        [
+          '나눗셈으로 비교하기',
+          `(${big} 수) ÷ (${small} 수) = ${a} ÷ ${b} = ${k}\n${big} 수는 ${small} 수의 ${k}배예요.`,
+        ],
+      ),
     };
   }
 
@@ -853,20 +967,20 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         hint: `비율 ${josa(rate, '은')} ${d}/10${copula(d)}. 기준량을 10묶음으로 나누면 그중 ${d}묶음이 비교하는 양이에요.`,
         answerType: 'number',
         correctAnswer: base,
-        explanations: [
-          {
-            title: '1단계: 비율을 분수로 나타내기',
-            content: `비율 ${josa(rate, '은')} ${d}/10이므로 기준량을 10묶음으로 똑같이 나눈 것 중 ${d}묶음이 비교하는 양 ${compared}입니다.`,
-          },
-          {
-            title: '2단계: 1묶음의 크기 구하기',
-            content: `${compared} ÷ ${d} = ${m}`,
-          },
-          {
-            title: '3단계: 기준량 구하기',
-            content: `기준량은 10묶음이므로 ${m} × 10 = ${base}입니다. (확인: ${base} × ${rate} = ${compared})`,
-          },
-        ],
+        explanations: steps(
+          [
+            '비율을 분수로 나타내기',
+            `비율 ${josa(rate, '은')} ${josa(`${d}/10`, '과')} 같아요.\n기준량을 10묶음으로 똑같이 나누면 그중 ${d}묶음이 비교하는 양이에요.`,
+          ],
+          [
+            '1묶음의 크기 구하기',
+            `${d}묶음이 ${compared}${copula(compared)}.\n1묶음은 ${compared} ÷ ${d} = ${m}${copula(m)}.`,
+          ],
+          [
+            '기준량 구하기',
+            `기준량은 10묶음이에요.\n${m} × 10 = ${base}, 기준량은 ${base}${copula(base)}.`,
+          ],
+        ),
       };
     }
 
@@ -886,21 +1000,29 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       question: story
         ? `${KID_CALL}네 학년 학생 ${base}명 중 안경을 쓴 학생의 비율은 ${rate}입니다. 안경을 쓴 학생은 몇 명인가요?`
         : `기준량이 ${base}이고 비율이 ${rate}일 때 비교하는 양은 얼마인가요?`,
-      hint: `비율은 (비교하는 양) ÷ (기준량)이므로 (비교하는 양) = (기준량) × (비율)이에요.`,
+      hint: `비율은 기준량을 1로 볼 때 비교하는 양의 크기예요. (비교하는 양) = (기준량) × (비율)로 구해요.`,
       answerType: 'number',
       correctAnswer: compared,
-      explanations: [
-        {
-          title: '1단계: 비교하는 양을 구하는 식',
-          content: story
-            ? `전체 학생 수 ${base}명이 기준량이므로 (안경을 쓴 학생 수) = ${base} × ${rate}입니다.`
-            : `(비교하는 양) = (기준량) × (비율) = ${base} × ${rate}입니다.`,
-        },
-        {
-          title: '2단계: 계산하기',
-          content: `${difficulty === 'easy' ? `${rate} = ${num}/10이므로 ` : ''}${base} × ${rate} = ${base} ÷ ${den}${num === 1 ? '' : ` × ${num} = ${base / den} × ${num}`} = ${compared}`,
-        },
-      ],
+      explanations: steps(
+        [
+          '식 세우기',
+          story
+            ? `전체 학생 수 ${base}명이 기준량이에요.\n(안경을 쓴 학생 수) = (기준량) × (비율) = ${base} × ${rate}`
+            : `(비교하는 양) = (기준량) × (비율)이에요.\n${base} × ${josa(rate, '을')} 계산해요.`,
+        ],
+        difficulty === 'easy' && [
+          '소수를 분수로 바꾸기',
+          `${josa(rate, '은')} ${josa(`${num}/10`, '과')} 같아요.`,
+        ],
+        [
+          '계산하기',
+          `${
+            num === 1
+              ? `${josa(base, '을')} ${josa(den, '으로')} 나누어요.\n${base} ÷ ${den} = ${compared}`
+              : `${josa(base, '을')} ${josa(den, '으로')} 나눈 다음 ${josa(num, '을')} 곱해요.\n${base} ÷ ${den} = ${base / den}, ${base / den} × ${num} = ${compared}`
+          }\n${story ? `안경을 쓴 학생은 ${compared}명이에요.` : `비교하는 양은 ${compared}${copula(compared)}.`}`,
+        ],
+      ),
     };
   }
 
@@ -923,6 +1045,7 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       let [area2, density2] = town();
       while (density2 === density) [area2, density2] = town();
       const best = Math.max(density, density2);
+      const crowded = density > density2 ? '푸른' : '햇살';
 
       return {
         id,
@@ -934,17 +1057,20 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         hint: `넓이에 대한 인구의 비율(인구 ÷ 넓이)이 클수록 인구가 더 밀집해요. 두 마을의 비율을 각각 구해 비교해요.`,
         answerType: 'number',
         correctAnswer: best,
-        explanations: [
-          { title: '1단계: 푸른 마을의 비율 구하기', content: `${people} ÷ ${area} = ${density}` },
-          {
-            title: '2단계: 햇살 마을의 비율 구하기',
-            content: `${area2 * density2} ÷ ${area2} = ${density2}`,
-          },
-          {
-            title: '3단계: 비교하기',
-            content: `${best} > ${Math.min(density, density2)}이므로 ${density > density2 ? '푸른' : '햇살'} 마을이 더 밀집하고, 1km²에 ${best}명이 사는 셈입니다.`,
-          },
-        ],
+        explanations: steps(
+          [
+            '푸른 마을의 비율 구하기',
+            `푸른 마을에서 1km²에 사는 사람 수를 구해요.\n${people} ÷ ${area} = ${density}`,
+          ],
+          [
+            '햇살 마을의 비율 구하기',
+            `햇살 마을에서 1km²에 사는 사람 수를 구해요.\n${area2 * density2} ÷ ${area2} = ${density2}`,
+          ],
+          [
+            '비교하기',
+            `${josa(best, '이')} ${Math.min(density, density2)}보다 커서 ${crowded} 마을이 더 밀집해요(빽빽하게 모여 살아요).\n${crowded} 마을은 1km²에 ${best}명이 사는 셈이에요.`,
+          ],
+        ),
       };
     }
 
@@ -958,16 +1084,16 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       hint: `넓이가 기준량, 인구가 비교하는 양이에요. 인구 ÷ 넓이를 계산해요.`,
       answerType: 'number',
       correctAnswer: density,
-      explanations: [
-        {
-          title: '1단계: 기준량과 비교하는 양',
-          content: `기준량은 넓이 ${area}km², 비교하는 양은 인구 ${people}명입니다.`,
-        },
-        {
-          title: '2단계: 비율 구하기',
-          content: `${people} ÷ ${area} = ${density}, 1km²에 ${density}명이 사는 셈입니다.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '기준량과 비교하는 양 찾기',
+          `'넓이에 대한'이라고 했으니까 넓이 ${area}km²가 기준량이에요.\n인구 ${people}명은 비교하는 양이에요.`,
+        ],
+        [
+          '비율 구하기',
+          `비율은 (비교하는 양) ÷ (기준량)이에요.\n${people} ÷ ${area} = ${density}, 1km²에 ${density}명이 사는 셈이에요.`,
+        ],
+      ),
     };
   }
 
@@ -993,8 +1119,6 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
     const [name, bundles] = Math.random() < 0.5 ? [KID_CALL, r1] : [friend, r2];
     const given = (gap ? hi - lo : bundles) * unit;
     const setup = `${KID_CALL}와 ${friend}가 스티커를 ${r1} : ${r2}의 비로 나누어 가졌더니`;
-    // 1 bundle needs no division
-    const perBundle = (n: number) => (n === 1 ? `${unit}장` : `${given} ÷ ${n} = ${unit}장`);
 
     return {
       id,
@@ -1010,22 +1134,27 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
         : `${name}의 몫은 전체 (${r1} + ${r2} = ${r1 + r2})묶음 중 ${bundles}묶음이에요. 1묶음이 몇 장인지 먼저 구해 보세요!`,
       answerType: 'number',
       correctAnswer: total,
-      explanations: [
-        {
-          title: '1단계: 비의 합 구하기',
-          content: `비의 합은 ${r1} + ${r2} = ${r1 + r2}이므로 전체는 ${r1 + r2}묶음이에요.`,
-        },
-        {
-          title: '2단계: 1묶음의 크기 구하기',
-          content: gap
-            ? `두 사람의 몫의 차는 ${hi} - ${lo} = ${hi - lo}묶음이고 이것이 ${given}장이므로 1묶음은 ${perBundle(hi - lo)}이에요.`
-            : `${name}의 몫 ${bundles}묶음이 ${given}장이므로 1묶음은 ${perBundle(bundles)}이에요.`,
-        },
-        {
-          title: '3단계: 전체 구하기',
-          content: `전체는 ${r1 + r2}묶음이므로 ${unit} × ${r1 + r2} = ${total}장이에요.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '몫을 묶음으로 생각하기',
+          `${r1} : ${josa(r2, '으로')} 나누었으니까 ${KID_CALL}는 ${r1}묶음, ${friend}는 ${r2}묶음을 가졌어요.`,
+        ],
+        [
+          '1묶음의 크기 구하기',
+          // 1 bundle needs no division
+          gap
+            ? hi - lo === 1
+              ? `두 사람의 차는 ${hi} - ${lo} = 1묶음이에요.\n그 1묶음이 바로 ${given}장이에요.`
+              : `두 사람의 차는 ${hi} - ${lo} = ${hi - lo}묶음이에요.\n${hi - lo}묶음이 ${given}장이니까 1묶음은 ${given} ÷ ${hi - lo} = ${unit}장이에요.`
+            : bundles === 1
+              ? `${name}는 1묶음을 가졌어요.\n1묶음이 바로 ${given}장이에요.`
+              : `${name}의 ${bundles}묶음이 ${given}장이에요.\n1묶음은 ${given} ÷ ${bundles} = ${unit}장이에요.`,
+        ],
+        [
+          '전체 구하기',
+          `전체는 ${r1} + ${r2} = ${r1 + r2}묶음이에요.\n${unit} × ${r1 + r2} = ${total}, 처음에 있던 스티커는 모두 ${total}장이에요.`,
+        ],
+      ),
     };
   }
 
@@ -1070,21 +1199,32 @@ export function generateRatioProblem(difficulty: Difficulty): Problem {
       : `전체를 (${r1} + ${r2} = ${r1 + r2})묶음으로 똑같이 나눈 다음, 그중 ${targetRatio}묶음이 몇 장인지 구하면 돼요!`,
     answerType: 'number',
     correctAnswer: gap ? gapRatio * unit : targetAns,
-    explanations: [
-      {
-        title: '1단계: 비의 합 구하기',
-        content: `비의 합은 ${r1} + ${r2} = ${r1 + r2}이므로 전체를 ${r1 + r2}묶음으로 똑같이 나눠요.`,
-      },
-      {
-        title: '2단계: 1묶음의 크기 구하기',
-        content: `${total} ÷ ${r1 + r2} = ${unit}이므로 1묶음은 ${unit}장이에요.`,
-      },
-      {
-        title: '3단계: 배분하기',
-        content: gap
-          ? `두 사람의 몫은 ${r1}묶음과 ${r2}묶음이므로 차는 ${gapRatio}묶음, ${unit} × ${gapRatio} = ${gapRatio * unit}장이에요.`
-          : `${targetName}의 몫은 전체 ${r1 + r2}묶음 중 ${targetRatio}묶음이므로 ${total} × ${targetRatio}/${r1 + r2} = ${unit} × ${targetRatio} = ${targetAns}장이에요.`,
-      },
-    ],
+    explanations: steps(
+      [
+        '전체를 묶음으로 나누기',
+        `${r1} : ${josa(r2, '으로')} 나누니까 ${KID_CALL}는 ${r1}묶음, ${friend}는 ${r2}묶음을 가져요.\n전체는 ${r1} + ${r2} = ${r1 + r2}묶음이에요.`,
+      ],
+      [
+        '1묶음의 크기 구하기',
+        `스티커 ${total}장을 ${r1 + r2}묶음으로 똑같이 나누어요.\n${total} ÷ ${r1 + r2} = ${unit}, 1묶음은 ${unit}장이에요.`,
+      ],
+      gap
+        ? [
+            '두 사람의 차 구하기',
+            `두 사람의 차는 ${Math.max(r1, r2)} - ${Math.min(r1, r2)} = ${gapRatio}묶음이에요.\n${
+              gapRatio === 1
+                ? `1묶음이 ${unit}장이니까 스티커 수의 차는 ${unit}장이에요.`
+                : `${unit} × ${gapRatio} = ${gapRatio * unit}, 스티커 수의 차는 ${gapRatio * unit}장이에요.`
+            }`,
+          ]
+        : [
+            `${targetName}의 몫 구하기`,
+            `${targetName}는 ${r1 + r2}묶음 중 ${targetRatio}묶음을 가져요.\n${
+              targetRatio === 1
+                ? `1묶음이 ${unit}장이니까 ${targetName}가 갖게 될 스티커는 ${targetAns}장이에요.`
+                : `${unit} × ${targetRatio} = ${targetAns}, ${targetName}가 갖게 될 스티커는 ${targetAns}장이에요.`
+            }`,
+          ],
+    ),
   };
 }

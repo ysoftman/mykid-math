@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const UNITS = [
@@ -139,10 +140,19 @@ export const DecimalDivLab: React.FC = () => {
         </p>
       </div>
 
+      <LabConcept
+        points={[
+          '2.4 ÷ 0.4는 2.4 안에 0.4가 몇 번 들어가는지 구하는 거예요.',
+          '두 수에 똑같이 10이나 100을 곱해도 몫은 변하지 않아요.',
+          '그래서 나누는 수를 자연수로 만든 다음 자연수처럼 나눠요.',
+        ]}
+        example="2.4 ÷ 0.4는 두 수에 10을 곱한 24 ÷ 4와 몫이 같아서 6이에요."
+      />
+
       <LabGuide />
 
       <div className="space-y-3">
-        <Heading step={1}>0.1, 0.01이 몇 개인지로 나누기</Heading>
+        <Heading step={1}>0.1, 0.01이 몇 개인지 세어 나누기</Heading>
         <div role="group" aria-label="세는 단위" className="flex flex-wrap gap-2">
           {UNITS.map((u, i) => (
             <button
@@ -198,7 +208,7 @@ export const DecimalDivLab: React.FC = () => {
               {josa(dividend, '은')} {unit.text}이 {count}개,
             </span>{' '}
             <span className="whitespace-nowrap">
-              {josa(divisor, '은')} {unit.text}이 {size}개이므로
+              {josa(divisor, '은')} {unit.text}이 {size}개라서
             </span>{' '}
             <span className="whitespace-nowrap">
               {count} ÷ {josa(size, '과')} 몫이 같아요.
@@ -274,7 +284,9 @@ export const DecimalDivLab: React.FC = () => {
           </ol>
           <p className="text-sm font-bold text-teal-200">
             {shift < bPlaces
-              ? '나누는 수가 아직 소수예요. 두 수에 10을 더 곱해 보세요.'
+              ? shift === 0
+                ? '나누는 수가 소수예요. 두 수에 10을 곱해 보세요.'
+                : '나누는 수가 아직 소수예요. 두 수에 10을 한 번 더 곱해 보세요.'
               : shift === bPlaces
                 ? `나누는 수가 자연수 ${josa(right, '이')} 되었어요. 이제 ${left} ÷ ${josa(right, '을')} 계산하면 돼요.`
                 : '나누는 수가 이미 자연수라서 더 옮기지 않아도 돼요. 더 옮겨도 몫은 같아요.'}
@@ -359,8 +371,8 @@ export const DecimalDivLab: React.FC = () => {
         <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
           <strong>기억해요:</strong> 나누는 수와 나누어지는 수에 똑같은 수를 곱해도 몫은 변하지
-          않아요. 하지만 남는 양의 소수점은 옮긴 자리가 아니라 나누어지는 수의 처음 소수점 자리에
-          맞추어 찍어요.
+          않아요. 남는 양은 나누어지는 수와 소수점 자리를 맞추어 써요. 13.4L를 3L씩 담으면 14L가
+          아니라 1.4L가 남아요.
         </p>
       </div>
     </section>

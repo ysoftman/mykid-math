@@ -292,6 +292,111 @@ test('no subtopic takes over a run of back-to-back questions', () => {
   }
 });
 
+test('a box given in m and cm does not show its volume as one of the edges', () => {
+  let seen = 0;
+  for (let i = 0; i < RUNS * 2; i++) {
+    const p = generateVolumeProblem('hard');
+    if (p.subtopic !== '단위를 m로 바꾸어 부피 구하기') continue;
+    seen++;
+    const edges = [...p.question.matchAll(/(?:가로|세로|높이) (\d+)(cm|m)/g)].map(
+      ([, value, unit]) => (unit === 'cm' ? Number(value) / 100 : Number(value)),
+    );
+    // Two edges of 1m leave the third edge as the answer, as in 6m × 1m × 100cm
+    expect(edges.filter((edge) => edge === 1).length).toBeLessThan(2);
+    expect(edges).not.toContain(p.correctAnswer as number);
+  }
+  expect(seen).toBeGreaterThan(100);
+});
+
+test('the surface of a box is explained face by face', () => {
+  let seen = 0;
+  for (const difficulty of ['easy', 'medium'] as const) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateVolumeProblem(difficulty);
+      if (p.subtopic !== '직육면체의 겉넓이') continue;
+      seen++;
+      const [a, b, c] = numbers(p.question);
+      const [faces, sum, pairs] = p.explanations.map((e) => e.content);
+      // One face on each line, then their sum, then the faces opposite
+      expect(faces.split('\n')).toEqual([
+        `위(가로 × 세로): ${a} × ${b} = ${a * b}cm²`,
+        `앞(가로 × 높이): ${a} × ${c} = ${a * c}cm²`,
+        `옆(세로 × 높이): ${b} × ${c} = ${b * c}cm²`,
+      ]);
+      const three = a * b + a * c + b * c;
+      expect(sum).toContain(`${a * b} + ${a * c} + ${b * c} = ${three}cm²`);
+      expect(pairs).toContain('합동(모양과 크기가 같음)');
+      expect(pairs).toContain(`${three} × 2 = ${p.correctAnswer}cm²`);
+    }
+  }
+  expect(seen).toBeGreaterThan(100);
+});
+
+test('explanations say what is worked out and split products that carry', () => {
+  let split = 0;
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateVolumeProblem(difficulty);
+      // A hint points at the idea and the first move, not at a formula
+      expect(p.hint).not.toMatch(/[=×÷]/);
+      expect(p.hint.match(/[.?](?= |$)/g)?.length).toBeLessThanOrEqual(2);
+      for (const { content } of p.explanations) {
+        const lines = content.split('\n');
+        // Words come before the first calculation, and no line runs on
+        expect(lines[0]).toMatch(/[가-힣]/);
+        expect(content).not.toMatch(/이므로|이며/);
+        for (const line of lines) {
+          if (line.length > 50)
+            throw new Error(`${p.subtopic}: ${line.length} letters in "${line}"`);
+        }
+        // 24 × 6 carries, so the next line splits it into 20 × 6 and 4 × 6
+        for (const [, m, n] of content.matchAll(/(\d{2,}) × (\d) = \d/g)) {
+          const [ones, times] = [Number(m) % 10, Number(n)];
+          if (times < 3 || ones * times < 10) continue;
+          const tens = Number(m) - ones;
+          expect(content).toContain(`${tens} × ${n} = ${tens * times}`);
+          expect(content).toContain(`${ones} × ${n} = ${ones * times}`);
+          split++;
+        }
+      }
+    }
+  }
+  expect(split).toBeGreaterThan(100);
+});
+
+test('steps name the boxes and units they work on', () => {
+  const seen = new Set<string>();
+  for (const difficulty of ['medium', 'hard'] as const) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateVolumeProblem(difficulty);
+      const [first, second] = p.explanations;
+      if (p.subtopic === '부피가 같은 직육면체의 높이') {
+        // "이 직육면체의 가로" could be either box
+        expect(p.question).not.toContain('이 직육면체');
+        const clay = p.question.includes('찰흙');
+        expect(first.title).toContain(clay ? '처음 찰흙' : '직육면체 가');
+        expect(second.title).toContain(clay ? '새 직육면체' : '직육면체 나');
+        seen.add(clay ? 'clay' : 'boxes');
+      }
+      if (p.subtopic === UNIT_SUBTOPIC) {
+        expect(first.content).toContain('100 × 100 × 100 = 1000000cm³');
+        expect(first.content).toContain('1m³ = 1000000cm³');
+        seen.add('unit');
+      }
+      if (p.subtopic === '정육면체의 부피' && p.question.startsWith('부피가')) {
+        // Cubes of 2, 3, ... up to the edge, one on each line
+        const edge = p.correctAnswer as number;
+        const tried = Array.from({ length: edge - 1 }, (_, k) => k + 2);
+        expect(first.content.split('\n').slice(2)).toEqual(
+          tried.map((e) => `${e} × ${e} × ${e} = ${e ** 3}`),
+        );
+        seen.add('cube');
+      }
+    }
+  }
+  expect([...seen].sort()).toEqual(['boxes', 'clay', 'cube', 'unit']);
+});
+
 // Labels and corner points of a sketch as they are drawn in its 240 × 190 view box
 function drawnSketch(visual: Visual<'cuboid'>) {
   const html = renderToStaticMarkup(createElement(ProblemDiagram, { visual }));
@@ -385,13 +490,20 @@ test('the lab and its drawings render for every size', async () => {
   // 5 × 3 × 4 box, then the 1m³ box filled with 50cm cubes
   for (const text of [
     '5 × 3 × 4 = 60cm³',
-    '(15 + 20 + 12) × 2 = 94cm²',
+    // In two pieces, so a phone breaks the line before the equals sign and not inside the sum
+    '<span class="inline-block">(15 + 20 + 12) × 2</span> <span class="inline-block">= 94cm²</span>',
     '15 × 2 + 64 = 94cm²',
     '2 × 2 × 2 = 8개',
     '2m³ = 2000000cm³',
   ]) {
     expect(lab).toContain(text);
   }
+  // The ideas of the unit come first, in words a child can read alone
+  expect(lab.indexOf('핵심 개념')).toBeGreaterThan(-1);
+  expect(lab.indexOf('핵심 개념')).toBeLessThan(lab.indexOf('모서리 길이를 바꿔 보세요'));
+  expect(lab).toContain('부피는 1cm³ 쌓기나무가 몇 개 들어가는지를 나타내요.');
+  expect(lab).toContain('합동(모양과 크기가 같음)\u2060이라');
+  expect(lab).not.toContain('이므로');
 
   const sizes = [1, 2, 5, 10].flatMap((a) =>
     [1, 5, 10].flatMap((b) => [1, 4, 10].map((c): [number, number, number] => [a, b, c])),

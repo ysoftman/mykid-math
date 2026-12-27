@@ -227,6 +227,439 @@ test('easy divides by natural numbers', () => {
   }
 });
 
+const titlesOf = (p: Problem) => p.explanations.map((e) => e.title.replace(/^\d+단계: /, ''));
+const linesOf = (p: Problem, title: string) => {
+  const step = p.explanations.find((e) => e.title.replace(/^\d+단계: /, '') === title);
+  if (!step) throw new Error(`no step "${title}" in ${p.subtopic}: ${p.question}`);
+  return step.content.split('\n');
+};
+const eachDivision = (check: (p: Problem) => void) => {
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) check(generateDecimalDivProblem(difficulty));
+  }
+};
+// A decimal as a whole count of thousandths, so products are compared without float error
+const thousandths = (n: number) => Math.round(n * 1000);
+// How a sentence ends after a number: 영, 일, 삼, 육, 칠 and 팔 end in a consonant
+const endOf = (n: number | string) => ('013678'.includes(String(n).slice(-1)) ? '이에요' : '예요');
+// After a unit it goes by how the unit is read: 킬로그램, 도막 and 컵 end in a consonant
+const UNIT_END: Record<string, string> = {
+  kg: '이에요',
+  도막: '이에요',
+  컵: '이에요',
+  m: '예요',
+  km: '예요',
+  L: '예요',
+  'm²': '예요',
+  개: '예요',
+  배: '예요',
+};
+
+// Every other unit says "이에요/예요"; these explanations ended in "입니다"
+test('explanations and hints are in the spoken tone of the other units', () => {
+  const seen = new Set<string>();
+  eachDivision((p) => {
+    for (const text of [p.hint, ...p.explanations.map((e) => e.content)]) {
+      for (const line of text.split('\n')) {
+        if (/습니다|입니다|합니다|됩니다/.test(line)) throw new Error(`${p.subtopic}: "${line}"`);
+        // A sentence ends in 요, or the line is the expression the sentence above announced
+        if (!/(요[.!]|\d|\d\.\.\.)$/.test(line)) throw new Error(`${p.subtopic}: "${line}"`);
+        // A fraction is read from its numerator, as in 75/100예요
+        for (const [, n, end] of line.matchAll(/(\d+(?:\.\d+)?)(?:\/\d+)?(이에요|예요)/g)) {
+          expect(`${n}${end}`).toBe(`${n}${endOf(n)}`);
+          seen.add(end);
+        }
+        for (const [, unit, end] of line.matchAll(/\d(m²|km|kg|m|L|도막|개|컵|배)(이에요|예요)/g)) {
+          expect(`${unit}${end}`).toBe(`${unit}${UNIT_END[unit]}`);
+          seen.add(`${unit}${end}`);
+        }
+      }
+    }
+    // The question keeps the tone of a textbook
+    expect(p.question).toMatch(/(세요|나요\?|가요\?)/);
+  });
+  expect([...seen].sort()).toEqual(
+    [...Object.entries(UNIT_END).map(([unit, end]) => `${unit}${end}`), '예요', '이에요'].sort(),
+  );
+});
+
+test('explanations are in short spoken lines', () => {
+  eachDivision((p) => {
+    for (const { content } of p.explanations) {
+      // "~이므로" and "~되도록 ... 합니다: 식" were the long written forms
+      expect(content).not.toMatch(/이므로|되도록/);
+      for (const line of content.split('\n')) {
+        expect(line.length).toBeGreaterThan(0);
+        if (line.length > 46) throw new Error(`${p.subtopic}: long line "${line}"`);
+      }
+    }
+  });
+});
+
+// "247 ÷ 19 = 13" was given with no way to reach it
+test('a division beyond the times table is worked out from the largest place of the quotient', () => {
+  const plain = /^(\d+) ÷ (\d+) = (\d+)(?:이에요|예요)\.$/;
+  const byProduct = /^(\d+) × (\d+) = (\d+)(?:이라서|라서) (\d+) ÷ (\d+) = (\d+)(?:이에요|예요)\.$/;
+  const taking = /^(\d+) × (\d+) = (\d+)이고, (\d+) - (\d+) = (\d+)[이가] 남아요\.$/;
+  const dividing = /^(\d+) ÷ (\d+) = (\d+)(?:이라서|라서) 몫은 ([\d +]+) = (\d+)(?:이에요|예요)\.$/;
+  const multiplying =
+    /^(\d+) × (\d+) = (\d+)(?:이라서|라서) 몫은 ([\d +]+) = (\d+)(?:이에요|예요)\.$/;
+  const kinds = { plain: 0, product: 0, twoParts: 0, threeParts: 0, twoDigitDivisor: 0 };
+  eachDivision((p) => {
+    const step = p.explanations.find((e) => /: 자연수의 나눗셈(으로)? 계산하기$/.test(e.title));
+    if (!step) return;
+    const lines = step.content.split('\n');
+    // The dividend still has a decimal point, so the step first says to leave it out
+    if (step.title.endsWith('나눗셈으로 계산하기')) {
+      expect(lines.shift()).toBe('소수점이 없다고 생각하고 자연수처럼 나눠요.');
+    }
+    let quotient: number;
+    if (lines.length === 1 && plain.test(lines[0])) {
+      const [a, b, q] = read(lines[0], plain);
+      expect([b * q, q < 10, b < 10]).toEqual([a, true, true]);
+      kinds.plain++;
+      quotient = q;
+    } else if (lines.length === 1) {
+      const [b, q, a, a2, b2, q2] = read(lines[0], byProduct);
+      expect([b * q, a2, b2, q2]).toEqual([a, a, b, q]);
+      // One line is enough for 36 × 5 = 180 and for 8 × 20 = 160
+      expect(/^[1-9]0*$/.test(String(q))).toBe(true);
+      kinds.product++;
+      quotient = q;
+    } else {
+      // 195 is taken away as 100, then 90, and the 5 that is left is divided
+      const last = lines.pop() ?? '';
+      const taken = lines.map((line) => read(line, taking));
+      const divisor = taken[0][0];
+      const byTable = divisor < 10;
+      const [x, y, z] = read(last, byTable ? dividing : multiplying);
+      const [left, by, tail] = byTable ? [x, y, z] : [z, x, y];
+      const sum = (last.match(byTable ? dividing : multiplying)?.[4] ?? '')
+        .split(' + ')
+        .map(Number);
+      const q = Number(last.match(/= (\d+)(?:이에요|예요)\.$/)?.[1]);
+      let rest = divisor * q;
+      for (const [i, [b, part, product, from, minus, remains]] of taken.entries()) {
+        expect([b, part, product, from, minus]).toEqual([divisor, sum[i], b * part, rest, product]);
+        rest -= product;
+        expect(remains).toBe(rest);
+      }
+      expect([left, by, tail * divisor]).toEqual([rest, divisor, rest]);
+      // Each part is one place of the quotient: 100 + 90 + 5
+      expect(sum).toEqual([...taken.map((t) => t[1]), tail]);
+      expect(sum.map(String).every((part) => /^[1-9]0*$/.test(part))).toBe(true);
+      expect(sum.map((part) => String(part).length)).toEqual(
+        [...sum.map((part) => String(part).length)].sort((m, n) => n - m),
+      );
+      expect(new Set(sum.map((part) => String(part).length)).size).toBe(sum.length);
+      expect(sum.reduce((m, n) => m + n, 0)).toBe(q);
+      kinds[sum.length === 3 ? 'threeParts' : 'twoParts']++;
+      if (!byTable) kinds.twoDigitDivisor++;
+      quotient = q;
+    }
+    // The natural quotient has the digits of the answer
+    expect([1, 10, 100].map((scale) => quotient / scale)).toContain(Number(p.correctAnswer));
+  });
+  // A quotient of 100 or more is the rarest, a few dozen in a run
+  for (const count of Object.values(kinds)) expect(count).toBeGreaterThan(5);
+});
+
+test('moving both decimal points says that the quotient stays the same', () => {
+  let moved = 0;
+  eachDivision((p) => {
+    const step = p.explanations.find((e) => /: 소수점 옮기기 \(10+배\)$/.test(e.title));
+    if (!step) return;
+    moved++;
+    const [how, same, ...rest] = step.content.split('\n');
+    expect(rest).toEqual([]);
+    const [divisor, factor] = read(
+      how,
+      /^나누는 수 ([\d.]+)[이가] 자연수가 되게 두 수에 (10+)[을를] 곱해요\.$/,
+    );
+    expect(step.title.endsWith(`(${factor}배)`)).toBe(true);
+    const [a, b, a2, b2] = read(
+      same,
+      /^([\d.]+) ÷ ([\d.]+)[과와] ([\d.]+) ÷ (\d+)[은는] 몫이 같아요\.$/,
+    );
+    expect(b).toBe(divisor);
+    expect([thousandths(a) * factor, thousandths(b) * factor]).toEqual([
+      thousandths(a2),
+      thousandths(b2),
+    ]);
+    // Just far enough for the divisor to be a natural number
+    expect(Number.isInteger(b2)).toBe(true);
+    expect(Number.isInteger(b2 / 10) && Number.isInteger((b * factor) / 100)).toBe(false);
+    expect(a / b).toBeCloseTo(Number(p.correctAnswer), 9);
+  });
+  expect(moved).toBeGreaterThan(1000);
+});
+
+test('bringing down a 0 is its own step', () => {
+  let brought = 0;
+  eachDivision((p) => {
+    const titles = titlesOf(p);
+    if (!titles.includes('끝자리에 0 붙이기')) {
+      if (p.subtopic === '0을 내려 계산하는 나눗셈') throw new Error(`no 0 in ${p.question}`);
+      return;
+    }
+    brought++;
+    expect(['0을 내려 계산하는 나눗셈', '소수의 나눗셈']).toContain(p.subtopic);
+    expect(titles.slice(titles.indexOf('끝자리에 0 붙이기'))).toEqual([
+      '끝자리에 0 붙이기',
+      '자연수의 나눗셈으로 계산하기',
+      '몫에 소수점 찍기',
+    ]);
+    const [why, how] = linesOf(p, '끝자리에 0 붙이기');
+    const [value] = read(why, /^([\d.]+)의 끝자리까지 나누어도 나머지가 남아요\.$/);
+    const [from, to] = (
+      how.match(/^그래서 ([\d.]+)[을를] ([\d.]+)으로 생각하고 0을 내려 계산해요\.$/) ?? []
+    ).slice(1);
+    expect(Number(from)).toBe(value);
+    // 1.3 becomes 1.30, and 48 becomes 48.0
+    expect(to).toBe(from.includes('.') ? `${from}0` : `${from}.0`);
+    const [padded, whole, part] = (
+      linesOf(p, '몫에 소수점 찍기')[0].match(/^([\d.]+)[은는] (\d+)의 1\/(10+)이에요\.$/) ?? []
+    ).slice(1);
+    expect(padded).toBe(to);
+    expect(Number(whole)).toBe(Number(to.replace('.', '')));
+    expect(Number(part)).toBe(10 ** to.split('.')[1].length);
+  });
+  expect(brought).toBeGreaterThan(300);
+});
+
+test('a quotient with 0 in its first decimal place is found in two parts', () => {
+  eachDivision((p) => {
+    if (p.subtopic !== '몫의 소수 첫째 자리가 0인 나눗셈') return;
+    const [dividend, n] = numbers(p.question);
+    const answer = Number(p.correctAnswer);
+    const whole = Math.floor(answer);
+    const part = Math.round((answer - whole) * 100);
+    expect(titlesOf(p)).toEqual([
+      '두 부분으로 갈라 생각하기',
+      '자연수 부분 나누기',
+      '소수 부분 나누기',
+      '두 몫 더하기',
+    ]);
+    expect(numbers(linesOf(p, '두 부분으로 갈라 생각하기').join(' '))).toEqual([
+      dividend,
+      whole * n,
+      (part * n) / 100,
+      n,
+    ]);
+    expect(thousandths(whole * n) + thousandths((part * n) / 100)).toBe(thousandths(dividend));
+    expect(linesOf(p, '자연수 부분 나누기')).toEqual([
+      `${whole * n} ÷ ${n} = ${whole}${endOf(whole)}.`,
+    ]);
+    // 42 ÷ 7 = 6 in the times table gives 0.42 ÷ 7 = 0.06
+    expect(numbers(linesOf(p, '소수 부분 나누기').join(' '))).toEqual([
+      part * n,
+      n,
+      part,
+      (part * n) / 100,
+      n,
+      part / 100,
+    ]);
+    expect(linesOf(p, '두 몫 더하기')).toEqual([
+      `${whole} + ${part / 100} = ${answer}${endOf(answer)}.`,
+      '소수 첫째 자리의 0을 빠뜨리지 않도록 조심해요.',
+    ]);
+  });
+});
+
+test('a quotient is written as a decimal through a fraction over 10, 100 or 1000', () => {
+  const split = /^(\d+) × (\d+) = (\d+) × (\d+) \+ (\d+) × (\d+) = (\d+) \+ (\d+) = (\d+)$/;
+  const seen = { mixed: 0, split: 0 };
+  eachDivision((p) => {
+    if (p.subtopic !== '몫을 소수로 나타내기') return;
+    const [a, b] = numbers(p.question);
+    const den = [10, 100, 1000].find((d) => d % b === 0) ?? 0;
+    const factor = den / b;
+    // 19 ÷ 4 needed 19 × 25; as 4와 3/4 it needs 3 × 25
+    const mixed = a > b && factor >= 25;
+    const whole = mixed ? Math.floor(a / b) : 0;
+    const num = a - whole * b;
+    const make = `분모를 ${den}으로 만들기`;
+    expect(titlesOf(p)).toEqual([
+      '분수로 나타내기',
+      ...(mixed ? ['대분수로 바꾸기'] : []),
+      make,
+      '소수로 나타내기',
+    ]);
+    expect(linesOf(p, '분수로 나타내기')).toEqual([
+      '나눗셈의 몫은 분수로 나타낼 수 있어요.',
+      `${a} ÷ ${b} = ${a}/${b}`,
+    ]);
+    if (mixed) {
+      seen.mixed++;
+      expect(num).toBeLessThan(b);
+      const [said, written] = linesOf(p, '대분수로 바꾸기');
+      expect(numbers(said)).toEqual([a, b, whole, num]);
+      expect(said).toMatch(/^\d+ ÷ \d+의 몫은 \d+이고 \d+[이가] 남아요\.$/);
+      expect(written).toMatch(
+        new RegExp(`^그래서 ${a}/${b} = ${whole}[과와] ${num}/${b}${endOf(num)}\\.$`),
+      );
+    }
+    const [bottom, top, product, ...rest] = linesOf(p, make);
+    expect(rest).toEqual([]);
+    expect(read(bottom, /^분모 (\d+)에 (\d+)[을를] 곱하면 (\d+)이 돼요\.$/)).toEqual([
+      b,
+      factor,
+      den,
+    ]);
+    expect(
+      read(top, /^분자에도 (\d+)[을를] 곱하면 (\d+)\/(\d+) = (\d+)\/(\d+)(?:이에요|예요)\.$/),
+    ).toEqual([factor, num, b, num * factor, den]);
+    // What is left beyond the times table, such as 13 × 25 and 7 × 125, is shown in two parts
+    const beyond = (num >= 10 && factor >= 25) || (num > 1 && factor === 125);
+    expect(product !== undefined).toBe(beyond);
+    if (product) {
+      seen.split++;
+      const [x, y, m1, n1, m2, n2, part1, part2, total] = read(product, split);
+      expect([x, y, total]).toEqual([num, factor, num * factor]);
+      expect([m1 * n1, m2 * n2, part1 + part2]).toEqual([part1, part2, total]);
+      expect(factor === 125 ? [m1, m2, n1 + n2] : [n1, n2, m1 + m2]).toEqual(
+        factor === 125 ? [x, x, y] : [y, y, x],
+      );
+    }
+    const [value, last] = linesOf(p, '소수로 나타내기');
+    const places = String(den).length - 1;
+    if (mixed) {
+      const decimal = (num * factor) / den;
+      expect(value).toMatch(new RegExp(`^${num * factor}/${den} = ${decimal}(이에요|예요)\\.$`));
+      expect(last).toMatch(
+        new RegExp(
+          `^자연수 부분 ${whole}[을를] 더하면 ${whole} \\+ ${decimal} = ${p.correctAnswer}${endOf(String(p.correctAnswer))}\\.$`,
+        ),
+      );
+    } else {
+      expect(value).toBe(`분모가 ${den}이면 소수 ${['한', '두', '세'][places - 1]} 자리 수예요.`);
+      expect(last).toBe(
+        `${num * factor}/${den} = ${p.correctAnswer}${endOf(String(p.correctAnswer))}.`,
+      );
+      // The numerator never ends in 0, so the decimal has exactly that many places
+      expect(String(p.correctAnswer).split('.')[1]).toHaveLength(places);
+    }
+  });
+  for (const count of Object.values(seen)) expect(count).toBeGreaterThan(20);
+});
+
+// "15 ÷ 7 = 2.14..." appeared with no sign of how the digits were found
+test('rounding a quotient walks through the long division one digit at a time', () => {
+  const names = ['첫째', '둘째', '셋째'];
+  eachDivision((p) => {
+    if (p.subtopic !== '몫을 반올림하여 나타내기') return;
+    const [a, b] = numbers(p.question);
+    const places = p.question.includes('첫째') ? 1 : 2;
+    expect(titlesOf(p)).toEqual([
+      '자연수 부분 구하기',
+      ...names.slice(0, places + 1).map((name) => `소수 ${name} 자리 구하기`),
+      '몫 모아 쓰기',
+      '반올림하기',
+    ]);
+    const texts = p.explanations.map((e) => e.content);
+    let left = a % b;
+    expect(numbers(texts[0])).toEqual([a, b, Math.floor(a / b), left]);
+    let quotient = `${Math.floor(a / b)}.`;
+    for (let i = 1; i <= places + 1; i++) {
+      const brought = left * 10;
+      const digit = Math.floor(brought / b);
+      expect(texts[i]).toMatch(
+        /^남은 \d+ 뒤에 0을 붙여 \d+[을를] 만들어요\.\n\d+ ÷ \d+의 몫은 \d이고 \d+[이가] 남아요\.$/,
+      );
+      expect(numbers(texts[i])).toEqual([left, 0, brought, brought, b, digit, brought % b]);
+      left = brought % b;
+      quotient += digit;
+    }
+    // The division never comes out even, which is why the answer is rounded
+    expect(left).toBeGreaterThan(0);
+    // The quotient goes on, so it ends the line as it is: no "2.16...입니다"
+    expect(texts[places + 2]).toBe(`구한 숫자를 차례로 써요.\n${a} ÷ ${b} = ${quotient}...`);
+    const digit = Number(quotient.at(-1));
+    const [why, result, ...rest] = texts[places + 3].split('\n');
+    expect(rest).toEqual([]);
+    expect(why).toMatch(
+      new RegExp(
+        `^소수 ${names[places]} 자리 숫자 ${digit}[은는] ${digit >= 5 ? '5 이상이라서 올려요' : '5보다 작아서 버려요'}\\.$`,
+      ),
+    );
+    expect(result).toBe(
+      `반올림하여 소수 ${names[places - 1]} 자리까지 나타내면 ${p.correctAnswer}${endOf(String(p.correctAnswer))}.`,
+    );
+  });
+});
+
+test('what is left over is found by taking away and checked by multiplying back', () => {
+  const things: Record<string, string> = { m: '끈', kg: '쌀', L: '물' };
+  eachDivision((p) => {
+    if (p.subtopic !== '나누어 주고 남는 양') return;
+    const [totalText, eachText] = p.question.match(NUMBER) ?? [];
+    const unit = p.question.match(/몇 (m|kg|L)인가요\?$/)?.[1] ?? '';
+    // In tenths, so nothing is rounded
+    const total = Math.round(Number(totalText) * 10);
+    const each = Number(eachText);
+    const count = Math.floor(total / (each * 10));
+    const rest = (total - count * each * 10) / 10;
+    expect(titlesOf(p)).toEqual(['몫을 자연수까지 구하기', '남는 양 구하기', '답 구하기']);
+
+    const [below, above, shared, ...more] = linesOf(p, '몫을 자연수까지 구하기');
+    expect(more).toEqual([]);
+    expect(below).toMatch(/^\d+ × \d+ = \d+[은는] [\d.]+보다 작아요\.$/);
+    expect(above).toMatch(/^\d+ × \d+ = \d+[은는] [\d.]+보다 커요\.$/);
+    expect(numbers(below)).toEqual([each, count, each * count, Number(totalText)]);
+    expect(numbers(above)).toEqual([each, count + 1, each * (count + 1), Number(totalText)]);
+    expect(each * count * 10).toBeLessThan(total);
+    expect(each * (count + 1) * 10).toBeGreaterThan(total);
+    expect(shared).toMatch(
+      new RegExp(
+        `^그래서 몫은 ${count}이고, .*${count}(도막을 자를|봉지에 담을|통에 담을) 수 있어요\\.$`,
+      ),
+    );
+
+    const [how, taken] = linesOf(p, '남는 양 구하기');
+    expect(how).toMatch(/^전체에서 (자른|봉지에 담은|통에 담은) 만큼을 빼면 남는 양이에요\.$/);
+    expect(taken).toBe(
+      `${totalText} - ${each} × ${count} = ${totalText} - ${each * count} = ${rest}`,
+    );
+
+    // 나누는 수 × 몫 + 남는 양 = 나누어지는 수
+    expect(linesOf(p, '답 구하기')).toEqual([
+      `남는 ${things[unit]}은 ${rest}${unit}${UNIT_END[unit]}.`,
+      `확인하기: ${each} × ${count} + ${rest} = ${totalText}`,
+    ]);
+    expect(p.question).toContain(things[unit]);
+    expect(each * count * 10 + Math.round(rest * 10)).toBe(total);
+    expect(rest).toBe(Number(p.correctAnswer));
+  });
+});
+
+test('a story says in words what is divided, and ends with the unit', () => {
+  eachDivision((p) => {
+    if (p.subtopic !== '소수의 나눗셈 문장제') return;
+    const story = STORY_PATTERNS.find(([pattern]) => pattern.test(p.question));
+    if (!story) throw new Error(`unknown story: ${p.question}`);
+    const [x, y] = read(p.question, story[0]);
+    const [total, part] = story[1] ? [x, y] : [y, x];
+    const unit = p.question.match(
+      /몇 (m²|km|kg|m|L|도막|개|컵|배)(?:인가요|이 되나요| 필요한가요)\?$/,
+    )?.[1];
+    expect(unit).toBeTruthy();
+    const [words, expression] = p.explanations[0].content.split('\n');
+    expect(p.explanations[0].title).toBe('1단계: 식 세우기');
+    expect(words).toMatch(/^\(.+\) ÷ \(.+\)으?로 구해요\.$/);
+    expect(expression).toBe(`${total} ÷ ${part}`);
+    // The same words as the hint, which asks for the expression
+    expect(p.hint.startsWith(words.replace('구해요.', '식을 세워 보세요.'))).toBe(true);
+    const last = p.explanations[p.explanations.length - 1];
+    expect(last.title).toMatch(/^\d단계: 답 구하기$/);
+    expect(
+      ['이라서', '라서'].map(
+        (since) =>
+          `${total} ÷ ${part} = ${p.correctAnswer}${since} 답은 ${p.correctAnswer}${unit}${UNIT_END[unit ?? '']}.`,
+      ),
+    ).toContain(last.content);
+  });
+});
+
 const RELATION = [
   '소수를 분수로',
   '분수를 소수로',
@@ -533,4 +966,45 @@ test('particles after numbers fit wherever the sliders of the decimal labs are',
       expect(text.includes('두 수에 × 100')).toBe(times === 2);
     }
   }
+});
+
+test('the division lab opens with the ideas of the unit, before the steps to try', async () => {
+  const { DecimalDivLab } = await loadLabs();
+  const html = renderToStaticMarkup(createElement(DecimalDivLab));
+  const card = html.match(/<section aria-labelledby="[^"]+"[^>]*>.*?<\/section>/)?.[0] ?? '';
+  expect(card).toContain('핵심 개념');
+  const points = [...card.matchAll(/<li\b.*?<\/li>/g)].map((m) => m[0].replace(/<[^>]+>/g, ''));
+  expect(points.length).toBeGreaterThanOrEqual(2);
+  expect(points.length).toBeLessThanOrEqual(3);
+  for (const point of points) {
+    expect(point.length).toBeLessThanOrEqual(45);
+    expect(point).toMatch(/요\.$/);
+  }
+  expect(html.indexOf('핵심 개념')).toBeLessThan(html.indexOf('aria-label="실험 순서"'));
+  expect(html.indexOf('핵심 개념')).toBeGreaterThan(html.indexOf('소수의 나눗셈 실험실'));
+  // The worked example is the division the lab starts on, and its numbers are right
+  expect(card).toContain('2.4 ÷ 0.4');
+  expect(card).toContain('24 ÷ 4');
+  expect(html).toContain('2.4 ÷ 0.4 = 6');
+  expectParticles(spoken(card));
+});
+
+test('the division lab tells what to press next in plain words', async () => {
+  const { DecimalDivLab } = await loadLabs();
+  // 3.6 ÷ 0.15 is the fourth expression: its divisor needs × 10 twice
+  const said = (times: number) =>
+    spoken(
+      renderWith(DecimalDivLab, [6, 4, 134, 3], [5, ...Array.from({ length: times }, () => 7)]),
+    );
+  // "10을 더 곱해 보세요" was shown before anything had been multiplied
+  expect(said(0)).toContain('나누는 수가 소수예요. 두 수에 10을 곱해 보세요.');
+  expect(said(1)).toContain('나누는 수가 아직 소수예요. 두 수에 10을 한 번 더 곱해 보세요.');
+  expect(said(2)).toContain('나누는 수가 자연수 15가 되었어요. 이제 360 ÷ 15를 계산하면 돼요.');
+  const text = said(0);
+  expect(text).not.toContain('이므로');
+  expect(text).toContain('2.4는 0.1이 24개, 0.4는 0.1이 4개라서 24 ÷ 4와 몫이 같아요.');
+  // What is left keeps the decimal point of the amount shared: 1.4L, not 14L
+  expect(text).toContain('13.4L를 3L씩 담으면 14L가 아니라 1.4L가 남아요.');
+  expect(text).toContain('4통에 담고 1.4L가 남아요');
+  expect(text).toContain('3 × 4 + 1.4 = 13.4');
 });

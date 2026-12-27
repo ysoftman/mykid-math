@@ -4,6 +4,7 @@ import { GAME_ASSETS } from '../../utils/gameAssets';
 import { copula, josa, lcm, simplifyFraction } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
 import { Fraction } from '../MathText';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 // A whole number is written without a denominator
@@ -134,7 +135,7 @@ function TakeAway() {
   return (
     <Section
       title="1. 몇 번 덜어 낼 수 있을까요?"
-      intro="띠에서 나누는 분수만큼씩 덜어 내요. 통분해서 칸의 크기를 똑같이 만들면 칸 수끼리 나누면 돼요."
+      intro="띠에서 나누는 수만큼씩 덜어 내요. 덜어 낸 횟수가 바로 몫이에요. 통분해서 칸의 크기를 같게 만들면 칸 수끼리 나누면 돼요."
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Controls
@@ -658,7 +659,7 @@ function WhyMultiply() {
         <li className="rounded-lg bg-white p-3 shadow-sm">
           <strong className="text-indigo-800">분자로 나누기</strong>
           <br />
-          색칠한 {num}칸이 {amount}m²이니까 한 칸은{' '}
+          색칠한 {num}칸이 {amount}m²라서 한 칸은{' '}
           <Keep>
             {amount} ÷ {num} = <Num num={amount} den={num} />
             m²예요.
@@ -719,6 +720,14 @@ export const FractionDivLab: React.FC = () => (
       </p>
     </div>
 
+    <LabConcept
+      points={[
+        '1/2 ÷ 1/6은 1/2 안에 1/6이 몇 번 들어가는지 묻는 거예요.',
+        '÷ 2는 똑같이 둘로 나누는 것이라서 × 1/2과 같아요.',
+        '÷ 3/4은 3으로 나누고 4를 곱하는 것과 같아요.',
+      ]}
+      example="8 ÷ 2/3 = 8 ÷ 2 × 3 = 12"
+    />
     <LabGuide />
     <TakeAway />
     <ShareEqually />
@@ -727,7 +736,7 @@ export const FractionDivLab: React.FC = () => (
     <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
       <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
       <p>
-        <strong>기억해요:</strong> 분모가 같으면 분자끼리 나누고, 분모가 다르면 통분하거나 나누는
+        <strong>기억해요:</strong> 분모가 같으면 분자끼리 나눠요. 분모가 다르면 통분하거나, 나누는
         분수의 분모와 분자를 바꾸어 곱해요. 대분수는 먼저 가분수로 바꿔요.
       </p>
     </div>

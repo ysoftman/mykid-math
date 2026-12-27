@@ -559,6 +559,130 @@ test('no line of a sketch runs through a label', () => {
   }
 });
 
+test('hints point at an idea, not at the last calculation', () => {
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generatePrismsProblem(difficulty);
+      // "길이의 합을 모서리의 수로 나누면 한 모서리의 길이가 돼요" was the whole solution
+      expect(p.hint).not.toMatch(/[×÷]|나누면|나눠요|곱하면/);
+    }
+  }
+});
+
+test('explanations are short lines in plain words that end by saying the answer', () => {
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generatePrismsProblem(difficulty);
+      const contents = p.explanations.map((e) => e.content);
+      for (const line of contents.flatMap((content) => content.split('\n'))) {
+        expect(line.length).toBeLessThanOrEqual(50);
+      }
+      expect(contents.join(' ')).not.toMatch(/므로/);
+      // Every step is a sentence, never a bare formula
+      for (const content of contents) expect(content).toMatch(/요\.$/);
+    }
+  }
+});
+
+test('a solid with equal edges keeps the sum of its edges within 100', () => {
+  const seen = new Set<string>();
+  for (let i = 0; i < 6000; i++) {
+    const p = generatePrismsProblem(i % 2 ? 'medium' : 'hard');
+    if (!/^모서리의 길이가 모두/.test(p.question)) continue;
+    const name = nameIn(p.question)[0] ?? '';
+    const [given] = numbers(p.question);
+    const answer = p.correctAnswer as number;
+    // 팔각기둥 has 24 edges: 8cm each made 8 × 24 = 192 and 192 ÷ 24
+    expect(Math.max(given, answer)).toBeLessThanOrEqual(100);
+    expect(Math.min(given, answer)).toBeGreaterThanOrEqual(2);
+    expect(Math.max(given, answer)).toBe(Math.min(given, answer) * COUNTS[name].모서리);
+    seen.add(name);
+  }
+  // Every solid still turns up, the ones with many edges too
+  expect(seen.size).toBe(9);
+  expect(seen).toContain('팔각기둥');
+});
+
+test('a product past the times table is split at the tens', () => {
+  let split = 0;
+  for (let i = 0; i < 6000; i++) {
+    const p = generatePrismsProblem(i % 2 ? 'medium' : 'hard');
+    for (const line of p.explanations.flatMap((e) => e.content.split('\n'))) {
+      const [, first, second, rest] = line.match(/^(\d+) × (\d+) = (.+)cm예요\.$/) ?? [];
+      // "18 × 3 = 54cm니까 54 ÷ 18 = 3cm예요" only checks a division
+      if (!rest || /[÷가-힣]/.test(rest)) continue;
+      const [a, b] = [Number(first), Number(second)];
+      const [big, small] = [Math.max(a, b), Math.min(a, b)];
+      const [tens, ones] = [Math.floor(big / 10) * 10, big % 10];
+      // Doubling and whole tens are done in one go
+      if (small >= 10 || small <= 2 || tens === 0 || ones === 0) {
+        if (small > 2) expect(rest).toBe(String(a * b));
+        continue;
+      }
+      const part = (n: number) => (a > b ? `${n} × ${small}` : `${small} × ${n}`);
+      expect(rest).toBe(
+        `${part(tens)} + ${part(ones)} = ${tens * small} + ${ones * small} = ${a * b}`,
+      );
+      split++;
+    }
+  }
+  expect(split).toBeGreaterThan(300);
+});
+
+test('explanations name the solid that the counts lead to', () => {
+  const seen = new Set<string>();
+  for (let i = 0; i < 4000; i++) {
+    const p = generatePrismsProblem(i % 2 ? 'medium' : 'hard');
+    const contents = p.explanations.map((e) => e.content);
+    const answer = p.correctAnswer as number;
+    if (p.subtopic === '각기둥과 각뿔의 이름') {
+      // "변이 6개인 밑면은 육각형이에요. 그래서 이름은 육각기둥이고, 답은 2번이에요."
+      const [, sides, name, choice] =
+        contents
+          .at(-1)
+          ?.match(/^변이 (\d)개인 밑면은 \S+이에요\.\n그래서 이름은 (\S+)이고, 답은 (\d)번/) ?? [];
+      expect(sidesOf(name)).toBe(Number(sides));
+      expect(Number(choice)).toBe(answer);
+      expect(p.question.split('\n')[answer]).toEndWith(name);
+      // The step before ends on that number of sides
+      expect(numbers(contents.at(-2) ?? '').at(-1)).toBe(Number(sides));
+      seen.add(p.subtopic);
+    }
+    if (/구성 요소$/.test(p.subtopic) && contents.length === 3) {
+      // From one count back to the base, then to the solid, then to the count that is asked
+      const [, sides, name] =
+        contents[1].match(/^변이 (\d)개인 밑면은 \S+이니까 이 입체도형은 (\S+)이에요/) ?? [];
+      expect(sidesOf(name)).toBe(Number(sides));
+      expect(numbers(contents[0]).at(-1)).toBe(Number(sides));
+      const [given] = numbers(p.question);
+      expect(Object.values(COUNTS[name])).toContain(given);
+      expect(Object.values(COUNTS[name])).toContain(answer);
+      seen.add('구성 요소');
+    }
+    if (p.subtopic === '밑면의 변의 수 구하기') {
+      // "□ × 4 + 2가 18개니까 …": the rule with the sides of the base put in gives the count in the question
+      const [, times, plus, total] =
+        contents.at(-1)?.match(/^□(?: × (\d+))?(?: \+ (\d+))?[이가] (\d+)개니까/) ?? [];
+      expect(answer * Number(times ?? 1) + Number(plus ?? 0)).toBe(Number(total));
+      expect(numbers(p.question)).toContain(Number(total));
+      seen.add(p.subtopic);
+    }
+  }
+  expect(seen.size).toBe(3);
+});
+
+test('the question about joined sides asks for the side that becomes the same edge', () => {
+  let asked = 0;
+  for (let i = 0; i < 2000; i++) {
+    const p = generatePrismsProblem('medium');
+    if (p.subtopic !== MATCH) continue;
+    // Sides that only touch at a corner are not meant
+    expect(p.question).toContain('변 ㉠과 맞닿아 한 모서리가 되는 변은 ①, ②, ③ 중 몇 번인가요?');
+    asked++;
+  }
+  expect(asked).toBeGreaterThan(50);
+});
+
 test('the lab shows the counts, the rule and the net', async () => {
   const { PrismsLab } = await importLabs(() => import('../../components/Lab/PrismsLab'));
   const lab = renderToStaticMarkup(createElement(PrismsLab)).replaceAll('<!-- -->', '');
@@ -567,4 +691,22 @@ test('the lab shows the counts, the rule and the net', async () => {
     expect(lab).toContain(text);
   }
   expect(lab).toContain('입체도형의 전개도');
+  // The concept card comes right before the guide: what a 각기둥 is, in three short sentences
+  const [, card = ''] =
+    lab.match(/<section aria-labelledby[^>]*>(.*?)<\/section><ol aria-label="실험 순서"/) ?? [];
+  const points = [...card.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(([, item]) =>
+    item.replace(/<[^>]+>/g, ''),
+  );
+  expect(card).toContain('핵심 개념');
+  expect(points).toHaveLength(3);
+  expect(points[0]).toBe('각기둥은 위아래 두 밑면이 서로 평행하고 합동인 기둥 모양이에요.');
+  for (const point of points) expect(point.length).toBeLessThanOrEqual(45);
+  // Each rule has its own short reason, in the words the explanations use
+  for (const reason of [
+    '면은 옆면 □개에 밑면 2개를 더해요.',
+    '모서리는 위 밑면, 아래 밑면, 옆면 사이에 □개씩 있어요.',
+    '꼭짓점은 위 밑면과 아래 밑면에 □개씩 있어요.',
+  ]) {
+    expect(lab).toContain(`<span class="block">${reason}</span>`);
+  }
 });

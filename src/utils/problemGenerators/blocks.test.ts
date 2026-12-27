@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BlockDiagram } from '../../components/Quiz/BlockDiagram';
 import type { Difficulty, Problem, ProblemVisual } from '../../types/math';
+import { importLabs } from '../testHelpers';
 import { generateBlocksProblem } from './blocks';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
@@ -145,12 +146,13 @@ test('each question shows the views it talks about', () => {
   });
 });
 
-test('a sketch hides no cube', () => {
+test('a sketch shows the top of every stack', () => {
   let sketches = 0;
   each((p, h) => {
     if (!views(p).includes('iso')) return;
     sketches++;
-    // Seen from the front right, a stack is fully visible when nothing nearer is taller
+    // Seen from the front right, the top of a stack shows when nothing nearer is taller.
+    // A cube below it may be covered on every side, which the next test allows for.
     h.forEach((row, r) => {
       row.forEach((v, c) => {
         if (r > 0) expect(v).toBeLessThanOrEqual(h[r - 1][c]);
@@ -159,6 +161,137 @@ test('a sketch hides no cube', () => {
     });
   });
   expect(sketches).toBeGreaterThan(0);
+});
+
+// The faces of one cube as the sketch draws them, in cube edges from the front left of the floor
+const FACES = [
+  [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ],
+  [
+    [0, 1],
+    [1, 1],
+    [1.5, 1.5],
+    [0.5, 1.5],
+  ],
+  [
+    [1, 0],
+    [1.5, 0.5],
+    [1.5, 1.5],
+    [1, 1],
+  ],
+];
+// Four samples per cube edge, set off every line a face can have
+const RES = 4;
+const COVERED = FACES.map((outline) => {
+  const samples: number[][] = [];
+  for (let i = 0; i < 1.5 * RES; i++) {
+    for (let j = 0; j < 1.5 * RES; j++) {
+      const [x, y] = [i / RES + 1 / 8, j / RES + 1 / 16];
+      const inside = outline.every(([x1, y1], k) => {
+        const [x2, y2] = outline[(k + 1) % outline.length];
+        return (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1) > 0;
+      });
+      if (inside) samples.push([i, j]);
+    }
+  }
+  return samples;
+});
+// A sketch of up to 3 × 3 stacks, one floor taller than the app ever builds
+const FLOORS = 4;
+const WIDE = (3 + 3 / 2) * RES;
+const picture = new Int32Array(WIDE * (FLOORS + 3 / 2) * RES);
+
+// Paints the cubes in the order of the sketch and tells which face ends up on every sample
+function paint(h: number[][]) {
+  picture.fill(0);
+  let hash = 0;
+  for (let r = 0; r < h.length; r++) {
+    for (let c = 0; c < h[r].length; c++) {
+      for (let z = 0; z < h[r][c]; z++) {
+        const depth = (h.length - 1 - r) / 2;
+        const [i0, j0] = [(c + depth) * RES, (z + depth) * RES];
+        for (let face = 0; face < COVERED.length; face++) {
+          for (const [i, j] of COVERED[face])
+            picture[(j0 + j) * WIDE + i0 + i] = 1 + face + 3 * (i0 + 100 * j0);
+        }
+      }
+    }
+  }
+  for (let k = 0; k < picture.length; k++) hash = (Math.imul(hash, 31) + picture[k]) | 0;
+  return hash;
+}
+
+// The faces of the drawing itself, back in cube edges
+function drawnFaces(heights: number[][]) {
+  const html = renderToStaticMarkup(
+    createElement(BlockDiagram, { kind: 'block-stack', heights, views: ['iso'] }),
+  );
+  const [width, height] = (html.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/) ?? [])
+    .slice(1)
+    .map(Number);
+  const polygons = [...html.matchAll(/<polygon [^>]*points="([^"]*)"/g)].map(([, points]) =>
+    points.split(' ').map((point) => point.split(',').map(Number)),
+  );
+  const unit = polygons[0][1][0] - polygons[0][0][0];
+  const pad = (width - (heights[0].length + heights.length / 2) * unit) / 2;
+  return polygons.map((points) =>
+    points.map(([x, y]) => [(x - pad) / unit, (height - pad - y) / unit].map((v) => v.toFixed(3))),
+  );
+}
+
+test('a sketch and its top view fit exactly one stack', () => {
+  const sketches = new Map<string, number[][]>();
+  each((p, h) => {
+    if (views(p).includes('iso')) sketches.set(JSON.stringify(h), h);
+  });
+  expect(sketches.size).toBeGreaterThan(20);
+
+  const byFootprint = new Map<string, number[][][]>();
+  for (const h of sketches.values()) {
+    // The drawing has the faces this test paints, in the same order
+    const model = h.flatMap((row, r) =>
+      row.flatMap((v, c) =>
+        Array.from({ length: v }, (_, z) =>
+          FACES.map((outline) =>
+            outline.map(([x, y]) =>
+              [c + (h.length - 1 - r) / 2 + x, z + (h.length - 1 - r) / 2 + y].map((n) =>
+                n.toFixed(3),
+              ),
+            ),
+          ),
+        ).flat(),
+      ),
+    );
+    expect(drawnFaces(h)).toEqual(model);
+    const footprint = JSON.stringify(h.map((row) => row.map((v) => v > 0)));
+    byFootprint.set(footprint, [...(byFootprint.get(footprint) ?? []), h]);
+  }
+
+  for (const stacks of byFootprint.values()) {
+    const shown = new Map<number, { stack: string; faces: Int32Array }[]>();
+    for (const h of stacks) {
+      const hash = paint(h);
+      shown.set(hash, [...(shown.get(hash) ?? []), { stack: String(h), faces: picture.slice() }]);
+    }
+    // Every other way to put 1 to FLOORS cubes on the cells of the top view paints another picture
+    const cells = stacks[0].flatMap((row, r) => row.flatMap((v, c) => (v > 0 ? [[r, c]] : [])));
+    const trial = stacks[0].map((row) => row.map(() => 0));
+    for (let code = 0; code < FLOORS ** cells.length; code++) {
+      let rest = code;
+      for (const [r, c] of cells) {
+        trial[r][c] = 1 + (rest % FLOORS);
+        rest = Math.floor(rest / FLOORS);
+      }
+      for (const twin of shown.get(paint(trial)) ?? []) {
+        if (twin.faces.every((face, k) => face === picture[k]))
+          expect(String(trial)).toBe(twin.stack);
+      }
+    }
+  }
 });
 
 test('top, front and side views fit exactly one stack', () => {
@@ -304,4 +437,162 @@ test('an empty board still shows its floor', () => {
   for (const { figure } of drawn.values()) expect(figure).toContain('stroke-dasharray');
   expect(drawn.get('위에서 본 모양')?.squares).toHaveLength(9);
   expect(drawn.get('1층')?.squares).toHaveLength(9);
+});
+
+const ROWS = ['뒤쪽 줄', '가운데 줄', '앞쪽 줄'];
+const rowNames = (h: number[][]) => (h.length === 2 ? [ROWS[0], ROWS[2]] : ROWS);
+const said = (p: Problem) => p.explanations.map((e) => e.content).join('\n');
+const filled = (values: number[]) => values.filter((v) => v > 0);
+
+test('the three-view explanation writes the numbers of the stack cell by cell', () => {
+  let checked = 0;
+  each((p, h) => {
+    if (p.subtopic !== '위, 앞, 옆에서 본 모양') return;
+    checked++;
+    const [front, side] = [columnMaxes(h), rowMaxes(h)];
+    const text = said(p);
+    expect(text).toContain(`놓인 자리예요. 모두 ${filled(h.flat()).length}곳이에요.`);
+    expect(text).toContain(`왼쪽 줄부터 ${front.map((v) => `${v}층`).join(', ')}이에요.`);
+    expect(text).toContain(
+      `앞쪽 줄 ${side[2]}층, 가운데 줄 ${side[1]}층, 뒤쪽 줄 ${side[0]}층이에요.`,
+    );
+    h.forEach((row, r) => {
+      expect(text).toContain(`${ROWS[r]}(${side[r]}층): ${row.join(', ')}`);
+      // The rule the explanation gives: the lower of what the column and the row allow
+      row.forEach((v, c) => {
+        if (v > 0) expect(v).toBe(Math.min(front[c], side[r]));
+      });
+    });
+  });
+  expect(checked).toBeGreaterThan(0);
+});
+
+test('every calculation in an explanation is right and starts from the stack', () => {
+  const lines = { sketch: 0, rows: 0, sums: 0 };
+  each((p, h) => {
+    const text = said(p);
+    for (const [, left, right] of text.matchAll(/^(?:.*: )?(\d+(?: [+×-] \d+)+) = (\d+)$/gm)) {
+      const n = left.split(/ [+×-] /).map(Number);
+      const value = left.includes('×')
+        ? n.reduce((a, b) => a * b)
+        : left.includes('-')
+          ? n[0] - n[1]
+          : sum(n);
+      expect(`${left} = ${value}`).toBe(`${left} = ${right}`);
+      lines.sums++;
+    }
+    const names = rowNames(h);
+    if (p.subtopic === '쌓기나무의 개수') {
+      // Read off the sketch: the stacks of each row from the left
+      h.forEach((row, r) => {
+        expect(text).toContain(`${names[r]}: ${filled(row).join(', ')}\n`);
+      });
+      lines.sketch++;
+    }
+    if (text.includes('줄마다 먼저 더해요')) {
+      h.forEach((row, r) => {
+        const stacks = filled(row);
+        const total = stacks.length > 1 ? ` = ${sum(row)}` : '';
+        expect(text).toContain(`${names[r]}: ${stacks.join(' + ')}${total}\n`);
+      });
+      expect(text).toContain(`${h.map((row) => sum(row)).join(' + ')} = ${sum(h.flat())}`);
+      lines.rows++;
+    } else if (text.includes('자리마다 쌓인 수를 모두 더해요')) {
+      expect(filled(h.flat()).length).toBeLessThanOrEqual(5);
+      expect(text).toContain(`${filled(h.flat()).join(' + ')} = ${sum(h.flat())}`);
+    }
+    if (p.question.includes('체 모양을 만들려면')) {
+      const tall = Math.max(...h.flat());
+      const edge = Math.max(h.length, h[0].length, tall);
+      const size = p.question.includes('정육면체')
+        ? [edge, edge, edge]
+        : [h[0].length, h.length, tall];
+      expect(text).toContain(`가로 ${h[0].length}칸, 세로 ${h.length}칸, 높이 ${tall}층이에요.`);
+      expect(text).toContain(`${size.join(' × ')} = ${size[0] * size[1] * size[2]}\n`);
+      expect(text).toContain(
+        `${size[0] * size[1] * size[2]} - ${sum(h.flat())} = ${p.correctAnswer}`,
+      );
+    }
+  });
+  expect(Math.min(...Object.values(lines))).toBeGreaterThan(0);
+});
+
+test('a view explanation reads every line of the top view', () => {
+  const ORDER = ['첫째', '둘째', '셋째'];
+  const seen = new Set<string>();
+  // "2, 1, 3 중 가장 큰 수는 3", or the one number of a line with a single stack
+  const listed = (line?: string) => (line?.match(/\d+/g) ?? []).map(Number);
+  const reading = (stacks: number[]) =>
+    stacks.length > 1 ? [...stacks, Math.max(...stacks)] : stacks;
+  each((p, h) => {
+    if (p.subtopic !== '앞과 옆에서 본 모양') return;
+    const text = said(p);
+    const q = p.question;
+    const fromRight = q.includes('오른쪽 옆에서 본');
+    expect(p.hint).toContain(
+      fromRight ? '가로줄(왼쪽에서 오른쪽으로 이어진 줄)' : '세로줄(뒤에서 앞으로 이어진 줄)',
+    );
+    expect(text).toContain(p.hint);
+    const one = q.match(/왼쪽에서 (첫째|둘째|셋째) 줄은/);
+    if (one) {
+      seen.add('column');
+      const stacks = filled(h.map((row) => row[ORDER.indexOf(one[1])]));
+      const [line] = text.match(new RegExp(`왼쪽에서 ${one[1]} 줄에 쓰인 수는 .*`)) ?? [];
+      expect(listed(line)).toEqual(stacks);
+    } else if (fromRight) {
+      seen.add('right');
+      const names = rowNames(h);
+      // The front row comes first, as it is on the left of this view
+      expect(names.map((name) => text.indexOf(`\n${name}: `) < 0)).toEqual(names.map(() => false));
+      expect(text.indexOf(`${names.at(-1)}: `)).toBeLessThan(text.indexOf(`${names[0]}: `));
+      h.forEach((row, r) => {
+        const [, line] = text.match(new RegExp(`${names[r]}: (.*)`)) ?? [];
+        expect(listed(line)).toEqual(reading(filled(row)));
+      });
+      const view = [...rowMaxes(h)].reverse();
+      expect(text).toContain(`왼쪽부터 ${view.map((v) => `${v}칸`).join(', ')}이에요.`);
+    } else {
+      seen.add(q.includes('가장 높은 줄') ? 'tallest' : 'front');
+      h[0].forEach((_, c) => {
+        const [, line] = text.match(new RegExp(`${ORDER[c]} 줄: (.*)`)) ?? [];
+        expect(listed(line)).toEqual(reading(filled(h.map((row) => row[c]))));
+      });
+      const view = columnMaxes(h);
+      if (q.includes('가장 높은 줄'))
+        expect(text).toContain(`세로줄마다 찾은 ${view.join(', ')} 중에서`);
+      else expect(text).toContain(`왼쪽부터 ${view.map((v) => `${v}칸`).join(', ')}이에요.`);
+    }
+  });
+  expect([...seen].sort()).toEqual(['column', 'front', 'right', 'tallest']);
+});
+
+test('a floor question counts the stacks that reach the floor', () => {
+  const floors = new Set<number>();
+  each((p, h) => {
+    const floor = Number(p.question.match(/(\d)층에 쌓인/)?.[1]);
+    if (!floor) return;
+    floors.add(floor);
+    const text = `${p.hint}\n${said(p)}`;
+    expect(text).toContain(`자리는 ${h.flat().filter((v) => v >= floor).length}곳이에요.`);
+    // Every written number reaches the first floor, so "1 이상인 수" would only puzzle
+    if (floor === 1) expect(text).not.toMatch(/1 이상|1보다 작/);
+    else expect(text).toContain(`${floor}보다 작으면 그 자리는 ${floor}층까지 닿지 않아요.`);
+  });
+  expect(floors.size).toBeGreaterThan(1);
+});
+
+test('a hint points at the first step and leaves the calculation to the child', () => {
+  each((p) => {
+    expect(p.hint).not.toMatch(/=|×|모두 더해 보세요|이상인 수/);
+    // "1개씩" tells what a written number means, not how many there are
+    expect(p.hint.replaceAll('1개씩', '')).not.toContain(p.explanations.at(-1)?.content ?? '');
+  });
+});
+
+test('the lab opens with its key ideas', async () => {
+  const { BlocksLab } = await importLabs(() => import('../../components/Lab/BlocksLab'));
+  const lab = renderToStaticMarkup(createElement(BlocksLab));
+  expect(lab).not.toMatch(/NaN|undefined|Infinity/);
+  expect(lab).toContain('핵심 개념');
+  expect(lab.replaceAll('오른쪽 옆', '')).not.toContain('옆');
 });

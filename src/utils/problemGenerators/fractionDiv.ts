@@ -13,7 +13,13 @@ import {
   steps,
 } from '../mathHelpers';
 import { KID_CALL } from '../profile';
-import { lowestTermsStep, mixedNumberExample, OVER_ONE, randomProperFraction } from './fractions';
+import {
+  cancelFactors,
+  lowestTermsStep,
+  mixedNumberExample,
+  OVER_ONE,
+  randomProperFraction,
+} from './fractions';
 
 type Frac = [num: number, den: number];
 
@@ -54,25 +60,52 @@ const calculate = (expr: string, quotient: Frac, note = OVER_ONE) =>
 const ending = (quotient: Frac, note = OVER_ONE) =>
   quotient[1] === 1 ? '인가요?' : `인지 기약분수로 나타내세요${note}.`;
 
-const toImproper = (f: Frac): Step | false =>
-  isMixed(f) && ['대분수를 가분수로 바꾸기', `${showMixed(f)} = ${show(f)}`];
+// 킬로그램 and 도막 end in a consonant; a unit in letters is otherwise read as ending in a vowel (리터, 미터)
+const unitEnd = (unit: string) => (unit === 'kg' ? '이에요' : copula(unit));
+// Says the answer once more, with its unit, at the end of the last step
+const withAnswer = (list: Step[], sentence: string): Step[] =>
+  list.map(([title, content], i) =>
+    i === list.length - 1 ? [title, `${content}\n${sentence}`] : [title, content],
+  );
 
-// a/b ÷ c/d = a/b × d/c, worked out down to lowest terms
-function multiplySteps(dividend: Frac, divisor: Frac): (Step | false)[] {
+// "3과 3/4 = 12/4 + 3/4 = 15/4": the whole part written with the same denominator, then added
+const toImproper = ([num, den]: Frac): Step | false =>
+  isMixed([num, den]) && [
+    '대분수를 가분수로 바꾸기',
+    `자연수 부분을 분수로 바꾸어 분수 부분과 더해요.\n${showMixed([num, den])} = ${num - (num % den)}/${den} + ${num % den}/${den} = ${num}/${den}`,
+  ];
+
+// a/b ÷ c/d = a/b × d/c, reduced before it is multiplied so 23/6 × 3/2 never becomes 69/12.
+// What is left after reducing is already in lowest terms.
+function multiplySteps(dividend: Frac, divisor: Frac): Step[] {
   const [[a, b], [c, d]] = [dividend, divisor];
-  const [num, den] = [a * d, b * c];
+  const { tops, bottoms, notes } = cancelFactors(
+    [a, d],
+    [b, c],
+    [b === 1 ? '자연수' : '분자', c === 1 ? '자연수' : '분자'],
+  );
+  const [top, bottom] = [tops[0] * tops[1], bottoms[0] * bottoms[1]];
+  // A whole number has no denominator to show: 3 × 7/2 = (3 × 7)/2
   const product =
-    den === 1
-      ? `${num}`
+    bottom === 1
+      ? `${tops.join(' × ')} = ${top}`
       : b === 1 || c === 1
-        ? `(${a} × ${d})/${den} = ${num}/${den}`
-        : `(${a} × ${d}) / (${b} × ${c}) = ${num}/${den}`;
+        ? `(${tops.join(' × ')})/${bottom} = ${top}/${bottom}`
+        : `(${tops.join(' × ')}) / (${bottoms.join(' × ')}) = ${top}/${bottom}`;
+  const multiply: Step =
+    notes.length > 0
+      ? ['약분하여 곱하기', `곱하기 전에 약분하면 계산이 쉬워요.\n${notes.join('\n')}\n${product}`]
+      : b === 1 && c === 1
+        ? ['곱하기', `두 수를 곱해요.\n${product}`]
+        : b === 1 || c === 1
+          ? ['자연수를 분자에 곱하기', `자연수는 분자에 곱해요.\n${product}`]
+          : ['분자끼리, 분모끼리 곱하기', `분자는 분자끼리, 분모는 분모끼리 곱해요.\n${product}`];
   return [
     [
-      '곱셈으로 바꾸어 계산하기',
-      `${show(dividend)} ÷ ${show(divisor)} = ${show(dividend)} × ${show([d, c])} = ${product}`,
+      '곱셈으로 바꾸기',
+      `나누는 수 ${show(divisor)}의 분모와 분자를 바꾸어 곱해요.\n${show(dividend)} ÷ ${show(divisor)} = ${show(dividend)} × ${show([d, c])}`,
     ],
-    den > 1 && ['기약분수로 나타내기', lowestTermsStep(num, den)],
+    multiply,
   ];
 }
 
@@ -95,7 +128,7 @@ function naturalSteps(a: number, b: number): Step[] {
   return [
     [
       '몫을 분수로 나타내기',
-      `1 ÷ ${b} = ${unit}이므로 ${a} ÷ ${josa(b, '은')} ${josa(unit, '이')} ${a}개인 ${a}/${b}입니다.`,
+      `1 ÷ ${b} = ${unit}이에요.\n${a} ÷ ${josa(b, '은')} ${josa(unit, '이')} ${a}개니까 ${a}/${b}${copula(a)}.`,
     ],
     ['기약분수로 나타내기', lowestTermsStep(a, b)],
   ];
@@ -105,19 +138,29 @@ function naturalSteps(a: number, b: number): Step[] {
 function byNaturalSteps([a, b]: Frac, n: number): Step[] {
   if (a % n === 0) {
     return [
-      ['분자가 자연수의 배수인지 보기', `분자 ${josa(a, '은')} ${n}의 배수입니다.`],
+      [
+        '분자가 자연수의 배수인지 보기',
+        `분자 ${josa(a, '은')} ${n}의 배수예요.\n그러면 분모는 그대로 두고 분자만 ${josa(n, '으로')} 나누면 돼요.`,
+      ],
       [
         '분자를 자연수로 나누기',
-        `${a} ÷ ${n} = ${a / n}이고 분모는 그대로 두므로 ${a / n}/${b}입니다.`,
+        `${a} ÷ ${n} = ${a / n}\n그래서 ${a}/${b} ÷ ${n} = ${a / n}/${b}${copula(a / n)}.`,
       ],
     ];
   }
-  const quotient = reduced(a, b * n);
+  // a and b share no factor, so a/(b × n) reduces by what a and n share
+  const common = gcd(a, n);
+  const product = `분자는 분자끼리, 분모는 분모끼리 곱해요.\n${a}/${b} × 1/${n} = ${a}/${b * n}`;
   return [
-    ['곱셈으로 바꾸기', `${a}/${b} ÷ ${n} = ${a}/${b} × 1/${n}`],
     [
-      '계산하기',
-      `${a}/${b} × 1/${n} = ${a}/${b * n}${quotient[0] === a ? '' : ` = ${show(quotient)}`}`,
+      '곱셈으로 바꾸기',
+      `${josa(n, '으로')} 나누는 것은 ${josa(`1/${n}`, '을')} 곱하는 것과 같아요.\n${a}/${b} ÷ ${n} = ${a}/${b} × 1/${n}`,
+    ],
+    [
+      '분자끼리, 분모끼리 곱하기',
+      common === 1
+        ? product
+        : `${product}\n분자와 분모를 똑같이 ${josa(common, '으로')} 나누면 ${a / common}/${(b * n) / common}${copula(a / common)}.`,
     ],
   ];
 }
@@ -265,21 +308,29 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
         context: '주스 나누기',
         text: `주스 ${x}L를 ${n}명이 똑같이 나누어 마시려고 합니다. 한 명이 마실 주스는 몇 L`,
         rule: '한 명이 마실 양 = 전체 양 ÷ 사람 수',
+        answer: '한 명이 마실 주스는',
+        unit: 'L',
       },
       {
         context: '리본 나누기',
         text: `리본 ${x}m를 ${n}명이 똑같이 나누어 가지려고 합니다. 한 명이 가질 리본은 몇 m`,
         rule: '한 명이 가질 길이 = 전체 길이 ÷ 사람 수',
+        answer: '한 명이 가질 리본은',
+        unit: 'm',
       },
       {
         context: '찰흙 나누기',
         text: `찰흙 ${x}kg을 ${n}모둠이 똑같이 나누어 쓰려고 합니다. 한 모둠이 쓸 찰흙은 몇 kg`,
         rule: '한 모둠이 쓸 무게 = 전체 무게 ÷ 모둠 수',
+        answer: '한 모둠이 쓸 찰흙은',
+        unit: 'kg',
       },
       {
         context: '매일 걷기',
         text: `${KID_CALL}는 매일 같은 거리를 걸어서 ${n}일 동안 모두 ${x}km를 걸었습니다. 하루에 걸은 거리는 몇 km`,
         rule: '하루에 걸은 거리 = 전체 거리 ÷ 날수',
+        answer: '하루에 걸은 거리는',
+        unit: 'km',
       },
     ]);
     const quotient = divide(amount, [n, 1]);
@@ -292,8 +343,11 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
       hint: `전체를 똑같이 나누는 것이니 나눗셈식을 세워 보세요. ▲ ÷ ${josa(n, '은')} ▲를 똑같이 ${josa(n, '으로')} 나눈 것 중의 하나예요.`,
       ...answerOf(quotient),
       explanations: steps(
-        ['식 세우기', `${story.rule}이므로 ${x} ÷ ${n}입니다.`],
-        ...(natural ? naturalSteps(amount[0], n) : byNaturalSteps(amount, n)),
+        ['식 세우기', `똑같이 나누니까 나눗셈으로 구해요.\n${story.rule}\n식: ${x} ÷ ${n}`],
+        ...withAnswer(
+          natural ? naturalSteps(amount[0], n) : byNaturalSteps(amount, n),
+          `${story.answer} ${show(quotient)}${story.unit}${unitEnd(story.unit)}.`,
+        ),
       ),
     };
   }
@@ -327,9 +381,14 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '식 세우기',
-          `${polygon ? '한 변 = 둘레 ÷ 변의 수' : '세로 = 넓이 ÷ 가로'}이므로 ${show(whole)} ÷ ${n}입니다.`,
+          polygon
+            ? `${josa(REGULAR[n - 3], '은')} 변 ${n}개의 길이가 모두 같아요.\n한 변 = 둘레 ÷ 변의 수\n식: ${show(whole)} ÷ ${n}`
+            : `직사각형의 넓이는 가로 × 세로예요.\n그래서 세로 = 넓이 ÷ 가로\n식: ${show(whole)} ÷ ${n}`,
         ],
-        ...(natural ? naturalSteps(whole[0], n) : byNaturalSteps(whole, n)),
+        ...withAnswer(
+          natural ? naturalSteps(whole[0], n) : byNaturalSteps(whole, n),
+          `${polygon ? '한 변은' : '세로는'} ${show(quotient)}m예요.`,
+        ),
       ),
     };
   }
@@ -360,17 +419,23 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
     const words = {
       rectangle: {
         text: `넓이가 ${areaText}이고 가로가 ${sideText}인 직사각형의 세로는 몇 m`,
+        why: '직사각형의 넓이는 가로 × 세로예요.',
         rule: '세로 = 넓이 ÷ 가로',
+        answer: '세로는',
         hint: '직사각형의 넓이는 (가로) × (세로)예요. 넓이를 가로로 나누면 세로를 구할 수 있어요.',
       },
       parallelogram: {
         text: `넓이가 ${areaText}이고 밑변의 길이가 ${sideText}인 평행사변형의 높이는 몇 m`,
+        why: '평행사변형의 넓이는 밑변 × 높이예요.',
         rule: '높이 = 넓이 ÷ 밑변',
+        answer: '높이는',
         hint: '평행사변형의 넓이는 (밑변) × (높이)예요. 넓이를 밑변으로 나누면 높이를 구할 수 있어요.',
       },
       triangle: {
         text: `넓이가 ${areaText}이고 밑변의 길이가 ${sideText}인 삼각형의 높이는 몇 m`,
+        why: '삼각형의 넓이는 밑변 × 높이 ÷ 2예요.',
         rule: '높이 = 넓이 × 2 ÷ 밑변',
+        answer: '높이는',
         hint: '삼각형의 넓이는 (밑변) × (높이) ÷ 2예요. 넓이에 2를 곱한 다음 밑변으로 나누어 보세요.',
       },
     }[shape];
@@ -385,11 +450,17 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '식 세우기',
-          `${words.rule}이므로 ${showMixed(area)}${shape === 'triangle' ? ' × 2' : ''} ÷ ${show(side)}입니다.`,
+          `${words.why}\n그래서 ${words.rule}\n식: ${showMixed(area)}${shape === 'triangle' ? ' × 2' : ''} ÷ ${show(side)}`,
         ],
         toImproper(area),
-        shape === 'triangle' && ['넓이의 2배 구하기', `${show(area)} × 2 = ${show(doubled)}`],
-        ...multiplySteps(shape === 'triangle' ? doubled : area, side),
+        shape === 'triangle' && [
+          '넓이의 2배 구하기',
+          `먼저 넓이에 2를 곱해요.\n${show(area)} × 2 = ${show(doubled)}`,
+        ],
+        ...withAnswer(
+          multiplySteps(shape === 'triangle' ? doubled : area, side),
+          `${words.answer} ${show(quotient)}m예요.`,
+        ),
       ),
     };
   }
@@ -414,7 +485,7 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
         [
           '몫의 크기 비교하기',
           // "①은 나누는 수가 4이고 1보다 커요. ②는 ... 그래서 ... 나눗셈은 2번이에요."
-          `${options.map((o, i) => `${'①②③'[i]}${i === 1 ? '는' : '은'} ${o.note}`).join(' ')} 그래서 ${compare.ask} 나눗셈은 ${target}번이에요.`,
+          `${options.map((o, i) => `${'①②③'[i]}${i === 1 ? '는' : '은'} ${o.note}`).join('\n')}\n${compare.pick ? `${compare.pick}\n` : ''}그래서 ${compare.ask} 나눗셈은 ${target}번이에요.`,
         ],
       ),
     };
@@ -442,13 +513,13 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '분자끼리 나누기',
-          `분모가 같으므로 ${num1}/${den} ÷ ${num2}/${den} = ${num1} ÷ ${num2}입니다.`,
+          `${josa(`${num1}/${den}`, '은')} 1/${den}이 ${num1}개, ${josa(`${num2}/${den}`, '은')} 1/${den}이 ${num2}개예요.\n${num1}개 안에 ${num2}개가 몇 번 들어가는지 구하면 되니까 분자끼리 나눠요.\n${num1}/${den} ÷ ${num2}/${den} = ${num1} ÷ ${num2}`,
         ],
         [
-          '계산하기',
+          '몫 구하기',
           wantWhole
-            ? `${num1} ÷ ${num2} = ${show(quotient)}`
-            : `${num1} ÷ ${num2} = ${num1}/${num2}${quotient[1] === num2 ? '' : ` = ${show(quotient)}`}`,
+            ? `${num1} ÷ ${num2} = ${show(quotient)}\n그래서 몫은 ${show(quotient)}${copula(quotient[0])}.`
+            : `나누어떨어지지 않으니까 몫을 분수로 나타내요.\n${num1} ÷ ${num2} = ${num1}/${num2}\n${lowestTermsStep(num1, num2)}`,
         ],
       ),
     };
@@ -470,23 +541,29 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
     const commonDen = lcm(den1, den2);
     const [up1, up2] = [dividend[0] * (commonDen / den1), divisor[0] * (commonDen / den2)];
     const byNumerators = reduced(up1, up2);
+    // 7/9 ÷ 7/10 would become 70/90 ÷ 63/90, which is no easier, so the second way is left out
+    const easyCommon = commonDen <= 40;
 
     return {
       ...base,
       subtopic: '분수의 나눗셈',
       question: calculate(`${show(dividend)} ÷ ${show(divisor)}`, quotient),
-      hint: `${flipHint(dividend, quotient)} 통분해서 분자끼리 나누어도 돼요.`,
+      hint: `${flipHint(dividend, quotient)}${easyCommon ? ' 통분해서 분자끼리 나누어도 돼요.' : ''}`,
       ...answerOf(quotient),
       explanations: [
         ...steps(...multiplySteps(dividend, divisor)),
-        {
-          title: '다른 방법: 통분하여 분자끼리 나누기',
-          content: `${up1}/${commonDen} ÷ ${up2}/${commonDen} = ${up1} ÷ ${up2} = ${
-            up1 % up2 === 0 || byNumerators[1] === up2
-              ? show(byNumerators)
-              : `${up1}/${up2} = ${show(byNumerators)}`
-          }`,
-        },
+        ...(easyCommon
+          ? [
+              {
+                title: '다른 방법: 통분하여 분자끼리 나누기',
+                content: `분모를 ${josa(commonDen, '으로')} 통분하면 분자끼리 나눌 수 있어요.\n${up1}/${commonDen} ÷ ${up2}/${commonDen} = ${up1} ÷ ${up2} = ${
+                  up1 % up2 === 0 || byNumerators[1] === up2
+                    ? show(byNumerators)
+                    : `${up1}/${up2} = ${show(byNumerators)}`
+                }`,
+              },
+            ]
+          : []),
       ],
     };
   }
@@ -517,7 +594,7 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
         c === 1
           ? `1에는 ${josa(unit, '이')} ${d}번 들어가요. ${n}에는 몇 번 들어갈까요?`
           : difficulty === 'medium'
-            ? '자연수를 분수의 분자로 나눈 다음 분모를 곱해 보세요.'
+            ? `${show(divisor)}만큼이 ${n}일 때 전체가 얼마인지 찾는 계산이에요. 먼저 ${unit}만큼이 얼마인지 구해 보세요.`
             : flipHint([n, 1], quotient),
       ...answerOf(quotient),
       explanations:
@@ -525,20 +602,23 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
           ? steps(...multiplySteps([n, 1], divisor))
           : c === 1
             ? steps(
-                ['1에 몇 번 들어가는지 세기', `1에는 ${josa(unit, '이')} ${d}번 들어갑니다.`],
+                [
+                  '1에 몇 번 들어가는지 세기',
+                  `${josa(unit, '이')} ${d}개 모이면 1이 돼요.\n그래서 1에는 ${josa(unit, '이')} ${d}번 들어가요.`,
+                ],
                 [
                   '자연수만큼 곱하기',
-                  `${n}에는 ${josa(unit, '이')} ${n} × ${d} = ${n * d}번 들어가므로 ${n} ÷ ${unit} = ${n * d}입니다.`,
+                  `${n}에는 그 ${n}배만큼 들어가요.\n${n} × ${d} = ${n * d}\n그래서 ${n} ÷ ${unit} = ${n * d}${copula(n * d)}.`,
                 ],
               )
             : steps(
                 [
                   '분자로 나누기',
-                  `어떤 수의 ${josa(show(divisor), '이')} ${n}일 때 어떤 수를 구하는 것과 같아요. 어떤 수의 ${josa(unit, '은')} ${n} ÷ ${c} = ${n / c}입니다.`,
+                  `${show(divisor)}만큼이 ${n}일 때 전체가 얼마인지 찾는 계산이에요.\n${josa(show(divisor), '은')} ${josa(unit, '이')} ${c}개니까 ${unit}만큼은 ${n} ÷ ${c} = ${n / c}${copula(n / c)}.`,
                 ],
                 [
                   '분모를 곱하기',
-                  `어떤 수는 그 ${d}배이므로 ${n / c} × ${d} = ${(n / c) * d}입니다.`,
+                  `전체는 ${unit}만큼의 ${d}배예요.\n${n / c} × ${d} = ${(n / c) * d}\n그래서 ${n} ÷ ${show(divisor)} = ${n} ÷ ${c} × ${d} = ${(n / c) * d}${copula((n / c) * d)}.`,
                 ],
               ),
     };
@@ -570,28 +650,37 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
   }
 
   if (type === 'division_word') {
-    const piece = randomProperFraction(difficulty === 'medium' ? [2, 3, 4, 5, 6] : [5, 6, 7, 8, 9]);
-    const count = difficulty === 'medium' ? randomInt(3, 8) : randomInt(4, 12);
-    const total = reduced(piece[0] * count, piece[1]);
+    let piece: Frac = [0, 1];
+    let count = 0;
+    let total: Frac = [0, 1];
+    // The whole amount stays small as an improper fraction: 8/9 × 11 would be 88/9
+    do {
+      piece = randomProperFraction(difficulty === 'medium' ? [2, 3, 4, 5, 6] : [5, 6, 7, 8, 9]);
+      count = difficulty === 'medium' ? randomInt(3, 8) : randomInt(4, 12);
+      total = reduced(piece[0] * count, piece[1]);
+    } while (total[0] > 60);
     const [totalText, pieceText] = [showMixed(total), show(piece)];
     const story = pickOne([
       {
         context: '끈 자르기',
         text: `${KID_CALL}는 길이가 ${totalText}m인 끈을 ${pieceText}m씩 잘랐습니다. 모두 몇 도막이 되나요?`,
+        why: '전체 길이 안에 한 도막의 길이가 몇 번 들어가는지 구해요.',
         rule: '도막 수 = 전체 길이 ÷ 한 도막의 길이',
-        unit: '도막',
+        answer: `끈은 모두 ${count}도막이 돼요.`,
       },
       {
         context: '주스 담기',
         text: `주스 ${totalText}L를 한 병에 ${pieceText}L씩 남김없이 나누어 담으려고 합니다. 병은 몇 개 필요한가요?`,
+        why: '전체 양 안에 한 병에 담는 양이 몇 번 들어가는지 구해요.',
         rule: '병의 수 = 전체 양 ÷ 한 병에 담는 양',
-        unit: '개',
+        answer: `병은 ${count}개 필요해요.`,
       },
       {
         context: '빵 만들기',
         text: `빵 한 개를 만드는 데 밀가루가 ${pieceText}kg 필요합니다. 밀가루 ${totalText}kg으로 빵을 몇 개 만들 수 있나요?`,
+        why: '전체 밀가루 안에 빵 한 개에 필요한 양이 몇 번 들어가는지 구해요.',
         rule: '빵의 수 = 전체 무게 ÷ 빵 한 개에 필요한 무게',
-        unit: '개',
+        answer: `빵을 ${count}개 만들 수 있어요.`,
       },
     ]);
 
@@ -604,12 +693,9 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
       answerType: 'number',
       correctAnswer: count,
       explanations: steps(
-        ['식 세우기', `${story.rule}이므로 ${totalText} ÷ ${pieceText}입니다.`],
+        ['식 세우기', `${story.why}\n${story.rule}\n식: ${totalText} ÷ ${pieceText}`],
         toImproper(total),
-        [
-          '곱셈으로 바꾸어 계산하기',
-          `${show(total)} × ${show([piece[1], piece[0]])} = ${count}, 따라서 ${count}${story.unit}입니다.`,
-        ],
+        ...withAnswer(multiplySteps(total, piece), story.answer),
       ),
     };
   }
@@ -635,16 +721,16 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
         ...steps(
           [
             `단위분수만큼의 양 구하기`,
-            `${show(part)}${story.partUnit}만큼이 ${amount}${story.unit}이므로 ${unitPart}만큼은 ${amount} ÷ ${part[0]} = ${one}${story.unit}입니다.`,
+            `${josa(`${show(part)}${story.partUnit}`, '은')} ${josa(unitPart, '이')} ${part[0]}개예요.\n${unitPart}만큼은 ${amount} ÷ ${part[0]} = ${one}${story.unit}${unitEnd(story.unit)}.`,
           ],
           [
             `1${story.partUnit}만큼의 양 구하기`,
-            `1${story.partUnit}만큼은 그 ${den}배이므로 ${one} × ${den} = ${answer}${story.unit}입니다.`,
+            `${josa(`1${story.partUnit}`, '은')} ${unitPart}의 ${den}배예요.\n${one} × ${den} = ${answer}${story.unit}\n${story.answer} ${answer}${story.unit}${unitEnd(story.unit)}.`,
           ],
         ),
         {
           title: '다른 방법: 분수의 나눗셈',
-          content: `${amount} ÷ ${show(part)} = ${amount} × ${den}/${part[0]} = ${answer}`,
+          content: `분수의 나눗셈으로 한 번에 구할 수도 있어요.\n${amount} ÷ ${show(part)} = ${amount} ÷ ${part[0]} × ${den} = ${answer}`,
         },
       ],
     };
@@ -677,10 +763,13 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '식 세우기',
-          `1${story.partUnit}만큼의 양 = 전체 양 ÷ ${story.partName}이므로 ${showMixed(amount)} ÷ ${show(part)}입니다.`,
+          `1${story.partUnit}만큼의 양은 전체 양을 ${josa(story.partName, '으로')} 나누어 구해요.\n식: ${showMixed(amount)} ÷ ${show(part)}`,
         ],
         toImproper(amount),
-        ...multiplySteps(amount, part),
+        ...withAnswer(
+          multiplySteps(amount, part),
+          `${story.answer} ${show(quotient)}${story.unit}${unitEnd(story.unit)}.`,
+        ),
       ),
     };
   }
@@ -708,13 +797,16 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           '잘못 계산한 식 세우기',
-          `어떤 수를 □라고 하면 □ × ${show(divisor)} = ${show(wrong)}이므로 □ = ${show(wrong)} ÷ ${show(divisor)}입니다.`,
+          `어떤 수를 □라고 해요.\n잘못 계산한 식: □ × ${show(divisor)} = ${show(wrong)}\n곱한 수로 다시 나누면 □를 구할 수 있어요.\n□ = ${show(wrong)} ÷ ${show(divisor)}`,
         ],
         [
           '어떤 수 구하기',
-          `${divideInLine(wrong, divisor)}이므로 어떤 수는 ${show(secret)}입니다.`,
+          `${divideInLine(wrong, divisor)}\n어떤 수는 ${show(secret)}${copula(secret[0])}.`,
         ],
-        ['바르게 계산하기', `${divideInLine(secret, divisor)}입니다.`],
+        [
+          '바르게 계산하기',
+          `이제 어떤 수 ${josa(show(secret), '을')} ${josa(show(divisor), '으로')} 나눠요.\n${divideInLine(secret, divisor)}`,
+        ],
       ),
     };
   }
@@ -727,9 +819,12 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
   const findWhole: Step[] = [
     [
       '단위분수만큼의 크기 구하기',
-      `${josa(frac, '이')} ${part}이므로 1/${den}은 ${part} ÷ ${num} = ${unit}입니다.`,
+      `${josa(frac, '은')} 1/${den}이 ${num}개예요.\n어떤 수의 1/${den}은 ${part} ÷ ${num} = ${unit}${copula(unit)}.`,
     ],
-    ['어떤 수 구하기', `어떤 수는 1/${den}의 ${den}배이므로 ${unit} × ${den} = ${whole}입니다.`],
+    [
+      '어떤 수 구하기',
+      `어떤 수는 그 ${den}배예요.\n${unit} × ${den} = ${whole}\n그래서 어떤 수는 ${whole}${copula(whole)}.`,
+    ],
   ];
 
   if (difficulty === 'hard') {
@@ -750,7 +845,9 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
       ...answerOf(divide([whole, 1], divisor)),
       explanations: steps(...findWhole, [
         '어떤 수를 분수로 나누기',
-        `${divideInLine([whole, 1], divisor)}입니다.`,
+        divisor[0] === 1
+          ? `${show(divisor)}로 나누는 것은 ${josa(divisor[1], '을')} 곱하는 것과 같아요.\n${whole} ÷ ${show(divisor)} = ${whole} × ${divisor[1]} = ${whole * divisor[1]}`
+          : `분자 ${josa(divisor[0], '으로')} 나눈 다음 분모 ${josa(divisor[1], '을')} 곱해요.\n${whole} ÷ ${divisor[0]} = ${whole / divisor[0]}, ${whole / divisor[0]} × ${divisor[1]} = ${(whole / divisor[0]) * divisor[1]}\n그래서 ${whole} ÷ ${show(divisor)} = ${(whole / divisor[0]) * divisor[1]}${copula((whole / divisor[0]) * divisor[1])}.`,
       ]),
     };
   }
@@ -766,7 +863,7 @@ export function generateFractionDivProblem(difficulty: Difficulty): Problem {
       ...steps(...findWhole),
       {
         title: '다른 방법: 분수의 나눗셈',
-        content: `어떤 수 = ${part} ÷ ${frac} = ${part} × ${den}/${num} = ${whole}`,
+        content: `분수의 나눗셈으로 한 번에 구할 수도 있어요.\n어떤 수 = ${part} ÷ ${frac} = ${part} ÷ ${num} × ${den} = ${whole}`,
       },
     ],
   };
@@ -780,6 +877,7 @@ function unitStory(part: string, amount: string, travel: string) {
       partUnit: '시간',
       partName: '걸린 시간',
       unit: 'km',
+      answer: '1시간 동안 가는 거리는',
       text: `${KID_CALL}는 ${travel} ${part}시간 동안 ${amount}km를 갔습니다. 같은 빠르기로 가면 1시간 동안 가는 거리는 몇 km`,
     },
     {
@@ -787,6 +885,7 @@ function unitStory(part: string, amount: string, travel: string) {
       partUnit: 'L',
       partName: '페인트의 양',
       unit: 'm²',
+      answer: '페인트 1L로 칠할 수 있는 벽의 넓이는',
       text: `페인트 ${part}L로 벽 ${amount}m²를 칠했습니다. 페인트 1L로 칠할 수 있는 벽의 넓이는 몇 m²`,
     },
     {
@@ -794,6 +893,7 @@ function unitStory(part: string, amount: string, travel: string) {
       partUnit: 'm',
       partName: '막대의 길이',
       unit: 'kg',
+      answer: '막대 1m의 무게는',
       text: `굵기가 일정한 막대 ${part}m의 무게가 ${amount}kg입니다. 이 막대 1m의 무게는 몇 kg`,
     },
     {
@@ -801,6 +901,7 @@ function unitStory(part: string, amount: string, travel: string) {
       partUnit: '분',
       partName: '물을 받은 시간',
       unit: 'L',
+      answer: '1분 동안 받을 수 있는 물은',
       text: `일정하게 나오는 수도에서 ${part}분 동안 물 ${amount}L를 받았습니다. 1분 동안 받을 수 있는 물은 몇 L`,
     },
   ]);
@@ -810,6 +911,8 @@ interface Comparison {
   ask: string;
   hint: string;
   rule: string;
+  // Said after the three notes when they alone do not single one out
+  pick?: string;
   // The first option is the only right one; note is the rest of a sentence about it
   options: { expr: string; note: string }[];
 }
@@ -818,7 +921,7 @@ function compareQuotients(difficulty: Difficulty): Comparison {
   const bigger = Math.random() < 0.5;
   const word = bigger ? '큰' : '작은';
   const DIVISOR_RULE =
-    '나누는 수가 1보다 작으면 몫은 나누어지는 수보다 커지고, 1보다 크면 몫은 나누어지는 수보다 작아져요.';
+    '나누는 수가 1보다 작으면 몫은 나누어지는 수보다 커져요.\n나누는 수가 1보다 크면 몫은 나누어지는 수보다 작아져요.\n예: 6 ÷ 1/2 = 12, 6 ÷ 2 = 3';
   const DIVISOR_HINT = '나누는 수가 1보다 작은지 큰지 살펴보세요. 계산하지 않아도 알 수 있어요.';
 
   if (difficulty === 'easy' && Math.random() < 0.6) {
@@ -833,7 +936,7 @@ function compareQuotients(difficulty: Difficulty): Comparison {
     return {
       ask: `몫이 1보다 ${word}`,
       hint: '나누어지는 수와 나누는 수 중에서 어느 쪽이 더 큰지 살펴보세요.',
-      rule: '나누어지는 수가 나누는 수보다 크면 몫이 1보다 크고, 나누는 수보다 작으면 몫이 1보다 작아요.',
+      rule: '나누어지는 수가 나누는 수보다 크면 몫이 1보다 커요.\n나누어지는 수가 더 작으면 몫이 1보다 작아요.',
       options: pairs.map(([a, b]) => ({
         expr: `${a} ÷ ${b}`,
         note: `나누어지는 수 ${josa(a, '이')} 나누는 수 ${b}보다 ${a > b ? '커요' : '작아요'}.`,
@@ -861,7 +964,9 @@ function compareQuotients(difficulty: Difficulty): Comparison {
     return {
       ask: `몫이 가장 ${word}`,
       hint: '나누어지는 수가 모두 같아요. 나누는 수가 작을수록 몫이 어떻게 될지 생각해 보세요.',
-      rule: `나누어지는 수가 ${josa(dividend, '으로')} 모두 같으므로 나누는 수가 작을수록 몫이 커지고, 클수록 몫이 작아져요.`,
+      rule: `나누어지는 수가 ${josa(dividend, '으로')} 모두 같아요.\n이럴 때는 나누는 수가 작을수록 몫이 커지고, 클수록 몫이 작아져요.`,
+      // divisors[0] is the right one after the sort
+      pick: `나누는 수가 가장 ${bigger ? '작은' : '큰'} 것은 ${show(divisors[0])}${copula(divisors[0][0])}.`,
       options: divisors.map((f) => ({
         expr: `${dividend} ÷ ${show(f)}`,
         note:

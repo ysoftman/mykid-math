@@ -3,6 +3,7 @@ import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { Fraction } from '../MathText';
 import { GraphDiagram } from '../Quiz/GraphDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const FRUITS = ['사과', '딸기', '포도'];
@@ -17,6 +18,26 @@ export const surveyRows = (counts: number[]) =>
     const count = counts[i] ?? TOTAL - counts.reduce((a, b) => a + b, 0);
     return { label, count, percent: percentOf(count, TOTAL) };
   });
+
+// The ideas behind the graph on show; the example uses the numbers the lab starts with
+const CONCEPTS = {
+  band: {
+    points: [
+      '띠그래프는 전체에 대한 각 부분의 비율을 띠 모양에 나타낸 그래프예요.',
+      '띠 전체가 100%이고, 백분율이 높을수록 띠에서 차지하는 길이가 길어요.',
+      '모든 항목의 백분율을 더하면 항상 100%가 돼요.',
+    ],
+    example: '20명 중 8명이면 8 ÷ 20 × 100 = 40%라서 띠의 40%를 차지해요.',
+  },
+  pie: {
+    points: [
+      '원그래프는 전체에 대한 각 부분의 비율을 원 모양에 나타낸 그래프예요.',
+      '원 전체가 100%이고, 백분율이 높을수록 원에서 차지하는 부분이 넓어요.',
+      '모든 항목의 백분율을 더하면 항상 100%가 돼요.',
+    ],
+    example: '원의 반은 50%, 반의 반은 25%예요.',
+  },
+};
 
 // Books lent by the school library. June adds up to 40, so its shares are whole percents.
 const KINDS = ['동화책', '과학책', '만화책', '역사책'];
@@ -39,12 +60,12 @@ const AIMS = {
     label: '3월부터 6월까지 빌려 간 책 수의 변화 알아보기',
     graph: '꺾은선그래프',
     why: '선이 오르내리는 모양과 기울어진 정도를 보면 시간에 따른 변화를 한눈에 알 수 있어요.',
-    read: '빌려 간 책이 달마다 늘었고, 선이 가장 많이 기울어진 4월과 5월 사이에 가장 많이 늘었어요.',
+    read: '빌려 간 책이 달마다 늘었어요. 선이 가장 많이 기울어진 4월과 5월 사이에 가장 많이 늘었어요.',
   },
   ratio: {
     label: '6월에 빌려 간 책 전체에 대한 종류별 비율 알아보기',
     graph: '띠그래프 또는 원그래프',
-    why: '전체를 100%로 놓고 나누어 나타내므로 전체에 대한 각 부분의 비율을 한눈에 알 수 있어요.',
+    why: '전체를 100%로 놓고 나누어 나타내요. 그래서 전체에 대한 각 부분의 비율이 한눈에 보여요.',
     read: '동화책은 16 ÷ 40 × 100 = 40%로 가장 큰 부분을 차지해요. 원그래프로 나타내도 같은 비율을 알 수 있어요.',
   },
 };
@@ -304,13 +325,15 @@ export function GraphsLab() {
         </div>
       </div>
 
+      <LabConcept {...CONCEPTS[type]} />
+
       <LabGuide />
 
       <div className="flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50 p-4">
         <GameIcon name="grSurvey" className="h-10 w-10 shrink-0" />
         <p className="text-sm leading-relaxed text-indigo-950">
-          <strong>백분율 = (항목의 수) ÷ (전체 수) × 100.</strong> 띠그래프와 원그래프는 전체에 대한
-          각 부분의 비율을 띠 모양과 원 모양에 나타낸 그래프예요.
+          <strong>백분율 = (항목의 수) ÷ (전체 수) × 100.</strong> 백분율은 전체를 100으로 볼 때 그
+          항목이 얼마만큼인지 나타내요.
         </p>
       </div>
 
@@ -389,16 +412,16 @@ export function GraphsLab() {
           <strong>기억해요:</strong>{' '}
           {type === 'band' ? (
             <>
-              띠그래프는 띠 전체가 100%예요. 눈금 한 칸이 10%이므로 30%인 항목은 세 칸을 차지하고,
+              띠그래프는 띠 전체가 100%예요. 눈금 한 칸이 10%라서 30%인 항목은 세 칸을 차지해요.
               띠의 길이가 20cm라면 그 항목의 길이는{' '}
               <span className="whitespace-nowrap">
                 20 × <Fraction num={30} den={100} /> = 6cm예요.
               </span>
             </>
           ) : (
-            '원그래프는 원 전체가 100%예요. 12시 방향에서 시작해 시계 방향으로 그리고, 원의 반은 50%, 반의 반은 25%예요.'
+            '원그래프는 원 전체가 100%예요. 12시 방향에서 시작해 시계 방향으로 그려요. 원의 반은 50%, 반의 반은 25%예요.'
           )}{' '}
-          한 항목의 백분율이 가려져 있으면 100%에서 나머지를 빼서 구해요.
+          한 항목의 백분율이 가려져 있으면 100%에서 나머지 백분율을 모두 빼서 구해요.
         </p>
       </div>
 

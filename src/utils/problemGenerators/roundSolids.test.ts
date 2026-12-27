@@ -248,6 +248,188 @@ test('compare clues cover every solid and both question forms', () => {
 
 const pickDifficulty = (i: number): Difficulty => (i % 2 ? 'easy' : 'medium');
 
+function each(check: (p: Problem, difficulty: Difficulty) => void) {
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) check(generateRoundSolidsProblem(difficulty), difficulty);
+  }
+}
+const said = (p: Problem) => p.explanations.map((e) => e.content).join('\n');
+
+// The value of "12 × 6", "(30 + 8) × 2" and the like
+function value(expression: string): number {
+  const tokens = expression.match(/\d+(?:\.\d+)?|[+\-×÷()]/g) ?? [];
+  let at = 0;
+  const atom = (): number => {
+    const token = tokens[at++];
+    if (token !== '(') return Number(token);
+    const inner = sum();
+    at++;
+    return inner;
+  };
+  const product = (): number => {
+    let left = atom();
+    while (tokens[at] === '×' || tokens[at] === '÷')
+      left = tokens[at++] === '×' ? left * atom() : left / atom();
+    return left;
+  };
+  const sum = (): number => {
+    let left = product();
+    while (tokens[at] === '+' || tokens[at] === '-')
+      left = tokens[at++] === '+' ? left + product() : left - product();
+    return left;
+  };
+  return sum();
+}
+
+test('every calculation in an explanation is right, however many steps it chains', () => {
+  expect(value('(30 + 8) × 2')).toBe(76);
+  expect(value('20 × 8 + 4 × 8')).toBe(192);
+  const chains = { single: 0, long: 0 };
+  each((p) => {
+    for (const [chain] of said(p).matchAll(/(?:[\d(][\d.()+\-×÷ ]*? = )+\d+(?:\.\d+)?/g)) {
+      const sides = chain.split(' = ');
+      chains[sides.length > 2 ? 'long' : 'single']++;
+      for (const side of sides) {
+        if (Math.abs(value(side) - value(sides[0])) > 1e-9)
+          throw new Error(`${p.subtopic}: ${chain}`);
+      }
+    }
+  });
+  expect(chains.single).toBeGreaterThan(0);
+  expect(chains.long).toBeGreaterThan(0);
+});
+
+test('a hint points at the idea and leaves the answer to the child', () => {
+  each((p) => {
+    const { hint, question, subtopic } = p;
+    // No formula to copy the numbers into, and never the answer itself
+    expect(hint).not.toContain('=');
+    expect(hint).not.toContain(`${p.correctAnswer}cm`);
+    if (/구성 요소$/.test(subtopic)) {
+      // "두 원을 밑면이라고 해요" used to give the number of 밑면 away
+      expect(hint).not.toMatch(/\d|두 원|두 밑면/);
+      const asked = question.includes('높이는')
+        ? '높이'
+        : question.includes('꼭짓점은')
+          ? '뾰족한'
+          : question.includes('옆면은 몇')
+            ? '굽은 면'
+            : '평평한';
+      expect(hint).toContain(asked);
+    }
+    if (subtopic === '전개도에서 옆면의 세로') expect(hint).not.toContain('높이와 같아요');
+    if (subtopic === '원뿔의 모선과 높이') {
+      const asked = question.includes('모선')
+        ? '모선은'
+        : question.includes('지름')
+          ? '반지름'
+          : '높이는';
+      expect(hint).toContain(asked);
+    }
+    if (subtopic === COMPARE) {
+      const asked = question.includes('돌려')
+        ? '돌리는'
+        : /본 모양|보아도/.test(question)
+          ? '보면'
+          : '평평한 면';
+      expect(hint).toContain(asked);
+    }
+  });
+});
+
+test('comparing the three solids explains the very feature the question asks about', () => {
+  const FEATURES: [RegExp, string][] = [
+    [/^밑면이/, '구는 밑면이 없어요.'],
+    [/^(평평한|굽은) 면이/, '구는 전체가 굽은 면 하나예요.'],
+    [/^뾰족한/, '뾰족한 꼭짓점은 원뿔에만 있어요.'],
+    [/^위에서 본/, '위에서 보면 원기둥, 원뿔, 구 모두 원으로 보여요.'],
+    [/^앞에서 본/, '앞에서 보면 원기둥은 직사각형, 원뿔은 삼각형, 구는 원으로 보여요.'],
+    [/^옆에서 본/, '옆에서 보면 원기둥은 직사각형, 원뿔은 삼각형, 구는 원으로 보여요.'],
+    [/^어느 방향/, '구는 어느 방향에서 보아도 원이에요.'],
+    [/돌려 만든$/, '반원을 지름을 기준으로 돌리면 구가 돼요.'],
+  ];
+  const seen = new Set<string>();
+  each((p) => {
+    if (p.subtopic !== COMPARE) return;
+    const [, clue] = p.question.match(/^(?:원기둥, 원뿔, 구 중에서 )?(.+) 도형은 /) ?? [];
+    const [, feature] = FEATURES.find(([asked]) => asked.test(clue)) ?? [];
+    seen.add(feature ?? clue);
+    expect(p.explanations).toHaveLength(2);
+    expect(p.explanations[0].content).toContain(feature ?? 'no feature');
+    // The last step names the solids the clue is true for
+    const last = p.explanations[1].content;
+    const named = TRUE_FOR[clue].join(', ');
+    expect(last).toContain(
+      p.question.includes('몇 번') ? `${clue} 도형은 ${named}` : `${clue} 도형: ${named} →`,
+    );
+  });
+  expect([...seen].sort()).toEqual(FEATURES.map(([, feature]) => feature).sort());
+});
+
+test('the things in the picture are explained in the order they are drawn', () => {
+  let checked = 0;
+  each((p) => {
+    if (p.visual?.kind !== 'objects') return;
+    checked++;
+    const lines = p.explanations[0].content.split('\n');
+    expect(lines.map((line) => line[0]).join('')).toBe('①②③');
+    p.visual.items.forEach((item, i) => {
+      const [solid] = Object.entries(LOOKS_LIKE).find(([, looks]) => looks === item) ?? [];
+      expect(lines[i]).toEndWith(` ${solid} 모양이에요.`);
+    });
+  });
+  expect(checked).toBeGreaterThan(0);
+});
+
+test('a length is worked out before it is used', () => {
+  const seen = new Set<string>();
+  each((p) => {
+    const text = said(p);
+    const n = numbers(p.question.replace(PI_NOTE, ''));
+    const pi = Number(p.question.match(PI_NOTE)?.[1]);
+    if (p.subtopic === '원기둥의 겉넓이') {
+      const [r, h] = n;
+      // The diameter used to appear from nowhere in "4 × 3 × 9"
+      const lines = [
+        `${r} × ${r} × 3 = ${r * r * 3}cm²`,
+        `${r} × 2 = ${r * 2}cm`,
+        `${r * 2} × 3 = ${r * 6}cm`,
+        `가로 ${r * 6}cm, 세로 ${h}cm인 직사각형`,
+        `밑면은 2개라서 ${r * r * 3} × 2 = `,
+        ` = ${r * r * 6}cm²\n밑면 2개의 넓이와 옆면의 넓이를 더해요.`,
+        `${r * r * 6} + ${r * 6 * h} = ${p.correctAnswer}cm²`,
+      ];
+      expect(lines.map((line) => text.indexOf(line) >= 0)).toEqual(lines.map(() => true));
+      expect(lines.map((line) => text.indexOf(line))).toEqual(
+        lines.map((line) => text.indexOf(line)).sort((a, b) => a - b),
+      );
+      seen.add(p.subtopic);
+    }
+    if (p.subtopic === '옆면의 가로로 밑면의 지름·반지름 구하기') {
+      const diameter = Math.round(n[0] / pi);
+      expect(text).toContain(`밑면의 둘레는 ${n[0]}cm예요.`);
+      expect(text).toContain('지름은 둘레 ÷ 원주율이에요.');
+      if (pi === 3) {
+        expect(text).toContain(`${n[0]} ÷ 3 = ${diameter}cm`);
+      } else {
+        // 31.4 ÷ 3.14 is worked out as a division of natural numbers
+        const shift = pi === 3.1 ? 10 : 100;
+        expect(text).toContain(`두 수에 똑같이 ${shift}을 곱해`);
+        expect(text).toContain(
+          `${n[0]} ÷ ${pi} = ${Math.round(n[0] * shift)} ÷ ${Math.round(pi * shift)} = ${diameter}cm`,
+        );
+      }
+      seen.add(`${p.subtopic} ${pi}`);
+    }
+    // A product beyond the times table is split at the tens
+    for (const [line, a, b, c] of text.matchAll(/(\d+) × (\d+) = (\d+)cm[²³]/g)) {
+      const split = Number(a) > 10 && Number(a) % 10 > 0 && Number(b) < 10 && Number(c) > 50;
+      if (split) throw new Error(`${p.subtopic}: ${line} is left for the child to work out`);
+    }
+  });
+  expect(seen.size).toBe(4);
+});
+
 type Attrs = Record<string, string>;
 const draw = (props: Partial<ComponentProps<typeof RoundSolidDiagram>>) => {
   const html = renderToStaticMarkup(
@@ -363,6 +545,7 @@ test('the diagram and the lab render without throwing', async () => {
   const { RoundSolidsLab } = await importLabs(() => import('../../components/Lab/RoundSolidsLab'));
   const lab = renderToStaticMarkup(createElement(RoundSolidsLab));
   expect(lab).not.toMatch(/NaN|undefined|Infinity/);
+  expect(lab).toContain('핵심 개념');
   expect(lab).toContain('원기둥의 전개도');
   expect(lab).toContain('4 × 3 = 12cm');
   expect(lab).toContain('줄인 정도가 달라');

@@ -4,6 +4,7 @@ import { GAME_ASSETS } from '../../utils/gameAssets';
 import { gcd, josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
 import { Fraction, MathText } from '../MathText';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const MAX_SYRUP = 6;
@@ -63,9 +64,10 @@ function JuiceGlass({ syrup, water }: { syrup: number; water: number }) {
   );
 }
 
-// The cards are narrower on a tablet, where an expression would otherwise break before its last number
+// An expression that stays on one line. The cards are narrow, and it would otherwise break before its last
+// number. The longest one, 6 × 16 = 8 × 12 = 96, still fits a card on a small phone.
 const Whole: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span className="tablet:whitespace-nowrap">{children}</span>
+  <span className="whitespace-nowrap">{children}</span>
 );
 
 export const RatiosLab: React.FC = () => {
@@ -97,10 +99,19 @@ export const RatiosLab: React.FC = () => {
             비와 비율 실험실
           </h3>
           <p className="text-sm text-slate-500 mt-1">
-            맛있는 딸기 주스를 만들며 비, 비율, 백분율(%), 비례식의 개념을 마스터해요.
+            딸기 주스를 만들면서 비, 비율, 백분율(%), 비례식을 알아봐요.
           </p>
         </div>
       </div>
+
+      <LabConcept
+        points={[
+          '비 2 : 5에서 뒤의 수 5가 기준량, 앞의 수 2가 비교하는 양이에요.',
+          '비율은 (비교하는 양) ÷ (기준량)이고, 100을 곱하면 백분율(%)이 돼요.',
+          '비율이 같은 두 비는 2 : 5 = 4 : 10처럼 비례식으로 쓸 수 있어요.',
+        ]}
+        example="주스 5컵 중 시럽이 2컵이면 2 : 5, 비율은 2/5 = 0.4, 백분율은 40%예요."
+      />
 
       <LabGuide />
 
@@ -166,7 +177,14 @@ export const RatiosLab: React.FC = () => {
               {syrup} : {water}
             </div>
             <div className="text-xs text-slate-200">
-              {`'${syrup} 대 ${water}' 또는 '${water}에 대한 ${syrup}의 비'라고 읽어요. (전항 ${syrup}, 후항 ${water})`}
+              {`'${syrup} 대 ${water}' 또는 '${water}에 대한 ${syrup}의 비'라고 읽어요.`}
+            </div>
+            <div className="text-xs text-slate-200">
+              {`앞의 ${josa(syrup, '이')} 전항(비교하는 양), 뒤의 ${josa(water, '이')} 후항(기준량)이에요.`}
+            </div>
+            {/* The cards do not share one base: here it is the water, further down the whole juice */}
+            <div className="text-xs font-bold text-white">
+              {`탄산수 ${water}컵을 기준으로 시럽 ${syrup}컵을 비교한 비예요.`}
             </div>
           </div>
 
@@ -177,23 +195,25 @@ export const RatiosLab: React.FC = () => {
             <div className="text-xl font-bold text-white">
               {syrup} : {water} = {syrup * 2} : {water * 2}
             </div>
+            <div className="text-xs text-slate-200">전항과 후항에 2를 곱해도 비율은 같아요.</div>
             <div className="text-xs text-slate-200">
-              전항과 후항에 2를 곱해도 비율은 같아요. 비례식에서 외항의 곱과 내항의 곱은 같아요:{' '}
+              바깥쪽 두 수(외항)의 곱과 안쪽 두 수(내항)의 곱은 같아요:{' '}
               <Whole>{`${syrup} × ${water * 2} = ${water} × ${syrup * 2} = ${syrup * water * 2}`}</Whole>
             </div>
             <div className="text-xs text-slate-200">
               {g > 1
                 ? `전항과 후항을 최대공약수 ${josa(g, '으로')} 나누면 가장 간단한 자연수의 비 ${josa(ratio(syrup / g, water / g), '이')} 돼요.`
-                : `${josa(ratio(syrup, water), '은')} 1 말고는 공약수가 없어 이미 가장 간단한 자연수의 비예요.`}
+                : `${josa(ratio(syrup, water), '은')} 1 말고는 공약수가 없어서 이미 가장 간단한 자연수의 비예요.`}
             </div>
           </div>
 
           <div className="bg-slate-800/90 p-4 rounded-xl border border-slate-700 space-y-2 tablet:col-span-2 tablet:lg:col-span-1">
             <div className="text-xs text-slate-200">
-              {`주스 ${batch}컵을 시럽과 탄산수 ${josa(ratio(syrup, water), '으로')} 비례배분하기`}
+              {`주스 ${batch}컵을 시럽과 탄산수 ${josa(ratio(syrup, water), '으로')} 나누기 (비례배분)`}
             </div>
             <div className="text-xs text-slate-200">
-              {`비의 합은 ${syrup} + ${water} = ${total}이므로 ${batch} ÷ ${total} = ${unit}, 1묶음은 ${unit}컵이에요.`}
+              전체는 <Whole>{`${syrup} + ${water} = ${total}묶음이에요.`}</Whole>{' '}
+              <Whole>{`${batch} ÷ ${total} = ${unit},`}</Whole> {`1묶음은 ${unit}컵이에요.`}
             </div>
             <div className="text-sm font-bold text-white">
               <MathText
@@ -220,6 +240,9 @@ export const RatiosLab: React.FC = () => {
                 {approx} {Number((syrup / total).toFixed(2))}
               </span>
             </div>
+            <div className="text-xs font-bold text-white">
+              {`이번에는 탄산수가 아니라 전체 주스 ${total}컵이 기준량이에요.`}
+            </div>
           </div>
 
           <div className="bg-rose-600 p-4 rounded-xl text-white shadow-md tablet:lg:col-span-3">
@@ -233,6 +256,9 @@ export const RatiosLab: React.FC = () => {
               <Whole>
                 × 100 {approx} {ratioVal}%
               </Whole>
+            </div>
+            <div className="text-xs font-bold text-white mt-1">
+              {`전체 주스 ${total}컵이 기준량, 시럽 ${syrup}컵이 비교하는 양이에요.`}
             </div>
           </div>
         </div>

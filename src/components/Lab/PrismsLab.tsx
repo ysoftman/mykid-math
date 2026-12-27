@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { PrismDiagram } from '../Quiz/PrismDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const PREFIX: Record<number, string> = {
@@ -20,18 +21,31 @@ const SOLIDS = {
     bases: 2,
     sideShape: '직사각형',
     labels: { height: '높이' },
-    // [part, rule with □ for the sides of the base, the same rule with n in it, count]
+    // [part, rule with □ for the sides of the base, the same rule with n in it, count];
+    // `why` gives the reason for each rule and `concept` the ideas shown above the experiment
     parts: (n: number) => [
       ['면', '□ + 2', `${n} + 2`, n + 2],
       ['모서리', '□ × 3', `${n} × 3`, n * 3],
       ['꼭짓점', '□ × 2', `${n} × 2`, n * 2],
     ],
     names: [
-      ['밑면', '서로 평행하고 합동인 두 면'],
+      ['밑면', '서로 평행하고 합동인(모양과 크기가 같은) 두 면'],
       ['옆면', '두 밑면과 만나는 면. 모두 직사각형이에요.'],
       ['높이', '두 밑면 사이의 거리'],
     ],
-    why: '밑면이 2개라서 면은 옆면의 수보다 2개 많아요. 모서리는 위, 아래, 옆에 각각 밑면의 변의 수만큼 있고, 꼭짓점은 위와 아래에 각각 그만큼 있어요.',
+    why: [
+      '면은 옆면 □개에 밑면 2개를 더해요.',
+      '모서리는 위 밑면, 아래 밑면, 옆면 사이에 □개씩 있어요.',
+      '꼭짓점은 위 밑면과 아래 밑면에 □개씩 있어요.',
+    ],
+    concept: {
+      points: [
+        '각기둥은 위아래 두 밑면이 서로 평행하고 합동인 기둥 모양이에요.',
+        '옆면은 모두 직사각형이고, 한 밑면의 변의 수만큼 있어요.',
+        '각기둥의 이름은 밑면의 모양에 따라 정해요.',
+      ],
+      example: '밑면이 삼각형이면 삼각기둥이고, 옆면은 3개예요.',
+    },
   },
   pyramid: {
     kind: '각뿔',
@@ -50,7 +64,19 @@ const SOLIDS = {
       ['각뿔의 꼭짓점', '옆면이 모두 만나는 점'],
       ['높이', '각뿔의 꼭짓점에서 밑면에 수직으로 내린 선분의 길이'],
     ],
-    why: '밑면이 1개라서 면은 옆면의 수보다 1개 많아요. 모서리는 밑면과 옆에 각각 밑면의 변의 수만큼 있고, 꼭짓점은 밑면에 그만큼 있고 위에 1개 더 있어요.',
+    why: [
+      '면은 옆면 □개에 밑면 1개를 더해요.',
+      '모서리는 밑면과 옆면 사이에 □개씩 있어요.',
+      '꼭짓점은 밑면에 □개, 맨 위에 1개가 있어요.',
+    ],
+    concept: {
+      points: [
+        '각뿔은 밑면이 다각형이고 옆면이 모두 삼각형인 뿔 모양이에요.',
+        '옆면은 밑면의 변의 수만큼 있고, 각뿔의 꼭짓점에서 모두 만나요.',
+        '각뿔의 이름은 밑면의 모양에 따라 정해요.',
+      ],
+      example: '밑면이 사각형이면 사각뿔이고, 옆면은 4개예요.',
+    },
   },
 } as const;
 
@@ -133,6 +159,7 @@ export function PrismsLab() {
         </div>
       </div>
 
+      <LabConcept points={[...solid.concept.points]} example={solid.concept.example} />
       <LabGuide />
 
       <div className="space-y-3">
@@ -171,7 +198,11 @@ export function PrismsLab() {
             ))}
           </div>
           <p className="mt-3 border-t border-slate-700 pt-3 text-xs leading-relaxed text-slate-300">
-            {solid.why}
+            {solid.why.map((reason) => (
+              <span key={reason} className="block">
+                {reason}
+              </span>
+            ))}
           </p>
         </div>
       </div>
@@ -226,16 +257,16 @@ export function PrismsLab() {
             </div>
           </div>
           <p className="text-sm leading-relaxed text-pink-950">
-            전개도에서 잘린 모서리는 실선, 접는 모서리는 점선이에요. 접으면 옆면의 위쪽 변들이
-            밑면의 변과 하나씩 차례로 맞닿아요.
+            전개도에서 자른 모서리는 실선, 접는 모서리는 점선이에요. 접으면 옆면이 밑면의 둘레를 한
+            바퀴 감싸요. 그래서 옆면 전체의 가로가 밑면의 둘레와 같아요.
           </p>
         </div>
       ) : (
         <div className="space-y-2 rounded-xl border border-pink-100 bg-pink-50 p-4 text-sm leading-relaxed text-pink-950">
           <h4 className="font-extrabold">각뿔의 높이와 모서리를 구별해요</h4>
           <p>
-            주황색 점선이 높이예요. 높이는 밑면과 수직이고, 옆면끼리 만나는 비스듬한 모서리는
-            높이보다 항상 길어요.
+            주황색 점선이 높이예요. 높이는 각뿔의 꼭짓점에서 밑면에 수직으로 내린 선분의 길이예요.
+            옆면끼리 만나는 비스듬한 모서리는 높이보다 항상 길어요.
           </p>
           <p>
             밑면의 모양이 같은 {PREFIX[sides]}기둥은 면이 {sides + 2}개, 모서리가 {sides * 3}개,

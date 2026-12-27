@@ -236,6 +236,121 @@ test.each(['easy', 'medium', 'hard'] as Difficulty[])(
   },
 );
 
+// A sum worked out the way it is written, × and ÷ first; "15/100" is 15 divided by 100
+function workOut(written: string): number {
+  const number = (text: string) => {
+    const [top, bottom = '1'] = text.split('/');
+    return Number(top) / Number(bottom);
+  };
+  const terms = written.split(/ (?=[+-] )/).map((term) => {
+    const [first, ...rest] = term.replace(/^[+-] /, '').split(/ (?=[×÷] )/);
+    const product = rest.reduce(
+      (value, factor) =>
+        factor[0] === '×' ? value * number(factor.slice(2)) : value / number(factor.slice(2)),
+      number(first),
+    );
+    return term.startsWith('- ') ? -product : product;
+  });
+  return terms.reduce((a, b) => a + b, 0);
+}
+const NUMBER = '\\d+(?:/\\d+)?';
+const SIDE = `${NUMBER}(?: [+\\-×÷] ${NUMBER})*`;
+const SUMS = new RegExp(`${SIDE}(?: = ${SIDE})+`, 'g');
+
+// How the last step names the answer, with its unit
+const ENDINGS: Record<string, (answer: number) => string> = {
+  '그래프에서 백분율 읽기': (answer) => `${answer}%예요.`,
+  '가장 많은 항목과 적은 항목': (answer) => `${answer}%예요.`,
+  '백분율의 합과 차': (answer) => `${answer}%예요.`,
+  '가려진 항목의 백분율': (answer) => `${answer}%예요.`,
+  '자료를 보고 백분율 구하기': (answer) => `${answer}%예요.`,
+  [TWO_BANDS]: (answer) => `두 백분율의 차는 ${answer}%예요.`,
+  '백분율이 몇 배인지 구하기': (answer) => `${answer}배예요.`,
+  '백분율로 항목의 수 구하기': (answer) => `${answer}명이에요.`,
+  '가려진 항목의 수 구하기': (answer) => `${answer}명이에요.`,
+  '전체 수 구하기': (answer) => `${answer}명이에요.`,
+  '띠그래프에서 길이 구하기': (answer) => `${answer}cm예요.`,
+  [PICK_GRAPH]: (answer) => `답은 ${answer}번이에요.`,
+};
+
+test('hints point at the idea and leave the formula to the child', () => {
+  for (const difficulty of ['easy', 'medium', 'hard'] as Difficulty[]) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateGraphsProblem(difficulty);
+      // No formula such as "(전체 수) × (백분율)/100", and no number but the 100% of the whole
+      expect(p.hint).not.toMatch(/[×÷=]|\/100/);
+      const numbers = p.hint.replace(/\d+년 전/g, '').match(/\d+/g) ?? [];
+      expect(numbers.every((n) => n === '100')).toBe(true);
+      // A narrow part has its percent in the legend, so it is not "written in the part"
+      expect([p.hint, ...p.explanations.map((e) => e.content)].join('\n')).not.toContain(
+        '칸에 적힌',
+      );
+      if (p.subtopic === '그래프에서 백분율 읽기') expect(p.hint).toContain('그래프 바깥');
+    }
+  }
+});
+
+test('explanations say one short thing per line in plain words and add up', () => {
+  const finalOf = (syllable: string) => (syllable.charCodeAt(0) - 0xac00) % 28;
+  let sums = 0;
+  for (const difficulty of ['easy', 'medium', 'hard'] as Difficulty[]) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateGraphsProblem(difficulty);
+      const answer = p.correctAnswer as number;
+      expect(p.explanations.map((e) => e.title.split(':')[0])).toEqual(
+        p.explanations.map((_, n) => `${n + 1}단계`),
+      );
+      expect(p.explanations.at(-1)?.content).toEndWith(ENDINGS[p.subtopic](answer));
+      for (const text of [p.hint, ...p.explanations.map((e) => e.content)]) {
+        // Spoken the way the rest of the app speaks, never the textbook's 입니다 or 이므로
+        expect(text).not.toMatch(/입니다|습니다|이므로/);
+        // "수영이에요" but "야구예요", "귤을" but "포도를", whatever the item is
+        for (const [found, syllable, ending] of text.matchAll(
+          /([가-힣])'?(이에요|예요|을|를)(?=[\s,.])/g,
+        )) {
+          // The season is a word of its own, not 가 with a particle
+          if (found === '가을') continue;
+          const consonant = finalOf(syllable) !== 0;
+          if ('이에요을'.includes(ending) !== consonant) throw new Error(`"${found}" in "${text}"`);
+        }
+      }
+      for (const { title, content } of p.explanations) {
+        const written = content.split('\n').flatMap((line) => {
+          if (line.length > 60) throw new Error(`${line.length} letters in one line: ${line}`);
+          return [...line.matchAll(SUMS)].map(([sum]) => sum);
+        });
+        for (const sum of written) {
+          const values = sum.split(' = ').map(workOut);
+          for (const value of values) expect(value).toBeCloseTo(values[0], 9);
+          sums++;
+        }
+        // A step with a sum also says what the sum is for
+        if (written.length && !/[가-힣]+요[.,]/.test(content))
+          throw new Error(`${title} only calculates: ${content}`);
+      }
+
+      const said = p.explanations.map((e) => e.content);
+      if (p.subtopic === '자료를 보고 백분율 구하기') {
+        // The share is written as a fraction first, then turned into a percent
+        const [total, count] = group(p.question, /학생 (\d+)명[이의] .+ 항목이 (\d+)명이었습니다/);
+        expect(said[0]).toContain(`분수로 나타내면 ${count}/${total}`);
+        expect(said[1].split('\n')[1]).toStartWith(`${count}/${total} × 100 = `);
+      }
+      if (/항목의 수 구하기|길이 구하기/.test(p.subtopic)) {
+        // The whole, times the percent out of 100
+        const whole = group(p.question, /(?:모두|전체 길이가) (\d+)(?:명|cm)일 때/)[0];
+        expect(said.at(-1)).toMatch(new RegExp(`^${whole} × \\d+/100 = \\d+/100 = ${answer}\n`));
+      }
+      if (p.subtopic.startsWith('가려진')) {
+        // The three captions that show are added before they are taken from 100
+        expect(said[0]).toMatch(/^보이는 백분율을 모두 더하면 \d+ \+ \d+ \+ \d+ = \d+/);
+        expect(said[1]).toMatch(/^백분율의 합계는 100%예요\.\n100 - \d+ = \d+/);
+      }
+    }
+  }
+  expect(sums).toBeGreaterThan(RUNS);
+});
+
 test('two bands are drawn to scale, share their colors and say every percent aloud', () => {
   for (let i = 0; i < 1000; i++) {
     const p = generateGraphsProblem(i % 2 ? 'medium' : 'hard');
@@ -298,6 +413,15 @@ test('the lab shows the graph that fits the chosen purpose', async () => {
   expect(lab).toContain('띠그래프와 원그래프 실험실');
   expect(lab).toContain('막대그래프가 알맞아요');
   expect(lab).toContain('막대그래프: 동화책 16권, 과학책 12권, 만화책 8권, 역사책 4권');
+  // The ideas come first and are about the graph on show, which is the band at the start
+  const concept = lab.match(/<section aria-labelledby[^>]*>.*?<\/section>/)?.[0] ?? '';
+  expect(concept).toContain('핵심 개념');
+  expect(concept.match(/<li/g)).toHaveLength(3);
+  expect(concept).toContain('띠그래프는');
+  expect(concept).not.toContain('원그래프');
+  expect(concept).toContain('8 ÷ 20 × 100 = 40%');
+  expect(lab.indexOf(concept)).toBeLessThan(lab.indexOf('백분율 = (항목의 수) ÷ (전체 수) × 100'));
+  expect(lab).not.toMatch(/이므로|나타내므로/);
 });
 
 test('every number of students the lab can show is a whole percent', async () => {

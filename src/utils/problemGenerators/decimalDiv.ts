@@ -1,5 +1,5 @@
 import type { Difficulty, Problem } from '../../types/math';
-import { gcd, josa, pickOne, randomInt, type Step, steps } from '../mathHelpers';
+import { because, copula, gcd, josa, pickOne, randomInt, type Step, steps } from '../mathHelpers';
 import { KID_CALL } from '../profile';
 
 type Pair = [number, number];
@@ -7,6 +7,9 @@ type Pair = [number, number];
 // Numbers are kept as whole counts of 0.1 or 0.01 and only divided by 10 or 100 to be written,
 // so no float error reaches the question or the answer: dec(156, 2) -> 1.56
 const dec = (int: number, places: number) => int / 10 ** places;
+
+// "이에요" after 1.6kg (킬로그램), 12도막 and 13컵; "예요" after m, L, km, m², 개 and 배
+const unitEnd = (unit: string) => (unit === 'kg' ? '이에요' : copula(unit));
 
 const range = (min: number, max: number) =>
   Array.from({ length: max - min + 1 }, (_, i) => min + i);
@@ -178,6 +181,8 @@ const REMAINDER_STORIES = [
     question: (total: number, each: number) =>
       `끈 ${total}m를 ${each}m씩 자르려고 합니다. 최대한 많이 자르면 남는 끈은 몇 m인가요?`,
     shared: (each: number, count: number) => `${each}m씩 ${count}도막을 자를 수 있어요.`,
+    used: '자른 만큼을',
+    left: '남는 끈은',
   },
   {
     context: '쌀 나누어 담기',
@@ -185,6 +190,8 @@ const REMAINDER_STORIES = [
     question: (total: number, each: number) =>
       `쌀 ${total}kg을 한 봉지에 ${each}kg씩 나누어 담으려고 합니다. 최대한 많은 봉지에 담으면 남는 쌀은 몇 kg인가요?`,
     shared: (_each: number, count: number) => `${count}봉지에 담을 수 있어요.`,
+    used: '봉지에 담은 만큼을',
+    left: '남는 쌀은',
   },
   {
     context: '물 나누어 담기',
@@ -192,27 +199,56 @@ const REMAINDER_STORIES = [
     question: (total: number, each: number) =>
       `물 ${total}L를 한 통에 ${each}L씩 나누어 담으려고 합니다. 최대한 많은 통에 담으면 남는 물은 몇 L인가요?`,
     shared: (_each: number, count: number) => `${count}통에 담을 수 있어요.`,
+    used: '통에 담은 만큼을',
+    left: '남는 물은',
   },
 ];
 
+// How a ÷ b = q comes out. Beyond the times table the quotient is found from its largest place down:
+// 247 ÷ 19 is 19 × 10 = 190, 247 - 190 = 57, 19 × 3 = 57, so 10 + 3 = 13.
+function divisionText(a: number, b: number, q: number): string {
+  if (q < 10 && b < 10) return `${a} ÷ ${b} = ${q}${copula(q)}.`;
+  // 195 -> [100, 90, 5]
+  const parts = [...String(q)]
+    .map((digit, i, all) => Number(digit) * 10 ** (all.length - 1 - i))
+    .filter((part) => part > 0);
+  if (parts.length === 1) return `${b} × ${q} = ${because(a)} ${a} ÷ ${b} = ${q}${copula(q)}.`;
+  let left = a;
+  const lines = parts.slice(0, -1).map((part) => {
+    const from = left;
+    left -= b * part;
+    return `${b} × ${part} = ${b * part}이고, ${from} - ${b * part} = ${josa(left, '이')} 남아요.`;
+  });
+  const last = parts[parts.length - 1];
+  // 24 ÷ 3 is in the times table; 60 ÷ 12 is easier to see as 12 × 5
+  const found = b < 10 ? `${left} ÷ ${b} = ${because(last)}` : `${b} × ${last} = ${because(left)}`;
+  return [...lines, `${found} 몫은 ${parts.join(' + ')} = ${q}${copula(q)}.`].join('\n');
+}
+
 // How to work out a ÷ b once b is a natural number. a = aInt / 10^places, and q is the quotient of aInt ÷ b.
 function byNatural(aInt: number, places: number, b: number, q: number): Step[] {
-  if (places === 0) return [['자연수의 나눗셈 계산하기', `${aInt} ÷ ${b} = ${q}입니다.`]];
+  if (places === 0) return [['자연수의 나눗셈 계산하기', divisionText(aInt, b, q)]];
   const padded = dec(aInt, places).toFixed(places);
   const value = String(dec(aInt, places));
-  const scale = 10 ** places;
-  return [
+  const unit = `1/${10 ** places}`;
+  const list: Step[] = [
     [
       '자연수의 나눗셈으로 계산하기',
-      value === padded
-        ? `${aInt} ÷ ${b} = ${q}입니다.`
-        : `나누어떨어지도록 ${josa(value, '을')} ${josa(padded, '으로')} 생각하고 계산합니다: ${aInt} ÷ ${b} = ${q}`,
+      `소수점이 없다고 생각하고 자연수처럼 나눠요.\n${divisionText(aInt, b, q)}`,
     ],
     [
       '몫에 소수점 찍기',
-      `${josa(padded, '은')} ${aInt}의 1/${scale}이므로, 몫도 ${q}의 1/${scale}인 ${dec(q, places)}입니다.`,
+      `${josa(padded, '은')} ${aInt}의 ${unit}${copula(unit)}.\n그래서 몫도 ${q}의 ${unit}인 ${dec(q, places)}${copula(dec(q, places))}.`,
     ],
   ];
+  // 1.3 ÷ 2 leaves a remainder at its last digit, so a 0 is brought down: 1.30 ÷ 2
+  if (value !== padded) {
+    list.unshift([
+      '끝자리에 0 붙이기',
+      `${value}의 끝자리까지 나누어도 나머지가 남아요.\n그래서 ${josa(value, '을')} ${josa(padded, '으로')} 생각하고 0을 내려 계산해요.`,
+    ]);
+  }
+  return list;
 }
 
 interface Division {
@@ -238,7 +274,7 @@ function divideByDecimal(d: number, dPlaces: number, q: number, qPlaces: number)
     solution: [
       [
         `소수점 옮기기 (${factor}배)`,
-        `나누는 수 ${josa(b, '이')} 자연수가 되도록 두 수에 똑같이 ${josa(factor, '을')} 곱합니다: ${moved} ÷ ${d}`,
+        `나누는 수 ${josa(b, '이')} 자연수가 되게 두 수에 ${josa(factor, '을')} 곱해요.\n${a} ÷ ${josa(b, '과')} ${moved} ÷ ${josa(d, '은')} 몫이 같아요.`,
       ],
       ...byNatural(product, qPlaces, d, q),
     ],
@@ -314,16 +350,21 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
       ...base,
       subtopic: '몫의 소수 첫째 자리가 0인 나눗셈',
       question: `다음 나눗셈을 계산하세요:  ${dividend} ÷ ${n}`,
-      hint: '받아내린 수가 나누는 수보다 작으면 몫의 그 자리에 0을 쓰고, 다음 자리 수를 하나 더 내려 계산해요.',
+      hint: '소수 첫째 자리 수가 나누는 수보다 작아서 나눌 수 없으면, 몫의 그 자리에 0을 쓰고 다음 수를 내려 계산해요.',
       correctAnswer: answer,
       explanations: steps(
         [
-          '두 부분으로 나누어 계산하기',
-          `${josa(dividend, '을')} ${josa(whole * n, '과')} ${josa(dec(rest * n, 2), '으로')} 나누어 생각하면 ${whole * n} ÷ ${n} = ${whole}, ${dec(rest * n, 2)} ÷ ${n} = ${dec(rest, 2)}입니다.`,
+          '두 부분으로 갈라 생각하기',
+          `${josa(dividend, '은')} ${josa(whole * n, '과')} ${josa(dec(rest * n, 2), '을')} 더한 수예요.\n두 부분을 따로 ${josa(n, '으로')} 나눠요.`,
+        ],
+        ['자연수 부분 나누기', `${whole * n} ÷ ${n} = ${whole}${copula(whole)}.`],
+        [
+          '소수 부분 나누기',
+          `${rest * n} ÷ ${n} = ${because(rest)} ${dec(rest * n, 2)} ÷ ${n} = ${dec(rest, 2)}${copula(dec(rest, 2))}.`,
         ],
         [
-          '몫 구하기',
-          `${whole} + ${dec(rest, 2)} = ${answer}입니다. 소수 첫째 자리에 0을 빠뜨리지 않도록 조심해요.`,
+          '두 몫 더하기',
+          `${whole} + ${dec(rest, 2)} = ${answer}${copula(answer)}.\n소수 첫째 자리의 0을 빠뜨리지 않도록 조심해요.`,
         ],
       ),
     };
@@ -343,28 +384,28 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
       subtopic: '몫의 소수점 위치',
       question: `${product} ÷ ${n} = ${q}임을 이용하여 ${a} ÷ ${b}의 몫을 구하세요.`,
       hint: smallerDivisor
-        ? '나누어지는 수가 같을 때, 나누는 수가 작아지면 몫은 커져요.'
-        : '나누는 수가 같을 때, 나누어지는 수가 작아진 만큼 몫도 작아져요.',
+        ? '나누어지는 수가 같을 때, 나누는 수가 작아지면 몫은 거꾸로 커져요. 나누는 수가 몇 배가 되었는지 살펴보세요.'
+        : '나누는 수가 같을 때, 나누어지는 수가 1/10배, 1/100배가 되면 몫도 똑같이 1/10배, 1/100배가 돼요.',
       correctAnswer: answer,
       explanations: smallerDivisor
         ? steps(
             [
               '두 식 비교하기',
-              `나누어지는 수는 ${josa(product, '으로')} 같고, 나누는 수 ${josa(b, '은')} ${n}의 1/10배입니다.`,
+              `나누어지는 수는 ${josa(product, '으로')} 같아요.\n나누는 수 ${josa(b, '은')} ${n}의 1/10배예요.`,
             ],
             [
               '몫의 소수점 옮기기',
-              `나누는 수가 1/10배가 되면 몫은 10배가 되므로 ${q}의 10배인 ${answer}입니다.`,
+              `나누는 수가 1/10배가 되면 몫은 10배가 돼요.\n${q}의 10배는 ${answer}${copula(answer)}.`,
             ],
           )
         : steps(
             [
               '두 식 비교하기',
-              `나누는 수는 ${josa(n, '으로')} 같고, 나누어지는 수 ${josa(a, '은')} ${product}의 1/${scale}배입니다.`,
+              `나누는 수는 ${josa(n, '으로')} 같아요.\n나누어지는 수 ${josa(a, '은')} ${product}의 1/${scale}배예요.`,
             ],
             [
               '몫의 소수점 옮기기',
-              `나누어지는 수가 1/${scale}배가 되면 몫도 1/${scale}배가 되므로 ${q}의 1/${scale}배인 ${answer}입니다.`,
+              `나누어지는 수가 1/${scale}배가 되면 몫도 1/${scale}배가 돼요.\n${q}의 1/${scale}배는 ${answer}${copula(answer)}.`,
             ],
           ),
     };
@@ -384,6 +425,20 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
     const den = [10, 100, 1000].find((d) => d % b === 0) ?? 1000;
     const factor = den / b;
     const answer = (a * factor) / den;
+    // 19/4 goes by way of 4와 3/4, because 3 × 25 is easier than 19 × 25
+    const whole = factor >= 25 ? Math.floor(a / b) : 0;
+    const num = a - whole * b;
+    const scaled = num * factor;
+    // 1/10 is one decimal place, 1/100 two; the part of the answer below 1 is scaled / den
+    const denPlaces = String(den).length - 1;
+    const part = dec(scaled, denPlaces);
+    // The products left that are beyond the times table: 13 × 25 and 7 × 125
+    const numerator =
+      num >= 10 && factor >= 25
+        ? `\n${num} × ${factor} = 10 × ${factor} + ${num - 10} × ${factor} = ${10 * factor} + ${(num - 10) * factor} = ${scaled}`
+        : num > 1 && factor === 125
+          ? `\n${num} × 125 = ${num} × 100 + ${num} × 25 = ${num * 100} + ${num * 25} = ${scaled}`
+          : '';
     return {
       ...base,
       subtopic: '몫을 소수로 나타내기',
@@ -391,12 +446,21 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
       hint: `${a} ÷ ${josa(b, '을')} 분수 ${josa(`${a}/${b}`, '으로')} 나타낸 다음, 분모가 10, 100, 1000인 분수로 바꾸어 보세요.`,
       correctAnswer: answer,
       explanations: steps(
-        ['분수로 나타내기', `${a} ÷ ${b} = ${a}/${b}`],
+        ['분수로 나타내기', `나눗셈의 몫은 분수로 나타낼 수 있어요.\n${a} ÷ ${b} = ${a}/${b}`],
+        whole > 0 && [
+          '대분수로 바꾸기',
+          `${a} ÷ ${b}의 몫은 ${whole}이고 ${josa(num, '이')} 남아요.\n그래서 ${a}/${b} = ${josa(whole, '과')} ${num}/${b}${copula(`${num}/${b}`)}.`,
+        ],
         [
           `분모를 ${josa(den, '으로')} 만들기`,
-          `분모와 분자에 똑같이 ${josa(factor, '을')} 곱하면 ${a}/${b} = ${a * factor}/${den}입니다.`,
+          `분모 ${b}에 ${josa(factor, '을')} 곱하면 ${josa(den, '이')} 돼요.\n분자에도 ${josa(factor, '을')} 곱하면 ${num}/${b} = ${scaled}/${den}${copula(`${scaled}/${den}`)}.${numerator}`,
         ],
-        ['소수로 나타내기', `${a * factor}/${den} = ${answer}`],
+        [
+          '소수로 나타내기',
+          whole > 0
+            ? `${scaled}/${den} = ${part}${copula(part)}.\n자연수 부분 ${josa(whole, '을')} 더하면 ${whole} + ${part} = ${answer}${copula(answer)}.`
+            : `분모가 ${den}이면 소수 ${['', '한', '두', '세'][denPlaces]} 자리 수예요.\n${scaled}/${den} = ${answer}${copula(answer)}.`,
+        ],
       ),
     };
   }
@@ -416,9 +480,9 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
       explanations: steps(
         [
           `${unit}의 개수로 바꾸기`,
-          `${josa(unit, '을')} ${d * q}개 모은 것을 ${d}개씩 묶는 것과 같으므로 ${d * q} ÷ ${josa(d, '으로')} 계산합니다.`,
+          `${unit}이 ${d * q}개 있고, 이것을 ${d}개씩 묶어요.\n그래서 ${d * q} ÷ ${josa(d, '으로')} 계산해요.`,
         ],
-        ['몫 구하기', `${d * q} ÷ ${d} = ${q}이므로 ${a} ÷ ${b} = ${q}입니다.`],
+        ['몫 구하기', `${d * q} ÷ ${d} = ${because(q)} ${a} ÷ ${b} = ${q}${copula(q)}.`],
       ),
     };
   }
@@ -433,10 +497,14 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
       question: story.question(total, n),
       hint: `${story.setup} 식을 세워 보세요.`,
       correctAnswer: dec(q, 1),
-      explanations: steps(['식 세우기', `${total} ÷ ${n}`], ...byNatural(n * q, 1, n, q), [
-        '답 구하기',
-        `${total} ÷ ${n} = ${dec(q, 1)}이므로 답은 ${dec(q, 1)}${story.unit}입니다.`,
-      ]),
+      explanations: steps(
+        ['식 세우기', `${story.setup} 구해요.\n${total} ÷ ${n}`],
+        ...byNatural(n * q, 1, n, q),
+        [
+          '답 구하기',
+          `${total} ÷ ${n} = ${because(dec(q, 1))} 답은 ${dec(q, 1)}${story.unit}${unitEnd(story.unit)}.`,
+        ],
+      ),
     };
   }
 
@@ -456,6 +524,14 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
     const answer = dec(Math.round(digits / 10), places);
     const placeName = places === 1 ? '첫째' : '둘째';
     const nextName = places === 1 ? '둘째' : '셋째';
+    // Long division one digit at a time: what is left gets a 0 and is divided again
+    let left = a % b;
+    const digitSteps = ['첫째', '둘째', '셋째'].slice(0, places + 1).map((name): Step => {
+      const brought = left * 10;
+      const line = `남은 ${left} 뒤에 0을 붙여 ${josa(brought, '을')} 만들어요.\n${brought} ÷ ${b}의 몫은 ${Math.floor(brought / b)}이고 ${josa(brought % b, '이')} 남아요.`;
+      left = brought % b;
+      return [`소수 ${name} 자리 구하기`, line];
+    });
     return {
       ...base,
       subtopic: '몫을 반올림하여 나타내기',
@@ -464,12 +540,17 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
       correctAnswer: answer,
       explanations: steps(
         [
-          `몫을 소수 ${nextName} 자리까지 구하기`,
-          `${a} ÷ ${b} = ${dec(digits, places + 1).toFixed(places + 1)}...`,
+          '자연수 부분 구하기',
+          `${a} ÷ ${b}의 몫은 ${Math.floor(a / b)}이고 ${josa(a % b, '이')} 남아요.`,
+        ],
+        ...digitSteps,
+        [
+          '몫 모아 쓰기',
+          `구한 숫자를 차례로 써요.\n${a} ÷ ${b} = ${dec(digits, places + 1).toFixed(places + 1)}...`,
         ],
         [
           '반올림하기',
-          `소수 ${nextName} 자리 숫자가 ${lastDigit}이므로 ${lastDigit >= 5 ? '올려서' : '버려서'} ${answer}입니다.`,
+          `소수 ${nextName} 자리 숫자 ${josa(lastDigit, '은')} ${lastDigit >= 5 ? '5 이상이라서 올려요' : '5보다 작아서 버려요'}.\n반올림하여 소수 ${placeName} 자리까지 나타내면 ${answer}${copula(answer)}.`,
         ],
       ),
     };
@@ -488,16 +569,20 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
       subtopic: '나누어 주고 남는 양',
       context: story.context,
       question: story.question(total, each),
-      hint: `${total} ÷ ${each}의 몫을 자연수까지만 구한 다음, ${josa(each, '과')} 몫의 곱을 전체에서 빼 보세요.`,
+      hint: `${total} ÷ ${each}의 몫을 자연수까지만 구해요. 그만큼 덜어 낸 양을 전체에서 빼면 남는 양이 나와요.`,
       correctAnswer: rest,
       explanations: steps(
         [
           '몫을 자연수까지 구하기',
-          `${total} ÷ ${each}의 몫을 자연수까지 구하면 ${groups}이므로 ${story.shared(each, groups)}`,
+          `${each} × ${groups} = ${josa(each * groups, '은')} ${total}보다 작아요.\n${each} × ${groups + 1} = ${josa(each * (groups + 1), '은')} ${total}보다 커요.\n그래서 몫은 ${groups}이고, ${story.shared(each, groups)}`,
         ],
         [
           '남는 양 구하기',
-          `${total} - ${each} × ${groups} = ${total} - ${each * groups} = ${rest}${story.unit}`,
+          `전체에서 ${story.used} 빼면 남는 양이에요.\n${total} - ${each} × ${groups} = ${total} - ${each * groups} = ${rest}`,
+        ],
+        [
+          '답 구하기',
+          `${story.left} ${rest}${story.unit}${unitEnd(story.unit)}.\n확인하기: ${each} × ${groups} + ${rest} = ${total}`,
         ],
       ),
     };
@@ -528,14 +613,14 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
         [
           '곱한 수 찾기',
           askDividend
-            ? `나누는 수가 ${b}에서 ${josa(divisor, '으로')} 바뀌었으므로 ${josa(factor, '을')} 곱한 것입니다.`
-            : `나누어지는 수가 ${a}에서 ${josa(movedA, '으로')} 바뀌었으므로 ${josa(factor, '을')} 곱한 것입니다.`,
+            ? `나누는 수가 ${b}에서 ${josa(divisor, '으로')} 바뀌었어요.\n${b} × ${factor} = ${because(divisor)} ${josa(factor, '을')} 곱한 거예요.`
+            : `나누어지는 수가 ${a}에서 ${josa(movedA, '으로')} 바뀌었어요.\n${a} × ${factor} = ${because(movedA)} ${josa(factor, '을')} 곱한 거예요.`,
         ],
         [
           '똑같이 곱하기',
           askDividend
-            ? `나누어지는 수에도 ${josa(factor, '을')} 곱하면 ${a} × ${factor} = ${movedA}입니다.`
-            : `나누는 수에도 ${josa(factor, '을')} 곱하면 ${b} × ${factor} = ${divisor}입니다.`,
+            ? `몫이 같으려면 나누어지는 수에도 ${josa(factor, '을')} 곱해야 해요.\n${a} × ${factor} = ${movedA}${copula(movedA)}.`
+            : `몫이 같으려면 나누는 수에도 ${josa(factor, '을')} 곱해야 해요.\n${b} × ${factor} = ${divisor}${copula(divisor)}.`,
         ],
       ),
     };
@@ -554,7 +639,10 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
       hint: '곱셈과 나눗셈의 관계를 이용해요. 곱한 결과를 곱한 수로 나누면 처음 수를 구할 수 있어요.',
       correctAnswer: answer,
       explanations: steps(
-        ['나눗셈식으로 바꾸기', `모르는 수는 ${a} ÷ ${josa(b, '으로')} 구할 수 있습니다.`],
+        [
+          '나눗셈식으로 바꾸기',
+          `모르는 수에 ${josa(b, '을')} 곱해 ${josa(a, '이')} 되었어요.\n그러니까 모르는 수는 ${a} ÷ ${josa(b, '으로')} 구해요.`,
+        ],
         ...solution,
       ),
     };
@@ -573,9 +661,9 @@ export function generateDecimalDivProblem(difficulty: Difficulty): Problem {
       question: story.question(a, b),
       hint: `${story.setup} 식을 세워 보세요. 나누는 수가 자연수가 되도록 두 수에 똑같이 10을 곱해요.`,
       correctAnswer: answer,
-      explanations: steps(['식 세우기', `${a} ÷ ${b}`], ...solution, [
+      explanations: steps(['식 세우기', `${story.setup} 구해요.\n${a} ÷ ${b}`], ...solution, [
         '답 구하기',
-        `${a} ÷ ${b} = ${answer}이므로 답은 ${answer}${story.unit}입니다.`,
+        `${a} ÷ ${b} = ${because(answer)} 답은 ${answer}${story.unit}${unitEnd(story.unit)}.`,
       ]),
     };
   }

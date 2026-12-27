@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 type Size = [width: number, depth: number, height: number];
@@ -365,6 +366,26 @@ export function VolumeLab() {
         </div>
       </div>
 
+      {isCube ? (
+        <LabConcept
+          points={[
+            '정육면체는 가로, 세로, 높이가 모두 같은 직육면체예요.',
+            '부피는 한 모서리를 세 번 곱해서 구해요.',
+            '겉넓이는 똑같은 정사각형 면 6개의 넓이를 더한 값이에요.',
+          ]}
+          example="한 모서리가 3cm인 정육면체: 부피 3 × 3 × 3 = 27cm³, 겉넓이 3 × 3 × 6 = 54cm²"
+        />
+      ) : (
+        <LabConcept
+          points={[
+            '부피는 1cm³ 쌓기나무가 몇 개 들어가는지를 나타내요.',
+            '한 층의 개수(가로 × 세로)에 층수(높이)를 곱하면 부피예요.',
+            '겉넓이는 여섯 면의 넓이를 모두 더한 값이에요.',
+          ]}
+          example="가로 2cm, 세로 3cm, 높이 4cm인 상자의 부피: 2 × 3 × 4 = 24cm³"
+        />
+      )}
+
       <LabGuide />
 
       <div className="space-y-3">
@@ -378,8 +399,8 @@ export function VolumeLab() {
       <div className="space-y-3 rounded-xl border border-orange-100 bg-orange-50 p-4">
         <h4 className="font-extrabold text-orange-950">부피: 1cm³ 쌓기나무로 채우기</h4>
         <p className="text-sm leading-relaxed text-orange-950">
-          한 모서리가 1cm인 정육면체의 부피를 1cm³라 쓰고, 1 세제곱센티미터라고 읽어요. 부피는
-          1cm³가 몇 개 들어가는지와 같아요.
+          한 모서리가 1cm인 정육면체의 부피를 1cm³라 쓰고, 1 세제곱센티미터라고 읽어요. 부피는 1cm³
+          쌓기나무가 몇 개 들어가는지로 나타내요.
         </p>
         <div className="rounded-xl border border-slate-200 bg-white p-2">
           <BoxSketch
@@ -426,9 +447,15 @@ export function VolumeLab() {
             </div>
           </div>
           <div className="mt-3 border-t border-slate-700 pt-3 text-xs text-slate-300">
-            {isCube
-              ? '정육면체의 부피 = 한 모서리 × 한 모서리 × 한 모서리'
-              : '직육면체의 부피 = 가로 × 세로 × 높이 = 밑면의 넓이 × 높이'}
+            {isCube ? (
+              // On a phone the line is too long; it breaks after the equals sign, not inside the product
+              <>
+                정육면체의 부피 ={' '}
+                <span className="inline-block">한 모서리 × 한 모서리 × 한 모서리</span>
+              </>
+            ) : (
+              '직육면체의 부피 = 가로 × 세로 × 높이 = 밑면의 넓이 × 높이'
+            )}
           </div>
           <div className="mt-1 text-xl font-black text-orange-300 sm:text-2xl">
             {a} × {b} × {c} = {volume}cm³
@@ -439,8 +466,9 @@ export function VolumeLab() {
       <div className="space-y-3 rounded-xl border border-orange-100 bg-orange-50 p-4">
         <h4 className="font-extrabold text-orange-950">겉넓이: 여섯 면을 펼쳐 더하기</h4>
         <p className="text-sm leading-relaxed text-orange-950">
-          겉넓이는 여섯 면의 넓이의 합이에요. 마주 보는 면끼리 합동이라 같은 색 면이 2개씩 3쌍
-          있어요. 아래 카드를 누르면 그 쌍만 또렷해져요.
+          겉넓이는 여섯 면의 넓이를 모두 더한 값이에요. 마주 보는 면끼리는 합동(모양과 크기가{' '}
+          {/* The word joiner keeps the line from breaking between the bracket and 이라 */}
+          {'같음)\u2060이라'} 같은 색 면이 2개씩 3쌍 있어요. 아래 카드를 누르면 그 쌍만 또렷해져요.
         </p>
         {/* On a tablet the sliders above are more than a screen away from these two pictures */}
         {sliders('hidden tablet:grid')}
@@ -495,10 +523,13 @@ export function VolumeLab() {
               ? '정육면체의 겉넓이 = 한 면의 넓이 × 6'
               : '직육면체의 겉넓이 = 한 꼭짓점에서 만나는 세 면의 넓이의 합 × 2'}
           </div>
-          <div className="mt-1 text-xl font-black text-orange-300 sm:text-2xl">
-            {isCube
-              ? `${a} × ${a} × 6 = ${surface}cm²`
-              : `(${areas.join(' + ')}) × 2 = ${surface}cm²`}
+          {/* The longest sum, (100 + 100 + 100) × 2, has to fit a phone in one piece, so that the line
+              breaks before the equals sign and not inside the sum */}
+          <div className="mt-1 text-lg font-black text-orange-300 sm:text-2xl">
+            <span className="inline-block">
+              {isCube ? `${a} × ${a} × 6` : `(${areas.join(' + ')}) × 2`}
+            </span>{' '}
+            <span className="inline-block">= {surface}cm²</span>
           </div>
           <div className="mt-3 grid gap-2 border-t border-slate-700 pt-3 text-sm sm:grid-cols-2 tablet:grid-cols-[auto_auto]">
             <div>
@@ -557,7 +588,7 @@ export function VolumeLab() {
         </div>
         <div className="rounded-2xl bg-slate-900 p-5 text-center text-white">
           <div className="text-xs text-slate-300">
-            1m = 100cm이므로 한 모서리에 100 ÷ {tile} = {perEdge}개
+            1m = 100cm라서 한 모서리에 100 ÷ {tile} = {perEdge}개
           </div>
           <div className="mt-1 text-lg font-black text-orange-300 sm:text-2xl">
             {perEdge} × {perEdge} × {perEdge} = {perEdge ** 3}개

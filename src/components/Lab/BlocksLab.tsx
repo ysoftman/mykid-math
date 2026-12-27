@@ -4,6 +4,7 @@ import { GAME_ASSETS } from '../../utils/gameAssets';
 import { blockTotal, layerCount } from '../../utils/problemGenerators/blocks';
 import { GameIcon } from '../GameIcon';
 import { BlockDiagram } from '../Quiz/BlockDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const MAX_HEIGHT = 3;
@@ -46,14 +47,22 @@ export function BlocksLab() {
         </p>
       </div>
 
+      <LabConcept
+        points={[
+          '위에서 본 모양의 칸마다 쌓인 수를 쓰고 모두 더하면 전체 개수예요.',
+          '앞에서 보면 세로줄마다, 오른쪽 옆에서 보면 가로줄마다 가장 높은 층만큼 보여요.',
+          '층별로 나타낸 모양에서는 색칠된 칸 하나가 쌓기나무 1개예요.',
+        ]}
+        example="칸에 쓴 수가 3, 2, 1이면 쌓기나무는 3 + 2 + 1 = 6개예요."
+      />
+
       <LabGuide />
 
       <div className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50 p-4">
         <GameIcon name="blViews" className="h-12 w-12 shrink-0" />
         <p className="text-sm leading-relaxed text-amber-950">
-          쌓은 모양은 보는 방향에 따라 다르게 보여요.{' '}
-          <strong>앞에서 보면 세로줄마다, 오른쪽 옆에서 보면 가로줄마다 가장 높은 층</strong>이
-          보여요.
+          쌓은 모양은 보는 방향에 따라 다르게 보여요. <strong>한 칸만 더 높게 쌓아 보고</strong>{' '}
+          앞과 오른쪽 옆에서 본 모양 중 어느 쪽이 바뀌는지 살펴보세요.
         </p>
       </div>
 
@@ -155,8 +164,8 @@ export function BlocksLab() {
         <GameIcon name="blStack" className="mt-0.5 h-8 w-8 shrink-0" />
         <p>
           <strong>기억해요:</strong> 쌓은 모양만 보면 높은 쌓기나무 뒤에 숨은 쌓기나무가 있을 수
-          있어요. 뒤쪽 칸을 낮게, 앞쪽 칸을 높게 쌓아 보세요. 위에서 본 모양을 함께 봐야 개수를
-          정확히 알 수 있어요.
+          있어요. 뒤쪽 칸을 낮게, 앞쪽 칸을 높게 쌓아 보세요. 위에서 본 모양에 수를 써 두면 숨은
+          쌓기나무까지 빠짐없이 셀 수 있어요.
         </p>
       </div>
     </section>

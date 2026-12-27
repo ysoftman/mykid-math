@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { RoundSolidDiagram } from '../Quiz/RoundSolidDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 type View = '원' | '직사각형' | '삼각형';
@@ -13,7 +14,7 @@ const SOLIDS = [
     icon: 'rsCylinder',
     labels: { radius: '반지름', height: '높이' },
     parts: [
-      ['밑면 2개', '서로 평행하고 합동인 두 원'],
+      ['밑면 2개', '서로 평행하고 합동인(모양과 크기가 같은) 두 원'],
       ['옆면 1개', '두 밑면과 만나는 굽은 면'],
       ['높이', '두 밑면 사이의 거리'],
     ],
@@ -118,9 +119,19 @@ export function RoundSolidsLab() {
           원기둥, 원뿔, 구 연구실
         </h3>
         <p className="mt-1 text-sm text-slate-500">
-          원기둥을 펼쳐 전개도와 견주어 보고, 원기둥·원뿔·구의 구성 요소와 본 모양을 비교해 봐요.
+          원기둥과 원기둥을 펼친 전개도를 나란히 살펴보고, 원기둥·원뿔·구의 구성 요소와 본 모양을
+          비교해 봐요.
         </p>
       </div>
+
+      <LabConcept
+        points={[
+          '원기둥은 밑면이 2개, 원뿔은 밑면이 1개이고, 구는 밑면이 없어요.',
+          '원기둥을 펼치면 옆면은 직사각형이 돼요.',
+          '옆면의 가로는 밑면의 둘레, 세로는 원기둥의 높이와 같아요.',
+        ]}
+        example="밑면의 지름이 6cm, 원주율이 3이면 옆면의 가로는 6 × 3 = 18cm예요."
+      />
 
       <LabGuide />
 
@@ -276,8 +287,8 @@ export function RoundSolidsLab() {
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
-          <strong>기억해요:</strong> 원기둥의 전개도에서 옆면은 직사각형이고, 가로는 밑면의 둘레,
-          세로는 원기둥의 높이와 같아요. 원뿔의 모선은 높이보다 항상 길어요.
+          <strong>기억해요:</strong> 옆면은 밑면의 둘레를 한 바퀴 감싸고 있어서 옆면의 가로가 밑면의
+          둘레와 같아요. 원뿔의 모선은 비스듬해서 높이보다 항상 길어요.
         </p>
       </div>
     </section>

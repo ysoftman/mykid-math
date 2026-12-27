@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { CircleDiagram } from '../../components/Quiz/CircleDiagram';
 import type { Difficulty, Problem, ProblemVisual } from '../../types/math';
 import { checkAnswer, formatAnswer } from '../answer';
+import { josa } from '../mathHelpers';
 import { importLabs } from '../testHelpers';
 import { generateCircleProblem } from './circle';
 
@@ -216,6 +217,137 @@ test('hints do not show the answer', () => {
   }
 });
 
+test('explanations say what is worked out in short lines', () => {
+  const base = { 와: '과', 를: '을', 가: '이', 는: '은', 로: '으로' } as Record<string, string>;
+  const particle = /(\d+(?:\.\d+)?)(과|와|을|를|이|가|은|는|으로|로)(?=[\s,.!?:)]|$)/g;
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateCircleProblem(difficulty);
+      // A hint points at the idea and the first move: no numbers, no formula, two sentences at most
+      expect(p.hint).not.toMatch(/\d|[=×]/);
+      expect(p.hint.match(/[.?](?= |$)/g)?.length).toBeLessThanOrEqual(2);
+      for (const { content } of p.explanations) {
+        const lines = content.split('\n');
+        // Words come before the first calculation, and no line runs on
+        expect(lines[0]).toMatch(/[가-힣]/);
+        expect(content).not.toMatch(/이므로|이며/);
+        for (const line of lines) {
+          if (line.length > 50)
+            throw new Error(`${p.subtopic}: ${line.length} letters in "${line}"`);
+        }
+        // "3을", "3.14를", "12.56이": a decimal goes by its last digit
+        for (const [, n, word] of content.matchAll(particle)) {
+          expect(`${n}${word}`).toBe(josa(n, (base[word] ?? word) as Parameters<typeof josa>[1]));
+        }
+        for (const [, digit, word] of content.matchAll(/(\d)(이에요|예요)/g)) {
+          expect(word).toBe('013678'.includes(digit) ? '이에요' : '예요');
+        }
+      }
+    }
+  }
+});
+
+test('calculations that are hard in the head come with a way to split them', () => {
+  const seen = new Set<string>();
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateCircleProblem(difficulty);
+      for (const { content } of p.explanations) {
+        // "9 × 3.14 = 28.26" at the start of a line or at the end of "3 × 3 × 3.14 = 9 × 3.14 = ..."
+        for (const [, whole, pi] of content.matchAll(/(?:^|= )(\d+) × (3\.14|3\.1) = /gm)) {
+          const k = Number(whole);
+          if (k <= 2) continue;
+          if (k === 10)
+            expect(content).toContain('10을 곱하면 소수점이 오른쪽으로 한 칸 옮겨져요.');
+          else if (k % 10 === 0) expect(content).toContain(`${k / 10} × ${pi} = `);
+          else
+            expect(content).toContain(`${k} × 3 = ${josa(k * 3, '과')} ${k} × 0.${pi.slice(2)} = `);
+          seen.add(k === 10 ? 'ten' : k % 10 === 0 ? 'tens' : 'split');
+        }
+        // Half of 78.5 is half of 78 and half of 0.5
+        const half = /^반원/.test(p.subtopic) && content.match(/^([\d.]+) ÷ 2 = /m)?.[1];
+        if (half && Number(half) % 2 !== 0) {
+          const even = Math.floor(Number(half) / 2) * 2;
+          expect(content).toContain(`${even} ÷ 2 = ${josa(even / 2, '과')} `);
+          expect(content).toContain('더하면 돼요.');
+          seen.add('half');
+        }
+        // Taking away 28.26 is taking away 28 and then 0.26
+        const [, from, less] = content.match(/^([\d.]+) - (\d+\.\d+) = /m) ?? [];
+        if (less) {
+          expect(content).toContain(`${from} - ${Math.floor(Number(less))} = `);
+          expect(content).toContain('더 빼면 돼요.');
+          seen.add('take away');
+        }
+      }
+    }
+  }
+  expect([...seen].sort()).toEqual(['half', 'split', 'take away', 'ten', 'tens']);
+});
+
+test('a division by 원주율 is shown as the multiplication it undoes', () => {
+  let seen = 0;
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateCircleProblem(difficulty);
+      if (!/^(원주|넓이)로 /.test(p.subtopic)) continue;
+      seen++;
+      const pi = p.question.match(PI_NOTE)?.[1];
+      const [given] = numbers(p.question);
+      const found = Math.round(given / Number(pi));
+      const worked = p.explanations.map((e) => e.content).join('\n');
+      // No step leaves the numbers of the question, as 9420 ÷ 314 would
+      expect(worked).toContain(`${pi}에 얼마를 곱하면 ${josa(given, '이')} 되는지 찾아요.`);
+      expect(worked).toContain(`${pi} × ${found} = ${given}\n그래서 ${given} ÷ ${pi} = ${found}`);
+    }
+  }
+  expect(seen).toBeGreaterThan(300);
+});
+
+test('steps of a comparison call the circles what the question calls them', () => {
+  let seen = 0;
+  for (const difficulty of ['medium', 'hard'] as const) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateCircleProblem(difficulty);
+      const size = p.subtopic.match(/^두 원의 (원주|넓이) 비교$/)?.[1];
+      if (!size) continue;
+      seen++;
+      const titles = p.explanations.map((e) => e.title.replace(/^\d+단계: /, ''));
+      // "큰 원" leaves the child to work out which of the two is meant
+      expect(titles.join()).not.toMatch(/큰 원|작은 원/);
+      // In the order of the question; a circle whose 원주 is given needs no step
+      const names = [...p.question.matchAll(/(?:반?지름|원주)[이가] [\d.]+cm인 원/g)]
+        .map(([name]) => name)
+        .filter((name) => !name.startsWith('원주'));
+      expect(titles.slice(0, -1)).toEqual(names.map((name) => `${name}의 ${size}`));
+    }
+  }
+  expect(seen).toBeGreaterThan(300);
+});
+
+test('a wrong statement about 원주율 is corrected with a true one', () => {
+  let seen = 0;
+  for (let i = 0; i < RUNS; i++) {
+    const p = generateCircleProblem('easy');
+    if (p.subtopic !== FACTS) continue;
+    seen++;
+    const choices = p.question.split('\n').slice(1);
+    const judged = p.explanations[0].content.split('\n');
+    expect(judged).toHaveLength(3);
+    for (const [k, line] of judged.entries()) {
+      const right = IS_TRUE[choices[k].slice(2)];
+      expect(line.startsWith(`${'①②③'[k]} ${right ? '옳아요.' : '옳지 않아요. '}`)).toBe(true);
+      const correction = line.slice(10);
+      if (right) continue;
+      // Says what is true instead of only repeating that the statement is wrong
+      expect(correction.length).toBeGreaterThan(10);
+      expect(correction).not.toContain(choices[k].slice(2));
+      expect(IS_TRUE[correction] ?? true).toBe(true);
+    }
+  }
+  expect(seen).toBeGreaterThan(100);
+});
+
 test('3.14 leads at every level and 3 or 3.1 only help with longer calculations', () => {
   const used = new Set<string>();
   for (const difficulty of DIFFICULTIES) {
@@ -274,6 +406,15 @@ test('the lab renders the three activities', async () => {
   expect(lab).toContain('8조각을 엇갈려 이어 붙인 모양');
   expect(lab).toContain('원주의 반 12.56cm');
   expect(lab).toContain('4 × 4 × 3.14 = 50.24cm²');
+  // The ideas of the unit come first, and the diameter in "8 × 3.14 ÷ 2" is named
+  expect(lab.indexOf('핵심 개념')).toBeGreaterThan(-1);
+  expect(lab.indexOf('핵심 개념')).toBeLessThan(lab.indexOf('1. 원을 한 바퀴 굴려 봐요'));
+  expect(lab).toContain('원의 둘레를 원주라고 해요.');
+  // The card says why the area can be found. The formula is left to the last step and the box at the end
+  expect(lab).toContain('이 직사각형의 넓이가 원의 넓이예요.');
+  expect(lab.split('반지름 × 반지름 × 원주율').length - 1).toBe(2);
+  expect(lab).toContain('직사각형의 가로 = 원주의 반 = 지름 × 원주율 ÷ 2');
+  expect(lab).not.toContain('이므로');
   for (const row of ['6.28cm', '9.42cm', '12.56cm', '15.7cm', '18.84cm']) {
     expect(lab).toContain(`<td class="p-1.5">${row}</td><td class="p-1.5">3.14</td>`);
   }

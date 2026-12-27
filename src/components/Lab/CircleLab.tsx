@@ -2,6 +2,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const PIS = [3, 3.1, 3.14];
@@ -236,6 +237,15 @@ export const CircleLab: React.FC = () => {
         </p>
       </div>
 
+      <LabConcept
+        points={[
+          '원의 둘레를 원주라고 해요.',
+          '원주율은 원주가 지름의 몇 배인지 알려 주는 수로, 약 3.14예요.',
+          '원을 잘게 잘라 이어 붙이면 직사각형에 가까워져요. 이 직사각형의 넓이가 원의 넓이예요.',
+        ]}
+        example="지름이 10cm인 원의 원주는 10 × 3.14 = 31.4cm예요."
+      />
+
       <LabGuide />
 
       <div className="space-y-3">
@@ -422,7 +432,9 @@ export const CircleLab: React.FC = () => {
         <Choices label="원주율" values={PIS} value={pi} onChange={setPi} />
         <ol className="space-y-2 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-950">
           <li>
-            <div className="text-xs text-slate-600">직사각형의 가로 = 원주의 반</div>
+            <div className="text-xs text-slate-600">
+              직사각형의 가로 = 원주의 반 = 지름 × 원주율 ÷ 2
+            </div>
             <div className="font-bold">
               {radius * 2} × {pi} ÷ 2 = {half}cm
             </div>
@@ -442,7 +454,7 @@ export const CircleLab: React.FC = () => {
         </ol>
         <div className="rounded-2xl bg-slate-900 p-5 text-center text-white">
           <div className="text-xs text-slate-300">
-            원주의 반은 반지름 × 원주율과 같으므로 원의 넓이 = 반지름 × 반지름 × 원주율
+            원주의 반은 반지름 × 원주율과 같아요. 그래서 원의 넓이 = 반지름 × 반지름 × 원주율
           </div>
           <div className="mt-1 text-xl font-black text-blue-300 sm:text-2xl">
             {radius} × {radius} × {pi} = {area}cm²

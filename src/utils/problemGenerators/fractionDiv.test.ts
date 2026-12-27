@@ -280,6 +280,178 @@ test('fraction wording, sizes and explanations follow the shared rules', () => {
   }
 });
 
+// Exact value of a calculation such as "2와 1/3 ÷ 4/5", "(3 × 4) / (5 × 4)" or "9 ÷ 3 × 4";
+// null when the text is anything else
+function evaluate(text: string): Frac | null {
+  const tokens = text.match(/\d+[와과] \d+\/\d+|\d+\/\d+|\d+|[+\-×÷()/]|\S/g) ?? [];
+  let at = 0;
+  const lowest = ([n, d]: Frac): Frac => {
+    const k = gcd(Math.abs(n), d) || 1;
+    return [n / k, d / k];
+  };
+  const primary = (): Frac => {
+    const token = tokens[at++] ?? '';
+    if (token === '(') {
+      const inside = sum();
+      if (tokens[at++] !== ')') throw new Error('unclosed');
+      return inside;
+    }
+    const [, w, a, b, c, d, n] =
+      token.match(/^(?:(\d+)[와과] (\d+)\/(\d+)|(\d+)\/(\d+)|(\d+))$/) ?? [];
+    if (w) return [Number(w) * Number(b) + Number(a), Number(b)];
+    if (c) return [Number(c), Number(d)];
+    if (n) return [Number(n), 1];
+    throw new Error(`not a number: ${token}`);
+  };
+  // "(3 × 4) / (5 × 4)" and "(3 × 5)/2": a fraction bar under a bracket
+  const factor = (): Frac => {
+    const [a, b] = primary();
+    if (tokens[at] !== '/') return [a, b];
+    at++;
+    const [c, d] = primary();
+    return lowest([a * d, b * c]);
+  };
+  const term = (): Frac => {
+    let [a, b] = factor();
+    while (tokens[at] === '×' || tokens[at] === '÷') {
+      const op = tokens[at++];
+      const [c, d] = factor();
+      [a, b] = lowest(op === '×' ? [a * c, b * d] : [a * d, b * c]);
+    }
+    return [a, b];
+  };
+  const sum = (): Frac => {
+    let [a, b] = term();
+    while (tokens[at] === '+' || tokens[at] === '-') {
+      const op = tokens[at++];
+      const [c, d] = term();
+      [a, b] = lowest([op === '+' ? a * d + c * b : a * d - c * b, b * d]);
+    }
+    return [a, b];
+  };
+  try {
+    const result = sum();
+    return at === tokens.length ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+// The two sides of every "=", "<" and ">" in a line, as far as each side is a calculation:
+// "그래서 16/5 ÷ 4 = 4/5예요." gives ["16/5 ÷ 4", "=", "4/5"]
+function relationsIn(line: string): [left: string, sign: string, right: string][] {
+  const RUN = String.raw`(?:\d+[와과] \d+\/\d+|[\d\s+\-×÷()/])`;
+  const parts = line.split(/([=<>])/);
+  const found: [string, string, string][] = [];
+  for (let i = 1; i < parts.length; i += 2) {
+    const left = parts[i - 1].match(new RegExp(`${RUN}+$`))?.[0].trim() ?? '';
+    const right = parts[i + 1].match(new RegExp(`^${RUN}+`))?.[0].trim() ?? '';
+    // "7 ÷ 2 = 3 ... 1" is a quotient with a remainder, not an equation
+    if (/^\s*\d+ \.\.\./.test(parts[i + 1])) continue;
+    if (left && right) found.push([left, parts[i], right]);
+  }
+  return found;
+}
+
+test('every equation and comparison in a hint or a worked answer is true', () => {
+  expect(evaluate('2와 1/3 ÷ 4/5')).toEqual([35, 12]);
+  expect(evaluate('(3 × 4) / (5 × 4)')).toEqual([3, 5]);
+  expect(evaluate('(3 × 5)/2')).toEqual([15, 2]);
+  expect(evaluate('9 ÷ 3 × 4')).toEqual([12, 1]);
+  expect(evaluate('1/2 + 2/3 - 1/6')).toEqual([1, 1]);
+  expect(evaluate('× 2/3')).toBeNull();
+  expect(relationsIn('그래서 16/5 ÷ 4 = 4/5예요.')).toEqual([['16/5 ÷ 4', '=', '4/5']]);
+  expect(relationsIn('12 ÷ 4 = 3, 20 ÷ 4 = 5')).toHaveLength(2);
+  expect(relationsIn('7 ÷ 2 = 3 ... 1')).toEqual([]);
+
+  for (const generate of [generateFractionDivProblem, generateFractionProblem]) {
+    for (const difficulty of DIFFICULTIES) {
+      let checked = 0;
+      for (let i = 0; i < RUNS; i++) {
+        const p = generate(difficulty);
+        const lines = [p.hint, ...p.explanations.map((e) => e.content)].flatMap((t) =>
+          t.split('\n'),
+        );
+        for (const line of lines) {
+          for (const [left, sign, right] of relationsIn(line)) {
+            const [l, r] = [evaluate(left), evaluate(right)];
+            if (!l || !r) continue;
+            const [x, y] = [l[0] * r[1], r[0] * l[1]];
+            const holds = sign === '=' ? x === y : sign === '<' ? x < y : x > y;
+            if (!holds) throw new Error(`${p.subtopic}: "${left} ${sign} ${right}" in "${line}"`);
+            checked++;
+          }
+        }
+      }
+      // Nearly every worked answer has a calculation to check
+      expect(checked).toBeGreaterThan(RUNS);
+    }
+  }
+});
+
+// Kinds worked out by turning ÷ (분수) into ×
+const FLIPPED = ['분수의 나눗셈', '대분수 ÷ 분수', '분수의 나눗셈 문장제'];
+
+test('a division by a fraction is turned into a product that is reduced before it is multiplied', () => {
+  const seen = { reducedFirst: 0, multipliedOnly: 0 };
+  for (const difficulty of ['medium', 'hard'] as const) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateFractionDivProblem(difficulty);
+      if (!FLIPPED.includes(p.subtopic)) continue;
+      const [[a, b], [c, d]] = divisionIn(p);
+      const show = ([n, m]: Frac) => (m === 1 ? `${n}` : `${n}/${m}`);
+      const numbered = p.explanations.filter((e) => /^\d+단계/.test(e.title));
+      const flip = numbered.find((e) => e.title.endsWith('곱셈으로 바꾸기'));
+      // "5/2 × 6/5 = 3" used to appear without the division it came from
+      expect(flip?.content).toContain(
+        `${show([a, b])} ÷ ${show([c, d])} = ${show([a, b])} × ${show([d, c])}`,
+      );
+      expect(flip?.content).toContain(`나누는 수 ${show([c, d])}의 분모와 분자를 바꾸어 곱해요.`);
+
+      const cancels = gcd(a, c) > 1 || gcd(d, b) > 1;
+      const last = numbered.at(-1);
+      expect(last?.title.endsWith('약분하여 곱하기')).toBe(cancels);
+      // 17/6 ÷ 5/6 is never multiplied out to 102/30 first
+      const raw = new RegExp(`(?<!\\d)${a * d}/${b * c}(?!\\d)`);
+      if (cancels) expect(numbered.map((e) => e.content).join('\n')).not.toMatch(raw);
+      seen[cancels ? 'reducedFirst' : 'multipliedOnly']++;
+    }
+  }
+  expect(seen.reducedFirst).toBeGreaterThan(100);
+  expect(seen.multipliedOnly).toBeGreaterThan(100);
+});
+
+test('worked answers keep to small numbers and a word problem ends with its unit', () => {
+  const UNIT: Record<string, RegExp> = {
+    '똑같이 나누기 문장제':
+      /^한 (명이|모둠이) .+ (\S+?)(L|m|kg)(이에요|예요)\.$|^하루에 걸은 거리는 (\S+?)km예요\.$/,
+    '나눗셈으로 길이 구하기': /^(한 변은|세로는|높이는) (\S+?)m예요\.$/,
+    '분수의 나눗셈 문장제':
+      /^(끈은 모두 \d+도막이 돼요|병은 \d+개 필요해요|빵을 \d+개 만들 수 있어요)\.$/,
+    '1만큼의 양 구하기': /(는|은) (\S+?)(km|m²|kg|L)(이에요|예요)\.$/,
+  };
+  const seen = new Set<string>();
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateFractionDivProblem(difficulty);
+      const contents = p.explanations.map((e) => e.content);
+      const numbers = contents.flatMap((t) => (t.match(/\d+/g) ?? []).map(Number));
+      // 77/9 × 9/7 used to be worked out through 693/63; only a whole-number answer may pass 99
+      const limit = p.subtopic === '어떤 수 구하기' ? 200 : 99;
+      if (Math.max(...numbers) > limit) throw new Error(`${p.subtopic}: ${contents.join(' | ')}`);
+
+      if (!(p.subtopic in UNIT)) continue;
+      seen.add(p.subtopic);
+      // The numbered steps end by saying the answer with its unit; "다른 방법" comes after them
+      const numbered = p.explanations.filter((e) => /^\d+단계/.test(e.title));
+      const closing = numbered.at(-1)?.content.split('\n').at(-1) ?? '';
+      expect(closing).toMatch(UNIT[p.subtopic]);
+      expect(closing.match(/\d+(?:\/\d+)?/g)).toContain(formatAnswer(p));
+    }
+  }
+  expect([...seen].sort()).toEqual(Object.keys(UNIT).sort());
+});
+
 test('both fraction labs render, and only the 6th grade one divides', async () => {
   const { FractionDivLab } = await importLabs(() => import('../../components/Lab/FractionDivLab'));
   const { FractionsLab } = await importLabs(() => import('../../components/Lab/FractionsLab'));
@@ -296,6 +468,72 @@ test('both fraction labs render, and only the 6th grade one divides', async () =
   const grade5 = renderToStaticMarkup(createElement(FractionsLab));
   expect(grade5).not.toMatch(/NaN|undefined|Infinity|÷|나눗셈/);
   for (const mode of ['통분과 덧셈', '통분과 뺄셈', '곱셈']) expect(grade5).toContain(mode);
+});
+
+test('each fraction lab opens with the ideas it shows', async () => {
+  const { FractionDivLab } = await importLabs(() => import('../../components/Lab/FractionDivLab'));
+  const { CONCEPTS, FractionsLab } = await importLabs(
+    () => import('../../components/Lab/FractionsLab'),
+  );
+  // The card as a child reads it, with each stacked fraction written as a/b
+  const card = (html: string) =>
+    (html.match(/<section aria-labelledby=.*?<\/section>/)?.[0] ?? '')
+      .replace(/<span class="sr-only">[^<]*<\/span>/g, '')
+      .replace(
+        /<span class="px-0.5">([^<]*)<\/span><span class="px-0.5 border-t[^"]*">([^<]*)<\/span>/g,
+        '$1/$2',
+      )
+      .replace(/<\/li>|<\/h4>|<\/ul>/g, '\n')
+      .replace(/<[^>]+>/g, '');
+  const holds = (example: string) => {
+    const sides = example.split(' = ').map((side) => evaluate(side) ?? [0, 0]);
+    expect(sides.length).toBeGreaterThanOrEqual(2);
+    // 6/12 and 1/2 are the same number
+    const [a, b] = sides[0];
+    for (const [c, d] of sides) {
+      // A side that is not a calculation was read as 0/0
+      expect(d).toBeGreaterThan(0);
+      expect(c * b).toBe(a * d);
+    }
+  };
+
+  // One tab at a time: the card follows the tab, and the first tab is the one drawn at the start
+  expect(Object.keys(CONCEPTS)).toEqual(['addition', 'subtraction', 'multiplication']);
+  for (const { points, example } of Object.values(CONCEPTS)) {
+    expect(points.length).toBeGreaterThanOrEqual(2);
+    expect(points.length).toBeLessThanOrEqual(3);
+    for (const point of points) {
+      // One short sentence each, and nothing from the 6th grade unit
+      expect(point.length).toBeLessThanOrEqual(42);
+      expect(point).toMatch(/[요]\.$/);
+      expect(point).not.toMatch(/÷|나눗셈|입니다/);
+    }
+    holds(example);
+  }
+  expect(new Set(Object.values(CONCEPTS).map((c) => c.example)).size).toBe(3);
+  const grade5 = card(renderToStaticMarkup(createElement(FractionsLab)));
+  expect(grade5.split('\n')).toEqual([
+    '핵심 개념',
+    ...CONCEPTS.addition.points,
+    '',
+    `예${CONCEPTS.addition.example}`,
+  ]);
+
+  const division = renderToStaticMarkup(createElement(FractionDivLab));
+  const [title, ...lines] = card(division).split('\n');
+  expect(title).toBe('핵심 개념');
+  const example = lines.at(-1) ?? '';
+  const points = lines.slice(0, -2);
+  expect(points).toHaveLength(3);
+  for (const point of points) expect(point.length).toBeLessThanOrEqual(42);
+  expect(points.join(' ')).not.toMatch(/역수|거꾸로|입니다/);
+  expect(example.startsWith('예')).toBe(true);
+  holds(example.slice(1));
+  // The card comes before the list of steps and the three activities
+  expect(division.indexOf('핵심 개념')).toBeLessThan(division.indexOf('실험 순서'));
+  expect(division.indexOf('실험 순서')).toBeLessThan(
+    division.indexOf('1. 몇 번 덜어 낼 수 있을까요?'),
+  );
 });
 
 test('a fraction stays on one line with its whole number and particle', () => {
