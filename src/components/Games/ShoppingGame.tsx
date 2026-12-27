@@ -20,6 +20,7 @@ import { type RewardResult, recordShopping, SHOPPING_STARS } from '../../utils/s
 import { GameIcon } from '../GameIcon';
 import { MathText } from '../MathText';
 import { GameProblem } from './GameProblem';
+import { useSaveOnLeave } from './useSaveOnLeave';
 
 // Pictures live in public/shop/<id>.webp; shopping.test.ts checks every id has one.
 const shopImage = (id: string) => `shop/${id}.webp`;
@@ -93,6 +94,14 @@ const MoneyRow: React.FC<{ label: string; amount: number }> = ({ label, amount }
 const answerText = (round: ShoppingRound) =>
   round.type === 'rate' ? formatAnswer(round.problem) : won(Number(round.problem.correctAnswer));
 
+// Saves the stars of the right answers that are not saved yet, and empties their count. The last answer
+// saves and so does every leaving in the middle of a game, and none saves an answer another has saved.
+export function saveUnsaved(unsaved: { current: number }): RewardResult {
+  const reward = recordShopping(unsaved.current);
+  unsaved.current = 0;
+  return reward;
+}
+
 type Phase = 'ready' | 'playing' | 'done';
 
 interface ShoppingGameProps {
@@ -107,14 +116,25 @@ export const ShoppingGame: React.FC<ShoppingGameProps> = ({ onReward, onStatsCha
   const [index, setIndex] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [answered, setAnswered] = useState<boolean | null>(null); // null until the round is answered
-  // The stars are saved once a game, with its last answer, so leaving before the result does not lose them.
-  // What came with them waits here for the result.
+  // The stars of a game played to its end are saved with its last answer, so leaving before the result does
+  // not lose them. What came with them waits here for the result.
   const rewardRef = useRef<RewardResult | null>(null);
+  const unsavedRef = useRef(0); // right answers of the game being played, 0 again once they are saved
+
+  // Leaving in the middle of a game, by the menu or with the page (a reload, a closed tab), saves what was
+  // right so far, without the result and its celebration. A page that the browser brings back as it was
+  // left goes on with the game, and its last answer then saves only what came after.
+  useSaveOnLeave(() => {
+    if (unsavedRef.current === 0) return;
+    saveUnsaved(unsavedRef);
+    onStatsChanged();
+  });
 
   const start = () => {
     setRounds(makeShoppingRounds(difficulty));
     setIndex(0);
     setCorrectCount(0);
+    unsavedRef.current = 0;
     setAnswered(null);
     rewardRef.current = null;
     setPhase('playing');
@@ -126,8 +146,9 @@ export const ShoppingGame: React.FC<ShoppingGameProps> = ({ onReward, onStatsCha
     else sound.playWrong();
     setCorrectCount(count);
     setAnswered(correct);
+    if (correct) unsavedRef.current += 1;
     if (index + 1 === rounds.length && !rewardRef.current) {
-      rewardRef.current = recordShopping(count);
+      rewardRef.current = saveUnsaved(unsavedRef);
       onStatsChanged();
     }
   };

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Difficulty, Problem } from '../../types/math';
 import { formatAnswer } from '../../utils/answer';
 import { sound } from '../../utils/audio';
@@ -13,6 +13,7 @@ import { GradeButtons, type TopicGroup } from '../GradeButtons';
 import { MathText } from '../MathText';
 import { GameProblem } from './GameProblem';
 import { PowerUpButton } from './PowerUpButton';
+import { useSaveOnLeave } from './useSaveOnLeave';
 
 const DURATION = 60;
 const TIME_CHARGE_SECONDS = 10;
@@ -33,6 +34,15 @@ interface TimeAttackProps {
 
 type Phase = 'ready' | 'playing' | 'done';
 type Feedback = { correct: boolean; answer: string };
+
+// Saves the right answers of a game that is left in the middle, and empties their count, so that leaving
+// twice (the page goes, then the screen with it) saves them once. Says whether there was anything to save.
+export function saveLeftGame(unsaved: { current: number }): boolean {
+  if (unsaved.current === 0) return false;
+  recordTimeAttack(unsaved.current);
+  unsaved.current = 0;
+  return true;
+}
 
 export const TimeAttack: React.FC<TimeAttackProps> = ({
   best,
@@ -76,14 +86,14 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
     }
   }, [phase, timeLeft, correctCount, onReward]);
 
-  // Leaving in the middle of a game saves what was right so far, without its end sound and celebration
-  const saveUnfinished = useEffectEvent(() => {
-    if (unsavedRef.current === 0) return;
-    recordTimeAttack(unsavedRef.current);
-    unsavedRef.current = 0;
-    onStatsChanged();
+  // Leaving in the middle of a game, by the menu or with the page (a reload, a closed tab), saves what was
+  // right so far, without its end sound and celebration. The game ends there. A page that the browser
+  // brings back as it was left would otherwise run out of time and save the same answers again with its
+  // score, and a saved part cannot grow into a best record later, which only a whole score can set.
+  useSaveOnLeave(() => {
+    if (phase === 'playing') setPhase('ready');
+    if (saveLeftGame(unsavedRef)) onStatsChanged();
   });
-  useEffect(() => () => saveUnfinished(), []);
 
   // Keyed on the shown second, not on timeLeft, so the 100ms ticks play it once per second.
   useEffect(() => {
