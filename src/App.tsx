@@ -47,7 +47,13 @@ import { TopicBar } from './components/TopicBar';
 import type { TopicId, UserStats } from './types/math';
 import { sound } from './utils/audio';
 import { DEFAULT_TOPIC_ID } from './utils/problemGenerators';
-import { getStats, getWrongNotes, type RewardResult } from './utils/storage';
+import {
+  getLastChoice,
+  getStats,
+  getWrongNotes,
+  type RewardResult,
+  saveLastChoice,
+} from './utils/storage';
 
 export const App: React.FC = () => {
   const [currentTab, switchTab] = useState<Tab>('roadmap');
@@ -56,7 +62,14 @@ export const App: React.FC = () => {
     switchTab(tab);
     window.scrollTo({ top: 0 });
   };
-  const [selectedTopicId, setSelectedTopicId] = useState<TopicId>(DEFAULT_TOPIC_ID);
+  // The next visit goes on with the unit picked last
+  const [selectedTopicId, setTopicId] = useState<TopicId>(
+    () => getLastChoice().topicId ?? DEFAULT_TOPIC_ID,
+  );
+  const setSelectedTopicId = (topicId: TopicId) => {
+    setTopicId(topicId);
+    saveLastChoice({ topicId });
+  };
   const [stats, setStats] = useState<UserStats>(getStats());
   const [wrongNotesCount, setWrongNotesCount] = useState<number>(getWrongNotes().length);
   const [isScratchPadOpen, setIsScratchPadOpen] = useState<boolean>(false);
@@ -121,6 +134,23 @@ export const App: React.FC = () => {
           </ErrorBoundary>
         )}
 
+        {/* The quiz stays in the page while another tab shows, so a look at the lab does not cost the problem,
+            the typed answer or the combo. A new unit starts a new quiz. It comes before the other screens to
+            stay clear of the space-y margin, which every child but the last gets. */}
+        <div hidden={currentTab !== 'quiz'}>
+          <ErrorBoundary resetKey={screenKey}>
+            <QuizRunner
+              key={selectedTopicId}
+              topicId={selectedTopicId}
+              onStatsUpdated={refreshStats}
+              onReward={setReward}
+              isScratchPadOpen={isScratchPadOpen}
+              onToggleScratchPad={toggleScratchPad}
+              isActive={currentTab === 'quiz'}
+            />
+          </ErrorBoundary>
+        </div>
+
         {/* View Router */}
         <ErrorBoundary resetKey={screenKey}>
           {currentTab === 'roadmap' && (
@@ -170,17 +200,6 @@ export const App: React.FC = () => {
               {selectedTopicId === 'circle' && <CircleLab />}
               {selectedTopicId === 'roundSolids' && <RoundSolidsLab />}
             </div>
-          )}
-
-          {currentTab === 'quiz' && (
-            <QuizRunner
-              key={selectedTopicId}
-              topicId={selectedTopicId}
-              onStatsUpdated={refreshStats}
-              onReward={setReward}
-              isScratchPadOpen={isScratchPadOpen}
-              onToggleScratchPad={toggleScratchPad}
-            />
           )}
 
           {currentTab === 'review' && (

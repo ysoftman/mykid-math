@@ -4,6 +4,7 @@ import { unlockEverything } from './devUnlock';
 import { GAME_ASSETS } from './gameAssets';
 import { DEFAULT_TOPIC_ID, TOPIC_GROUPS, TOPICS, topicGroupOf } from './problemGenerators';
 import {
+  addWrongNote,
   BADGE_DEFINITIONS,
   BOSS_CLEAR_STARS,
   buyItem,
@@ -15,9 +16,11 @@ import {
   exportData,
   getAttendanceStreak,
   getEquippedCharacter,
+  getLastChoice,
   getStats,
   getWrongNotes,
   importData,
+  NotSavedError,
   POWER_UP_MAX,
   POWER_UPS,
   recordBossClear,
@@ -28,6 +31,7 @@ import {
   removeWrongNote,
   SHOP_ITEMS,
   SHOPPING_STARS,
+  saveLastChoice,
   saveStats,
   todayKey,
 } from './storage';
@@ -629,4 +633,326 @@ test('an unreadable save still opens when there is no room for a copy', () => {
   } finally {
     setItem.mockRestore();
   }
+});
+
+const CHOICE_KEY = 'mykid_math_last_choice';
+
+test('the unit and the difficulty picked last come back, each on its own', () => {
+  expect(getLastChoice()).toEqual({ topicId: null, difficulty: null });
+  saveLastChoice({ topicId: 'decimalDiv' });
+  expect(getLastChoice()).toEqual({ topicId: 'decimalDiv', difficulty: null });
+  saveLastChoice({ difficulty: 'easy' });
+  expect(getLastChoice()).toEqual({ topicId: 'decimalDiv', difficulty: 'easy' });
+  saveLastChoice({ topicId: 'angles' });
+  expect(getLastChoice()).toEqual({ topicId: 'angles', difficulty: 'easy' });
+  for (const topic of TOPICS) {
+    saveLastChoice({ topicId: topic.id });
+    expect(getLastChoice().topicId).toBe(topic.id);
+  }
+});
+
+test('a last choice that is damaged or names no unit is left out', () => {
+  const nothing = { topicId: null, difficulty: null };
+  for (const raw of ['{"topicId": "angles"', 'null', '5', '[]', '"angles"', '{}']) {
+    store.set(CHOICE_KEY, raw);
+    expect(getLastChoice(), raw).toEqual(nothing);
+  }
+  const cases: [object, object][] = [
+    [
+      { topicId: 'removedUnit', difficulty: 'hard' },
+      { topicId: null, difficulty: 'hard' },
+    ],
+    [
+      { topicId: 'toString', difficulty: 'hard' },
+      { topicId: null, difficulty: 'hard' },
+    ],
+    [
+      { topicId: 7, difficulty: 'easy' },
+      { topicId: null, difficulty: 'easy' },
+    ],
+    [
+      { topicId: 'angles', difficulty: 'impossible' },
+      { topicId: 'angles', difficulty: null },
+    ],
+    [
+      { topicId: 'angles', difficulty: 2 },
+      { topicId: 'angles', difficulty: null },
+    ],
+  ];
+  for (const [saved, read] of cases) {
+    store.set(CHOICE_KEY, JSON.stringify(saved));
+    expect(getLastChoice(), JSON.stringify(saved)).toEqual(
+      read as ReturnType<typeof getLastChoice>,
+    );
+  }
+  // Saving over a damaged one keeps only what can be read
+  saveLastChoice({ difficulty: 'medium' });
+  expect(JSON.parse(store.get(CHOICE_KEY) ?? '')).toEqual({
+    topicId: 'angles',
+    difficulty: 'medium',
+  });
+});
+
+test('the last choice stays out of the backup and the records stay as they were', () => {
+  recordProblemResult('factors', true, 1);
+  const stats = store.get(STATS_KEY);
+  saveLastChoice({ topicId: 'circle', difficulty: 'hard' });
+  expect(store.get(STATS_KEY)).toBe(stats);
+  const backup = exportData();
+  expect(Object.keys(JSON.parse(backup))).toEqual([
+    'app',
+    'version',
+    'exportedAt',
+    'stats',
+    'wrongNotes',
+  ]);
+  expect(backup).not.toContain('topicId');
+
+  saveLastChoice({ topicId: 'angles', difficulty: 'easy' });
+  importData(backup);
+  expect(getLastChoice()).toEqual({ topicId: 'angles', difficulty: 'easy' });
+});
+
+// A full storage, or Safari with storage blocked. With a test, only the writes it picks are refused.
+const refuseSaving = (refused: (key: string) => boolean = () => true) =>
+  spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+    if (refused(key)) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+    store.set(key, value);
+  });
+
+test('a problem is still marked when nothing can be saved, and the visit goes on from there', () => {
+  recordProblemResult('factors', false);
+  const saved = store.get(STATS_KEY);
+  const setItem = refuseSaving();
+  try {
+    const first = recordProblemResult('factors', true, 1);
+    expect(first.newBadges).toEqual(['first_step']);
+    expect(first.updatedStats.stars).toBe(2);
+    expect(getStats().stars).toBe(2);
+    // The badge is not handed out again
+    const second = recordProblemResult('factors', true, 2);
+    expect(second.newBadges).toEqual([]);
+    expect(getStats()).toMatchObject({ totalSolved: 3, totalCorrect: 2, stars: 4 });
+
+    addWrongNote(NOTE as Parameters<typeof addWrongNote>[0]);
+    expect(getWrongNotes()).toHaveLength(1);
+    removeWrongNote(NOTE.problem.id);
+    expect(getWrongNotes()).toEqual([]);
+
+    // 4 stars so far, and a shield costs 8
+    expect(buyPowerUp('shield')).toBe(false);
+    recordProblemResult('factors', true, 3);
+    recordProblemResult('factors', true, 4);
+    expect(buyPowerUp('shield')).toBe(true);
+    expect(getStats().inventory.shield).toBe(1);
+    saveLastChoice({ topicId: 'circle', difficulty: 'hard' });
+    expect(getLastChoice()).toEqual({ topicId: 'circle', difficulty: 'hard' });
+    expect(store.get(STATS_KEY)).toBe(saved);
+    expect(store.has(CHOICE_KEY)).toBe(false);
+  } finally {
+    setItem.mockRestore();
+  }
+
+  // Once saving works again, the next save holds everything from the visit
+  recordProblemResult('factors', true, 5);
+  expect(JSON.parse(store.get(STATS_KEY) ?? '')).toMatchObject({
+    totalSolved: 6,
+    inventory: { shield: 1 },
+  });
+  store.set(STATS_KEY, saved ?? '');
+  expect(getStats().totalSolved).toBe(1);
+  removeWrongNote('none');
+  saveLastChoice({});
+  expect(JSON.parse(store.get(CHOICE_KEY) ?? '')).toEqual({
+    topicId: 'circle',
+    difficulty: 'hard',
+  });
+});
+
+test('a backup that cannot be saved is refused and the records stay as they were', () => {
+  recordProblemResult('factors', true, 1);
+  const backup = exportData();
+  recordProblemResult('factors', true, 2);
+  const setItem = refuseSaving();
+  try {
+    expect(() => importData(backup)).toThrow();
+    expect(getStats().totalSolved).toBe(2);
+  } finally {
+    setItem.mockRestore();
+  }
+  expect(getStats().totalSolved).toBe(2);
+  importData(backup);
+  expect(getStats().totalSolved).toBe(1);
+});
+
+// Another browser tab: its own copy of this module over the same storage
+const OTHER_TAB = './storage?otherTab';
+const OTHER_NOTE = { ...NOTE, id: 'wrong_2', problem: { ...NOTE.problem, id: 'fractions_2' } };
+const noteIds = (notes: { problem: { id: string } }[]) => notes.map((n) => n.problem.id);
+
+test('what one tab could not save gives way to what another tab has saved since', async () => {
+  const otherTab: typeof import('./storage') = await import(OTHER_TAB);
+  const setItem = refuseSaving();
+  try {
+    recordProblemResult('factors', true, 1);
+    addWrongNote(NOTE as Parameters<typeof addWrongNote>[0]);
+    saveLastChoice({ topicId: 'circle' });
+  } finally {
+    setItem.mockRestore();
+  }
+  // Nothing else has been saved, so this tab goes on from what it holds
+  expect(getStats().totalSolved).toBe(1);
+  expect(noteIds(getWrongNotes())).toEqual([NOTE.problem.id]);
+  expect(getLastChoice().topicId).toBe('circle');
+  expect(store.size).toBe(0);
+
+  for (let combo = 1; combo <= 4; combo++) otherTab.recordProblemResult('decimals', true, combo);
+  otherTab.addWrongNote(OTHER_NOTE as Parameters<typeof addWrongNote>[0]);
+  otherTab.saveLastChoice({ difficulty: 'easy' });
+  const saved = otherTab.getStats();
+  expect(saved).toMatchObject({ totalSolved: 4, totalCorrect: 4 });
+
+  // This tab now reads what is saved, so its screen cannot show records that are nowhere
+  expect(getStats()).toEqual(saved);
+  expect(noteIds(getWrongNotes())).toEqual([OTHER_NOTE.problem.id]);
+  expect(getLastChoice()).toEqual({ topicId: null, difficulty: 'easy' });
+
+  // and its next answers are added to the other tab's instead of replacing them
+  const { updatedStats } = recordProblemResult('factors', true, 1);
+  expect(updatedStats).toMatchObject({ totalSolved: 5, totalCorrect: 5 });
+  expect(updatedStats.stars).toBeGreaterThan(saved.stars);
+  expect(updatedStats.topicProgress.decimals.solvedCount).toBe(4);
+  expect(otherTab.getStats()).toEqual(updatedStats);
+  addWrongNote(NOTE as Parameters<typeof addWrongNote>[0]);
+  expect(noteIds(otherTab.getWrongNotes())).toEqual([NOTE.problem.id, OTHER_NOTE.problem.id]);
+  saveLastChoice({ topicId: 'angles' });
+  expect(otherTab.getLastChoice()).toEqual({ topicId: 'angles', difficulty: 'easy' });
+});
+
+test('records another tab removed are gone for the tab that could not save too', () => {
+  recordProblemResult('factors', true, 1);
+  const setItem = refuseSaving();
+  try {
+    recordProblemResult('factors', true, 2);
+  } finally {
+    setItem.mockRestore();
+  }
+  expect(getStats().totalSolved).toBe(2);
+  store.clear();
+  expect(getStats().totalSolved).toBe(0);
+  expect(recordProblemResult('factors', true, 1).updatedStats.totalSolved).toBe(1);
+});
+
+test('a backup of which only one part can be saved changes neither part', () => {
+  recordProblemResult('factors', true, 1);
+  addWrongNote(NOTE as Parameters<typeof addWrongNote>[0]);
+  const backup = exportData();
+
+  const refuseEachPart = (check: () => void) => {
+    for (const part of [STATS_KEY, NOTES_KEY]) {
+      const setItem = refuseSaving((key) => key === part);
+      try {
+        expect(() => importData(backup), part).toThrow(NotSavedError);
+        check();
+      } finally {
+        setItem.mockRestore();
+      }
+    }
+  };
+
+  // Nothing was saved before: nothing is left behind
+  store.clear();
+  refuseEachPart(() => expect([...store]).toEqual([]));
+
+  // Other records were saved before: both parts are still those
+  recordProblemResult('decimals', true, 1);
+  recordProblemResult('decimals', true, 2);
+  addWrongNote(OTHER_NOTE as Parameters<typeof addWrongNote>[0]);
+  const before = [...store];
+  expect(before).toHaveLength(2);
+  refuseEachPart(() => {
+    expect([...store]).toEqual(before);
+    expect(getStats().totalSolved).toBe(2);
+    expect(noteIds(getWrongNotes())).toEqual([OTHER_NOTE.problem.id]);
+  });
+
+  importData(backup);
+  expect(getStats().totalSolved).toBe(1);
+  expect(noteIds(getWrongNotes())).toEqual([NOTE.problem.id]);
+});
+
+test('when even putting the old records back is refused, the visit goes on with them', () => {
+  recordProblemResult('factors', true, 1);
+  addWrongNote(NOTE as Parameters<typeof addWrongNote>[0]);
+  const backup = exportData();
+  recordProblemResult('decimals', true, 1);
+  addWrongNote(OTHER_NOTE as Parameters<typeof addWrongNote>[0]);
+
+  // Only the first write gets through
+  let writes = 0;
+  const setItem = refuseSaving(() => ++writes > 1);
+  try {
+    expect(() => importData(backup)).toThrow();
+    expect(getStats().totalSolved).toBe(2);
+    expect(noteIds(getWrongNotes())).toEqual([OTHER_NOTE.problem.id, NOTE.problem.id]);
+  } finally {
+    setItem.mockRestore();
+  }
+
+  // The next saves write them back
+  recordProblemResult('decimals', true, 2);
+  removeWrongNote(NOTE.problem.id);
+  expect(JSON.parse(store.get(STATS_KEY) ?? '').totalSolved).toBe(3);
+  expect(noteIds(JSON.parse(store.get(NOTES_KEY) ?? ''))).toEqual([OTHER_NOTE.problem.id]);
+});
+
+test('a wrong file and a refused save fail in ways that can be told apart', () => {
+  const backup = exportData();
+  const wrongFiles = ['not json', '{}', JSON.stringify({ ...JSON.parse(backup), version: 2 })];
+  const failure = (json: string): unknown => {
+    try {
+      importData(json);
+    } catch (error) {
+      return error;
+    }
+    return null;
+  };
+  for (const json of wrongFiles) {
+    expect(failure(json), json).toBeInstanceOf(Error);
+    expect(failure(json), json).not.toBeInstanceOf(NotSavedError);
+  }
+  const setItem = refuseSaving();
+  try {
+    expect(failure(backup)).toBeInstanceOf(NotSavedError);
+    // A wrong file is still a wrong file when nothing can be saved
+    for (const json of wrongFiles) expect(failure(json), json).not.toBeInstanceOf(NotSavedError);
+  } finally {
+    setItem.mockRestore();
+  }
+  expect(failure(backup)).toBeNull();
+});
+
+test('notes held only in memory are still there after a backup that could not be saved', () => {
+  recordProblemResult('factors', true, 1);
+  const backup = exportData();
+  let setItem = refuseSaving();
+  try {
+    addWrongNote(NOTE as Parameters<typeof addWrongNote>[0]);
+  } finally {
+    setItem.mockRestore();
+  }
+  // The notes of the backup get through, its records do not
+  setItem = refuseSaving((key) => key === STATS_KEY);
+  try {
+    expect(() => importData(backup)).toThrow(NotSavedError);
+    expect(noteIds(getWrongNotes())).toEqual([NOTE.problem.id]);
+  } finally {
+    setItem.mockRestore();
+  }
+  expect(store.has(NOTES_KEY)).toBe(false);
+  addWrongNote(OTHER_NOTE as Parameters<typeof addWrongNote>[0]);
+  expect(noteIds(JSON.parse(store.get(NOTES_KEY) ?? ''))).toEqual([
+    OTHER_NOTE.problem.id,
+    NOTE.problem.id,
+  ]);
 });

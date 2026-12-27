@@ -18,9 +18,11 @@ import {
   addWrongNote,
   consumePowerUp,
   DAILY_MISSION_BONUS,
+  getLastChoice,
   getStats,
   type RewardResult,
   recordProblemResult,
+  saveLastChoice,
   XP_BOOST_STARS,
 } from '../../utils/storage';
 import { GameIcon } from '../GameIcon';
@@ -61,6 +63,9 @@ interface QuizRunnerProps {
   isScratchPadOpen: boolean;
   onToggleScratchPad: () => void;
   onReward: (r: RewardResult) => void;
+  // False while another tab shows. The quiz stays in the page then, hidden, so that the problem, the typed
+  // answer and the combo are still there on the way back from the lab.
+  isActive?: boolean;
 }
 
 export const QuizRunner: React.FC<QuizRunnerProps> = ({
@@ -69,9 +74,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   isScratchPadOpen,
   onToggleScratchPad,
   onReward,
+  isActive = true,
 }) => {
-  const [difficulty, setDifficulty] = useState<Difficulty>('medium');
-  const [problem, setProblem] = useState<Problem>(() => generateProblem(topicId, 'medium'));
+  const [difficulty, setDifficulty] = useState<Difficulty>(
+    () => getLastChoice().difficulty ?? 'medium',
+  );
+  const [problem, setProblem] = useState<Problem>(() => generateProblem(topicId, difficulty));
 
   // Input states
   const [numAnswer, setNumAnswer] = useState<string>('');
@@ -93,6 +101,13 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const nextButtonRef = useRef<HTMLButtonElement>(null);
   const lastPressRef = useRef(0);
 
+  // Boosters can be bought or used up on another tab while this one is hidden
+  const [wasActive, setWasActive] = useState(isActive);
+  if (wasActive !== isActive) {
+    setWasActive(isActive);
+    if (isActive) setBoost(readBoost());
+  }
+
   // Grading disables the answer box, which drops the keyboard focus, so hand it to the next step
   useEffect(() => {
     if (isAnswered) nextButtonRef.current?.focus();
@@ -107,8 +122,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   };
 
   const handleDifficultyChange = (newDiff: Difficulty) => {
-    setDifficulty(newDiff);
+    // Pressing the one already chosen would otherwise swap the problem and empty the answer box
+    if (newDiff === difficulty) return;
+    // Drawn first, so a draw that fails leaves the difficulty with the problem it belongs to
     const nextP = generateProblem(topicId, newDiff);
+    setDifficulty(newDiff);
+    saveLastChoice({ difficulty: newDiff });
     setProblem(nextP);
     setNumAnswer('');
     setFracNum('');

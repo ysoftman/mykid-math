@@ -1,10 +1,11 @@
-import type { PowerUpId, TopicId, UserStats, WrongNoteItem } from '../types/math';
+import type { Difficulty, PowerUpId, TopicId, UserStats, WrongNoteItem } from '../types/math';
 import type { GameAssetKey } from './gameAssets';
 
 export type { PowerUpId };
 
 const STATS_KEY = 'mykid_math_stats';
 const WRONG_NOTES_KEY = 'mykid_math_wrong_notes';
+const LAST_CHOICE_KEY = 'mykid_math_last_choice';
 
 export const DAILY_MISSION_GOAL = 5;
 export const DAILY_MISSION_BONUS = 3;
@@ -737,6 +738,33 @@ export function removeWrongNote(problemId: string): void {
   const notes = getWrongNotes();
   const filtered = notes.filter((n) => n.problem.id !== problemId);
   write(WRONG_NOTES_KEY, JSON.stringify(filtered));
+}
+
+const isDifficulty = (v: unknown): v is Difficulty =>
+  v === 'easy' || v === 'medium' || v === 'hard';
+
+// The unit and the difficulty picked last, so the next visit goes on from there. Each is null when it was
+// never picked or cannot be read. It is not part of a backup: it says where this device left off.
+export function getLastChoice(): { topicId: TopicId | null; difficulty: Difficulty | null } {
+  try {
+    const saved: unknown = JSON.parse(read(LAST_CHOICE_KEY) ?? 'null');
+    if (!isObject(saved)) throw new Error('Nothing picked yet');
+    const { topicId, difficulty } = saved;
+    return {
+      // Every unit has an entry in the default progress
+      topicId:
+        typeof topicId === 'string' && Object.hasOwn(defaultStats.topicProgress, topicId)
+          ? (topicId as TopicId)
+          : null,
+      difficulty: isDifficulty(difficulty) ? difficulty : null,
+    };
+  } catch {
+    return { topicId: null, difficulty: null };
+  }
+}
+
+export function saveLastChoice(choice: { topicId?: TopicId; difficulty?: Difficulty }): void {
+  write(LAST_CHOICE_KEY, JSON.stringify({ ...getLastChoice(), ...choice }));
 }
 
 export function exportData(): string {
