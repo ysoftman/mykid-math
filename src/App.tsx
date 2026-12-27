@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GameHub } from './components/Games/GameHub';
 import { AnglesLab } from './components/Lab/AnglesLab';
@@ -107,6 +107,22 @@ export const App: React.FC = () => {
       : null;
   }, []);
 
+  // How much of the bottom of the screen the open pad covers. Whatever sticks to the bottom of the screen
+  // stands on --pad-inset instead, such as the buttons under the solution of a boss battle. Measured before
+  // the screen is drawn, so they never show behind the pad first.
+  const [padInset, setPadInset] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const padTop = getPadTop();
+      setPadInset(padTop === null ? 0 : window.innerHeight - padTop);
+    };
+    measure();
+    if (!isScratchPadOpen) return;
+    // Turning a tablet changes the height of the pad
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [isScratchPadOpen, getPadTop]);
+
   // The y where a box of the page stops showing: the top of the pad, or of the pad button for a box that
   // reaches under its corner
   const padButtonRef = useRef<HTMLButtonElement>(null);
@@ -129,7 +145,10 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800">
+    <div
+      className="min-h-screen bg-slate-50 flex flex-col text-slate-800"
+      style={{ '--pad-inset': `${padInset}px` } as React.CSSProperties}
+    >
       {/* Navigation Header */}
       <Navbar
         currentTab={currentTab}

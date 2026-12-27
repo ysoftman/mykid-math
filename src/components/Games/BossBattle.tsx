@@ -16,12 +16,20 @@ import {
 import { GameIcon } from '../GameIcon';
 import { GradeButtons } from '../GradeButtons';
 import { MathText } from '../MathText';
+import { ProblemDiagram } from '../Quiz/ProblemDiagram';
 import { GameProblem } from './GameProblem';
 import { PowerUpButton } from './PowerUpButton';
 
 const BOSS_HP = 5;
 const START_HEARTS = 3;
 const MAX_HEARTS = 5;
+
+// The way on from a solution. It stays at the bottom of the screen while a long solution scrolls under it,
+// or on top of the open pad, which App measures into --pad-inset (0 while the pad is closed).
+// Its buttons start at the left, which on a narrow screen keeps them clear of the pad button that floats
+// at the bottom right.
+const ACTION_BAR =
+  'sticky bottom-[var(--pad-inset,0px)] z-10 flex flex-wrap gap-2 sm:gap-3 bg-linear-to-t from-white from-80% to-white/0 pt-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]';
 
 const BOSSES: Record<TopicId, { image: GameAssetKey; name: string }> = {
   bigNumbers: { image: 'bossTreasure', name: '억만 보물 드래곤' },
@@ -68,6 +76,48 @@ interface BossBattleProps {
 
 type Phase = 'select' | 'battle' | 'win' | 'lose';
 
+interface MissedPanelProps {
+  problem: Problem;
+  blocked: boolean;
+  // The answer line, for the battle to bring in sight
+  headRef?: React.Ref<HTMLDivElement>;
+}
+
+// What a missed problem leaves behind: its answer and every step of the way to it. The problem is gone
+// from the screen by then, so it is shown again for the steps to make sense.
+export const MissedPanel: React.FC<MissedPanelProps> = ({ problem, blocked, headRef }) => (
+  <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-3 text-left">
+    <div
+      ref={headRef}
+      role="status"
+      className="scroll-mt-36 font-extrabold text-rose-900 lg:scroll-mt-20"
+    >
+      <GameIcon name={blocked ? 'iconBlock' : 'iconCounter'} />{' '}
+      {blocked ? '보호막이 막아 줘서 하트는 그대로예요!' : '앗, 보스의 반격!'} 정답은{' '}
+      <strong>
+        <MathText text={formatAnswer(problem)} />
+      </strong>
+    </div>
+    <div className="bg-white p-3 rounded-xl border border-rose-100 space-y-2">
+      <div className="text-xs font-bold text-slate-500">방금 푼 문제</div>
+      <div className="font-bold text-slate-800 leading-relaxed">
+        <MathText text={problem.question} />
+      </div>
+      {problem.visual && <ProblemDiagram visual={problem.visual} />}
+    </div>
+    <ol className="space-y-2">
+      {problem.explanations.map((step, i) => (
+        <li key={i} className="bg-white p-3 rounded-xl border border-rose-100 text-sm space-y-1">
+          <div className="font-bold text-indigo-700">{step.title}</div>
+          <div className="text-slate-700 leading-relaxed">
+            <MathText text={step.content} />
+          </div>
+        </li>
+      ))}
+    </ol>
+  </div>
+);
+
 export const BossBattle: React.FC<BossBattleProps> = ({
   bossCleared,
   heartRecovers,
@@ -89,6 +139,7 @@ export const BossBattle: React.FC<BossBattleProps> = ({
   const [blocked, setBlocked] = useState(false);
   const problemBoxRef = useRef<HTMLDivElement>(null);
   const bossPanelRef = useRef<HTMLDivElement>(null);
+  const missTopRef = useRef<HTMLDivElement>(null);
 
   const boss = BOSSES[topicId];
 
@@ -97,6 +148,12 @@ export const BossBattle: React.FC<BossBattleProps> = ({
   useEffect(() => {
     if (phase === 'battle') bossPanelRef.current?.scrollIntoView({ block: 'nearest' });
   }, [phase]);
+
+  // A solution takes the place of the problem, and a lost battle that of the whole screen, either of
+  // which can leave its first lines above the screen
+  useEffect(() => {
+    if (missed) missTopRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [missed]);
 
   const startBattle = (id: TopicId) => {
     setTopicId(id);
@@ -170,26 +227,6 @@ export const BossBattle: React.FC<BossBattleProps> = ({
     setMissed(null);
     setProblem(generateProblem(topicId, 'hard'));
   };
-
-  const missedPanel = missed && (
-    <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2 text-left">
-      <div className="font-extrabold text-rose-900">
-        <GameIcon name={blocked ? 'iconBlock' : 'iconCounter'} />{' '}
-        {blocked ? '보호막이 막아 줘서 하트는 그대로예요!' : '앗, 보스의 반격!'} 정답은{' '}
-        <strong>
-          <MathText text={formatAnswer(missed)} />
-        </strong>
-      </div>
-      {missed.explanations[0] && (
-        <div className="bg-white p-3 rounded-xl border border-rose-100 text-xs sm:text-sm space-y-1">
-          <div className="font-bold text-indigo-700">{missed.explanations[0].title}</div>
-          <div className="text-slate-700 leading-relaxed">
-            <MathText text={missed.explanations[0].content} />
-          </div>
-        </div>
-      )}
-    </div>
-  );
 
   if (phase === 'select') {
     return (
@@ -268,27 +305,31 @@ export const BossBattle: React.FC<BossBattleProps> = ({
   if (phase === 'lose') {
     return (
       <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200 text-center space-y-4">
-        <GameIcon name={boss.image} className="h-28 w-28" />
-        <h3 className="text-2xl font-black text-slate-800">아쉽게 졌어요...</h3>
-        <p className="text-sm text-slate-600">
-          보스 체력을 {hits}/{BOSS_HP} 깎았어요. 풀이를 보고 다시 도전해 봐요!
-        </p>
-        {missedPanel}
-        <div className="flex flex-wrap justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => startBattle(topicId)}
-            className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl shadow-sm active:scale-95 transition-all"
-          >
-            다시 도전 <GameIcon name="uiFire" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setPhase('select')}
-            className="px-6 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl border border-slate-200 hover:bg-slate-200 active:scale-95 transition-all"
-          >
-            보스 고르기
-          </button>
+        <div ref={missTopRef} className="scroll-mt-36 space-y-4 lg:scroll-mt-20">
+          <GameIcon name={boss.image} className="h-28 w-28" />
+          <h3 className="text-2xl font-black text-slate-800">아쉽게 졌어요...</h3>
+          <p className="text-sm text-slate-600">
+            보스 체력을 {hits}/{BOSS_HP} 깎았어요. 풀이를 보고 다시 도전해 봐요!
+          </p>
+        </div>
+        <div>
+          {missed && <MissedPanel problem={missed} blocked={blocked} />}
+          <div className={`${ACTION_BAR} sm:justify-center`}>
+            <button
+              type="button"
+              onClick={() => startBattle(topicId)}
+              className="px-5 sm:px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl shadow-sm active:scale-95 transition-all"
+            >
+              다시 도전 <GameIcon name="uiFire" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPhase('select')}
+              className="px-5 sm:px-6 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl border border-slate-200 hover:bg-slate-200 active:scale-95 transition-all"
+            >
+              보스 고르기
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -337,7 +378,8 @@ export const BossBattle: React.FC<BossBattleProps> = ({
             />
           </span>
           {lastHit && !missed && (
-            <div className="text-sm font-bold text-amber-300">
+            // Keyed so that every hit is a new message to a screen reader
+            <div key={`hit${hits}`} role="status" className="text-sm font-bold text-amber-300">
               <GameIcon name="iconHit" /> 공격 성공!
             </div>
           )}
@@ -375,15 +417,17 @@ export const BossBattle: React.FC<BossBattleProps> = ({
       </div>
 
       {missed ? (
-        <div className="space-y-3">
-          {missedPanel}
-          <button
-            type="button"
-            onClick={nextAfterMiss}
-            className="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all"
-          >
-            다음 문제로 공격! <GameIcon name="arrowRight" />
-          </button>
+        <div>
+          <MissedPanel problem={missed} blocked={blocked} headRef={missTopRef} />
+          <div className={ACTION_BAR}>
+            <button
+              type="button"
+              onClick={nextAfterMiss}
+              className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm active:scale-95 transition-all"
+            >
+              다음 문제로 공격! <GameIcon name="arrowRight" />
+            </button>
+          </div>
         </div>
       ) : (
         problem && (

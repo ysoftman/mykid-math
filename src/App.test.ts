@@ -68,3 +68,7 @@ test('a last choice that cannot be read opens the default', () => {
     expect(marks, raw).toContain('중');
   }
 });
+
+test('nothing is kept clear at the bottom of the screen while the pad is closed', () => {
+  expect(app()).toContain('style="--pad-inset:0px"');
+});
