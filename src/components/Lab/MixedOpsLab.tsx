@@ -4,10 +4,11 @@ import { josa } from '../../utils/mathHelpers';
 import {
   buildBracketPair,
   type CalcStep,
-  RULE_TEXT,
+  ruleText,
   solve,
 } from '../../utils/problemGenerators/mixedOps';
 import { GameIcon } from '../GameIcon';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 // Each pattern stays solvable, with a different result, once its brackets are removed
@@ -57,9 +58,18 @@ export function MixedOpsLab() {
           혼합 계산 순서 실험실
         </h3>
         <p className="mt-1 text-sm text-slate-500">
-          식을 고르고 "다음 계산"을 누르면 먼저 계산할 부분부터 한 단계씩 줄어드는 과정을 보여 줘요.
+          식을 고르고 "다음 계산"을 눌러 보세요. 먼저 계산할 부분부터 한 번에 하나씩 계산해요.
         </p>
       </div>
+
+      <LabConcept
+        points={[
+          '+, -, ×, ÷가 섞여 있는 식은 계산하는 순서가 정해져 있어요.',
+          '순서를 바꾸면 답이 달라져서, 누구나 같은 순서로 계산해요.',
+          "( )는 '여기부터 먼저 계산해요'라는 표시예요.",
+        ]}
+        example="2 + 3 × 4는 3 × 4를 먼저 계산해서 2 + 12 = 14예요."
+      />
 
       <LabGuide />
 
@@ -95,7 +105,7 @@ export function MixedOpsLab() {
             }}
             className={brackets ? BUTTON_ON : BUTTON}
           >
-            ( ) {brackets ? '켜짐' : '꺼짐'}
+            ( ) {brackets ? '있음' : '없음'}
           </button>
           <button type="button" onClick={() => roll(preset)} className={BUTTON}>
             새 숫자
@@ -140,7 +150,9 @@ export function MixedOpsLab() {
               <strong className="whitespace-nowrap text-orange-300">
                 {done + 1}번째 계산: {current.part} = ?
               </strong>{' '}
-              {lines[done] === current.part ? '이제 남은 계산을 해요.' : RULE_TEXT[current.rule]}
+              {lines[done] === current.part
+                ? '이제 남은 계산을 해요.'
+                : ruleText(current, done === 0)}
             </>
           ) : (
             <strong className="text-orange-300">
@@ -172,7 +184,7 @@ export function MixedOpsLab() {
       <div className="rounded-xl border border-orange-100 bg-orange-50 p-4 text-sm text-orange-950">
         <p>
           <strong>( )가 있을 때와 없을 때:</strong> 수와 기호가 같아도 ( )가 있으면 계산 순서가
-          달라져서 결과도 달라져요. 위에서 ( )를 켜고 끄며 비교해 보세요.
+          달라져서 결과도 달라져요. 위의 ( ) 단추를 눌러 두 식을 비교해 보세요.
         </p>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-bold">
           {pair.map((e) => (
@@ -186,8 +198,8 @@ export function MixedOpsLab() {
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
-          <strong>기억해요:</strong> 식을 계산하기 전에 먼저 계산할 부분에 표시를 하고 순서를 정해
-          보세요. 한 번에 한 가지 계산만 하고 나머지는 그대로 옮겨 쓰면 실수가 줄어들어요.
+          <strong>기억해요:</strong> 계산하기 전에 먼저 계산할 부분에 표시하고 순서를 정해 보세요.
+          한 번에 한 가지만 계산하고 나머지는 그대로 옮겨 쓰면 실수가 줄어요.
         </p>
       </div>
     </section>

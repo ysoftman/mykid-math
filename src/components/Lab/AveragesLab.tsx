@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
 import { MathText } from '../MathText';
+import { LabConcept } from './LabConcept';
 
 const SUBJECTS = ['국어', '수학', '영어', '과학'];
 const SECTIONS = 8;
@@ -104,13 +105,23 @@ export const AveragesLab: React.FC = () => {
         </p>
       </div>
 
+      <LabConcept
+        points={[
+          '평균은 자료를 고르게 했을 때의 값이에요.',
+          '자료를 모두 더한 다음 자료의 수로 나누면 평균이 돼요.',
+          '가능성은 어떤 일이 일어나길 기대할 수 있는 정도이고, 말이나 수로 나타내요.',
+        ]}
+        example="80점, 90점, 70점의 평균: (80 + 90 + 70) ÷ 3 = 240 ÷ 3 = 80점"
+      />
+
       <div className="space-y-4">
         <div className="flex items-start gap-3 rounded-xl border border-lime-100 bg-lime-50 p-4">
           <GameIcon name="avMean" className="h-12 w-12 shrink-0" />
           <div>
             <h4 className="font-extrabold text-lime-950">평균 = 자료 값의 합 ÷ 자료의 수</h4>
             <p className="mt-1 text-sm leading-relaxed text-lime-900">
-              자료를 모두 더한 뒤 자료의 수로 나누면 자료를 고르게 했을 때의 값, 평균이 돼요.
+              높은 막대에서 낮은 막대로 옮겨 높이를 똑같이 맞추면 그 높이가 평균이에요. 모두 더한 뒤
+              자료의 수로 나누어 구해요.
             </p>
           </div>
         </div>

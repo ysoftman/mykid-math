@@ -5,6 +5,7 @@ import { copula } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
 import { Fraction } from '../MathText';
 import { HundredGrid } from './DecimalsLab';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const LEFT = ['0.3', '0.7', '1.2', '2.5', '0.25'];
@@ -100,13 +101,22 @@ export const DecimalMulLab: React.FC = () => {
         </p>
       </div>
 
+      <LabConcept
+        points={[
+          '2 × 0.5는 2의 0.5배, 곧 2의 절반을 뜻해요.',
+          '1보다 작은 수를 곱하면 곱은 처음 수보다 작아져요.',
+          '계산은 자연수처럼 곱한 다음 소수점만 알맞게 찍어요.',
+        ]}
+        example="0.3 × 0.7은 0.3의 0.7배라서 0.3보다 작은 0.21이에요."
+      />
+
       <LabGuide />
 
       <div className="flex items-start gap-3 rounded-xl border border-orange-100 bg-orange-50 p-4">
         <GameIcon name="dmExpression" className="h-10 w-20 shrink-0" />
         <p className="text-sm leading-relaxed text-orange-950">
-          <strong>소수의 곱셈은 자연수의 곱셈과 똑같이 계산</strong>한 다음, 두 소수의 소수점 아래
-          자리 수를 더한 만큼 소수점을 왼쪽으로 옮겨요.
+          <strong>소수의 곱셈은 자연수의 곱셈과 똑같이 계산</strong>해요. 그다음 두 소수의 소수점
+          아래 자리 수를 더한 만큼 소수점을 왼쪽으로 옮겨요.
         </p>
       </div>
 
@@ -168,8 +178,9 @@ export const DecimalMulLab: React.FC = () => {
 
       <div className="rounded-xl border border-orange-100 bg-orange-50 p-4 text-sm text-orange-950">
         <p>
-          <strong>곱의 소수점 위치:</strong> 10, 100을 곱하면 곱의 소수점이 오른쪽으로 0의 개수만큼,
-          0.1, 0.01을 곱하면 왼쪽으로 소수점 아래 자리 수만큼 옮겨져요.
+          <strong>곱의 소수점 위치:</strong> 10, 100을 곱하면 소수점이 0의 개수만큼(한 칸, 두 칸)
+          오른쪽으로 옮겨져요. 0.1, 0.01을 곱하면 소수점 아래 자리 수만큼(한 칸, 두 칸) 왼쪽으로
+          옮겨져요.
         </p>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-bold">
           {[10, 100, 0.1, 0.01].map((m, i) => (
@@ -217,7 +228,7 @@ export const DecimalMulLab: React.FC = () => {
             <span className="whitespace-nowrap">
               {width} × {height} = {overlap}칸
             </span>
-            이므로{' '}
+            이라서{' '}
             <span className="whitespace-nowrap">
               <Fraction num={overlap} den={100} /> = {overlapFull}
             </span>

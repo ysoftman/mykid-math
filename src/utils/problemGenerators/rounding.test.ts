@@ -373,6 +373,156 @@ test('approximation problems really change the number, and ties have one answer'
   }
 });
 
+test('explanations say in short steps whether each end of a range is in', () => {
+  const ENDS = '끝에 있는 수 살펴보기';
+  const ranged = ['범위에 드는 수 찾기', '수의 범위', '범위에 드는 가장 큰 수와 작은 수'];
+  const seen = new Set<string>();
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateRoundingProblem(difficulty);
+      const life = p.subtopic === '생활 속 수의 범위' && !p.question.includes('적어도');
+      const line = p.visual?.kind === 'number-line' ? p.visual : undefined;
+      const titled = (end: string) => p.explanations.filter((e) => e.title.endsWith(end));
+      for (const e of p.explanations) {
+        // One thought at a time, said the way it is spoken
+        expect(e.content).toMatch(/요\.$/);
+        expect(e.content).not.toMatch(/이므로|하므로|으므로|포함|입니다|습니다/);
+        for (const sentence of e.content.split(/(?<=\.) /)) {
+          // A row of numbers written out, "53kg, 55kg, 54kg", is not counted as a long sentence
+          const plain = sentence.replace(/[\d.]+[^\d\s,]*(?:, [\d.]+[^\d\s,]*)+/g, 'N');
+          expect(plain.length).toBeLessThanOrEqual(60);
+        }
+        // Every sum, difference, product and quotient shown is right
+        for (const [shown, a, op, b, c] of e.content.matchAll(
+          /(?<![\d.+\-×÷] ?)(\d+(?:\.\d+)?) ([+\-×÷]) (\d+(?:\.\d+)?) = (\d+(?:\.\d+)?)/g,
+        )) {
+          const [x, y] = [Number(a), Number(b)];
+          const value = { '+': x + y, '-': x - y, '×': x * y, '÷': x / y }[op] ?? Number.NaN;
+          if (Math.abs(value - Number(c)) > 1e-9) throw new Error(`${shown} in "${e.content}"`);
+        }
+      }
+      expect(p.hint).not.toMatch(/이므로|하므로|포함/);
+
+      if (!line && !life && !ranged.includes(p.subtopic)) continue;
+      const inside = line ? visualRule(line) : rule(p.question);
+      const said = line ? titled('점 살펴보기') : titled(ENDS);
+      // One step for each dot of a line, one step for the ends of a written range
+      expect(said).toHaveLength(
+        line ? [line.range?.from, line.range?.to].filter((end) => end !== undefined).length : 1,
+      );
+      const text = said.map((e) => e.content).join(' ');
+      const claims = [
+        ...[...text.matchAll(/([\d.]+)[은는] 들어가(지 않)?[요고아]/g)].map(
+          ([, n, not]) => [Number(n), !not] as const,
+        ),
+        ...[...text.matchAll(/([\d.]+)[과와] ([\d.]+)[은는] 둘 다 들어가(지 않)?/g)].flatMap(
+          ([, a, b, not]) => [[Number(a), !not] as const, [Number(b), !not] as const],
+        ),
+      ];
+      for (const [n, isIn] of claims) {
+        if (inside(n) !== isIn) throw new Error(`${n} in "${p.question}": ${text}`);
+        seen.add(isIn ? 'in' : 'out');
+      }
+      // "2.5보다 큰 자연수는 3부터예요": an end between two natural numbers
+      const between = [...text.matchAll(/([\d.]+)보다 (큰|작은) 자연수는 (\d+)(?:부터|까지)예요/g)];
+      for (const [, end, side, first] of between) {
+        const [from, n] = [Number(end), Number(first)];
+        expect(Number.isInteger(from)).toBe(false);
+        expect(n).toBe(side === '큰' ? Math.ceil(from) : Math.floor(from));
+        expect(inside(n)).toBe(true);
+        seen.add(side);
+      }
+      // Every end of the range is spoken of
+      const ends = line
+        ? [line.range?.from?.value, line.range?.to?.value].filter((v) => v !== undefined)
+        : [...p.question.matchAll(/([\d.]+)[^\d\s]* (?:이상|이하|초과|미만)/g)].map((m) =>
+            Number(m[1]),
+          );
+      expect([...claims.map(([n]) => n), ...between.map(([, end]) => Number(end))].sort()).toEqual(
+        [...ends].sort(),
+      );
+    }
+  }
+  expect([...seen].sort()).toEqual(['in', 'out', '작은', '큰']);
+});
+
+test('approximation steps show where the number goes and which numbers come before', () => {
+  const seen = new Set<string>();
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateRoundingProblem(difficulty);
+      const text = p.explanations.map((e) => e.content).join(' ');
+      if (/^(자연수|소수) 어림하기$/.test(p.subtopic)) {
+        const [n] = numbers(p.question);
+        const answer = p.correctAnswer as number;
+        // Going up is written as a sum that starts from the number cut down: 590 + 10 = 600
+        const [, from, step, to] =
+          text.match(/올리면 ([\d.]+) \+ ([\d.]+) = ([\d.]+)이?[에예]요/) ?? [];
+        expect(from !== undefined).toBe(answer > n);
+        if (from) {
+          expect(Number(from)).toBeLessThanOrEqual(n);
+          expect(Number(from) + Number(step)).toBeGreaterThan(n);
+          expect(Number(to)).toBeCloseTo(answer, 9);
+          seen.add('up');
+        } else {
+          expect(text).toMatch(/0으로 보고 버리면/);
+          seen.add('down');
+        }
+        // The digit that decides is compared with 5 in words that fit it
+        const [, digit, how] =
+          text.match(/(\d)[은는] 5(보다 작으니까|와 같으니까|보다 크니까)/) ?? [];
+        if (p.question.includes('반올림')) {
+          expect(how).toBe(
+            Number(digit) < 5 ? '보다 작으니까' : digit === '5' ? '와 같으니까' : '보다 크니까',
+          );
+          expect(Number(digit) >= 5).toBe(answer > n);
+          seen.add(how);
+        }
+      }
+      if (p.subtopic === '어림하기 전의 수') {
+        const q = p.question;
+        const method = q.match(/반올림|올림|버림/)?.[0] ?? '';
+        const at = q.match(/(\S의 자리)에서 반올림/)?.[1];
+        const place = at ? PLACES[PLACES.indexOf(at) - 1] : (q.match(/(\S의 자리)까지/)?.[1] ?? '');
+        const target = Number(q.match(/(\d+)이 되는/)?.[1]);
+        const turns = (x: number) => byDigits(String(x).padStart(3, '0'), method, place) === target;
+        const before = naturals(turns);
+        // Every "75부터 79까지" in the steps holds only numbers that become the target
+        const spans = [...text.matchAll(/(\d+)부터 (\d+)까지/g)].map(([, a, b]) => [
+          Number(a),
+          Number(b),
+        ]);
+        expect(spans.length).toBeGreaterThanOrEqual(2);
+        for (const [a, b] of spans) {
+          for (let x = a; x <= b; x++) expect(turns(x)).toBe(true);
+        }
+        const whole = p.explanations.find((e) => e.title.endsWith('범위 정리하기'))?.content ?? '';
+        expect(numbers(whole)).toEqual([before[0], before[before.length - 1]]);
+        seen.add(method);
+      }
+      if (p.subtopic === '어림의 활용 (돈)' && p.question.includes('지폐로 바꾸려고')) {
+        // 1600원 would be cut down to the 1000 that "1000원짜리" already shows
+        expect(p.correctAnswer as number).toBeGreaterThanOrEqual(2000);
+        expect(numbers(p.question)).not.toContain(p.correctAnswer as number);
+        seen.add('bills');
+      }
+    }
+  }
+  expect([...seen].sort()).toEqual(
+    [
+      'up',
+      'down',
+      '보다 작으니까',
+      '와 같으니까',
+      '보다 크니까',
+      '올림',
+      '버림',
+      '반올림',
+      'bills',
+    ].sort(),
+  );
+});
+
 test('particles and copulas follow the number or word before them', () => {
   const pairs = { 과: '와', 을: '를', 이: '가', 은: '는', 으로: '로' } as const;
   const base = Object.fromEntries(Object.entries(pairs).map(([a, b]) => [b, a]));
@@ -471,4 +621,24 @@ test('the lab shows the range and all three approximations', async () => {
   expect(lab).toContain('3 이상 8 미만인 수');
   expect(lab).toContain('범위에 드는 자연수: 3, 4, 5, 6, 7 → 모두 5개');
   expect(lab).toContain('347에서 올림하면 350, 버림하면 340, 반올림하면 350');
+
+  // The concept card stands above the experiments, in the words the hints use
+  const text = lab
+    .replace(/<svg[\s\S]*?<\/svg>/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ');
+  expect(text.indexOf('핵심 개념')).toBeGreaterThan(0);
+  expect(text.indexOf('핵심 개념')).toBeLessThan(text.indexOf('1. 이상, 이하, 초과, 미만'));
+  expect(text).toContain(
+    '이상과 이하는 그 수도 들어가고(●), 초과와 미만은 그 수가 들어가지 않아요(○).',
+  );
+  const [, n, ...shown] =
+    text.match(/예 (\d+)을 십의 자리까지 나타내면 올림 (\d+), 버림 (\d+), 반올림 (\d+)/) ?? [];
+  expect(shown.map(Number)).toEqual(
+    (['올림', '버림', '반올림'] as const).map((method) => approximate(Number(n), 10, method)),
+  );
+  expect(text).not.toMatch(/포함|이므로|으므로|하므로/);
+  // A number that already ends in zeros stays where it is, even when raised
+  expect(text).toContain('300을 올림하여 백의 자리까지 나타내면 300이에요.');
+  expect(approximate(300, 100, '올림')).toBe(300);
 });

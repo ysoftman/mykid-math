@@ -4,6 +4,7 @@ import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa, randomInt } from '../../utils/mathHelpers';
 import { applyRule, type Rule, ruleExpr } from '../../utils/problemGenerators/patterns';
 import { GameIcon } from '../GameIcon';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const SCENES = [
@@ -29,7 +30,7 @@ const SCENES = [
     x: '자른 횟수',
     y: '도막 수',
     rule: { m: 1, c: 1 },
-    note: '한 번 자를 때마다 도막이 하나씩 늘어요. 도막 수는 언제나 자른 횟수보다 1 커요.',
+    note: '한 번 자를 때마다 도막이 하나씩 늘어요. 도막 수는 언제나 자른 횟수보다 1만큼 커요.',
   },
   {
     id: 'tri',
@@ -37,7 +38,7 @@ const SCENES = [
     x: '삼각형 수',
     y: '성냥개비 수',
     rule: { m: 2, c: 1 },
-    note: '첫 삼각형에는 3개가 들지만, 한 개는 옆 삼각형과 함께 쓰니 그다음부터는 2개씩만 늘어요.',
+    note: '삼각형이 하나 늘 때마다 성냥개비는 2개씩 늘어요. 맨 처음에 세운 1개가 더 있어서 □ × 2에 1을 더해요.',
   },
 ] as const;
 type SceneId = (typeof SCENES)[number]['id'];
@@ -167,13 +168,23 @@ export function PatternsLab() {
         </p>
       </div>
 
+      <LabConcept
+        points={[
+          '한 양이 변할 때 다른 양도 규칙에 따라 변하는 관계를 대응 관계라고 해요.',
+          '표에서 위아래로 짝 지어진 두 수를 비교하면 규칙을 찾을 수 있어요.',
+          '두 양을 □와 △로 놓으면 대응 관계를 식으로 짧게 쓸 수 있어요.',
+        ]}
+        example={`${scene.x} 1, 2, 3 → ${scene.y} ${[1, 2, 3]
+          .map((n) => applyRule(scene.rule, n))
+          .join(', ')}: △ = ${ruleExpr(scene.rule, '□')}`}
+      />
       <LabGuide />
 
       <div className="flex items-start gap-3 rounded-xl border border-teal-100 bg-teal-50 p-4">
         <GameIcon name="ptRule" className="h-10 w-20 shrink-0" />
         <p className="text-sm leading-relaxed text-teal-950">
-          한 양이 변할 때 다른 양이 <strong>일정한 규칙으로 따라 변하는 관계</strong>를 대응
-          관계라고 해요. 두 양을 □와 △로 놓으면 대응 관계를 식으로 짧게 나타낼 수 있어요.
+          상황을 하나 고르고 □를 움직여 보세요. 그림과 표에서{' '}
+          <strong>△가 어떤 규칙으로 따라 변하는지</strong> 찾아봐요.
         </p>
       </div>
 
@@ -197,7 +208,7 @@ export function PatternsLab() {
 
       <div className="space-y-4 rounded-2xl bg-slate-900 p-4 text-white sm:p-6">
         <label className="mx-auto block max-w-sm text-center text-sm font-bold text-slate-200 tablet:max-w-lg">
-          □ = {scene.x}: {x}
+          {scene.x} □ = {x}
           <input
             type="range"
             min="1"
@@ -325,8 +336,8 @@ export function PatternsLab() {
               {guess === secret
                 ? `맞았어요! 이 상자는 △ = ${ruleExpr(boxRule, '□')} 규칙으로 수를 바꿔요.`
                 : counter
-                  ? `다시 생각해 봐요. ${josa(counter, '을')} 넣으면 ${ruleExpr(guessed, counter)} = ${applyRule(guessed, counter)}인데, 상자에서는 ${josa(applyRule(boxRule, counter), '이')} 나왔어요.`
-                  : '아직은 알 수 없어요. 다른 수도 넣어서 확인해 봐요.'}
+                  ? `다시 생각해 봐요. 이 식대로라면 ${josa(counter, '을')} 넣을 때 ${ruleExpr(guessed, counter)} = ${applyRule(guessed, counter)}인데, 상자에서는 ${josa(applyRule(boxRule, counter), '이')} 나왔어요.`
+                  : '지금까지 넣은 수만으로는 알 수 없어요. 다른 수도 넣어서 확인해 봐요.'}
             </p>
             {guess === secret && (
               <button

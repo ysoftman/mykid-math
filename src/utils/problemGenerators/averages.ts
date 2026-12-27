@@ -1,5 +1,14 @@
 import type { Difficulty, Problem } from '../../types/math';
-import { copula, josa, pickOne, randomInt, shuffle } from '../mathHelpers';
+import {
+  because,
+  copula,
+  josa,
+  pickOne,
+  randomInt,
+  type Step,
+  shuffle,
+  steps,
+} from '../mathHelpers';
 import { KID_CALL } from '../profile';
 
 const DAYS = ['월요일', '화요일', '수요일', '목요일', '금요일'];
@@ -52,43 +61,77 @@ function valuesWithMean(n: number, mean: number): number[] {
   }
 }
 
-// Picking the kind first keeps 0, 1/2 and 1 equally likely
+// Picking the kind first keeps 0, 1/2 and 1 equally likely.
+// why is the reason a solution gives for that event, in words a child would use.
 const CHANCES = [
   {
     word: '불가능하다',
-    reason: '어떤 경우에도 일어날 수 없는 일',
     num: 0,
     den: 1,
     events: [
-      '1부터 6까지 적힌 주사위를 한 번 굴릴 때 7이 나올',
-      '빨간 구슬만 5개 든 주머니에서 파란 구슬을 꺼낼',
-      '전부 파란색으로 칠한 회전판에서 화살이 빨간색에 멈출',
-      '흰 바둑돌만 들어 있는 통에서 검은 바둑돌을 꺼낼',
+      { text: '1부터 6까지 적힌 주사위를 한 번 굴릴 때 7이 나올', why: '주사위에는 7이 없어요.' },
+      {
+        text: '빨간 구슬만 5개 든 주머니에서 파란 구슬을 꺼낼',
+        why: '주머니에 파란 구슬이 없어요.',
+      },
+      {
+        text: '전부 파란색으로 칠한 회전판에서 화살이 빨간색에 멈출',
+        why: '회전판에 빨간색 칸이 없어요.',
+      },
+      {
+        text: '흰 바둑돌만 들어 있는 통에서 검은 바둑돌을 꺼낼',
+        why: '통에 검은 바둑돌이 없어요.',
+      },
     ],
   },
   {
     word: '반반이다',
-    reason: '전체 경우 중 절반에서 일어나는 일',
     num: 1,
     den: 2,
     events: [
-      '동전을 한 번 던질 때 그림 면이 나올',
-      '주사위를 한 번 굴릴 때 짝수가 나올',
-      '주사위를 한 번 굴릴 때 3 이하의 수가 나올',
-      '빨간 구슬 3개와 파란 구슬 3개가 든 주머니에서 빨간 구슬을 꺼낼',
-      '똑같은 크기의 4칸 중 2칸이 노란색인 회전판에서 화살이 노란색에 멈출',
+      {
+        text: '동전을 한 번 던질 때 그림 면이 나올',
+        why: '그림 면과 숫자 면, 둘 중 하나가 나와요.',
+      },
+      {
+        text: '주사위를 한 번 굴릴 때 짝수가 나올',
+        why: '주사위의 수 6개 중 짝수는 2, 4, 6으로 3개, 절반이에요.',
+      },
+      {
+        text: '주사위를 한 번 굴릴 때 3 이하의 수가 나올',
+        why: '주사위의 수 6개 중 3 이하는 1, 2, 3으로 3개, 절반이에요.',
+      },
+      {
+        text: '빨간 구슬 3개와 파란 구슬 3개가 든 주머니에서 빨간 구슬을 꺼낼',
+        why: '구슬 6개 중 빨간 구슬이 3개, 절반이에요.',
+      },
+      {
+        text: '똑같은 크기의 4칸 중 2칸이 노란색인 회전판에서 화살이 노란색에 멈출',
+        why: '4칸 중 2칸이 노란색, 절반이에요.',
+      },
     ],
   },
   {
     word: '확실하다',
-    reason: '어떤 경우에도 반드시 일어나는 일',
     num: 1,
     den: 1,
     events: [
-      '빨간 구슬만 5개 든 주머니에서 빨간 구슬을 꺼낼',
-      '1부터 6까지 적힌 주사위를 굴릴 때 6 이하의 수가 나올',
-      '전부 파란색으로 칠한 회전판에서 화살이 파란색에 멈출',
-      '흰 바둑돌만 들어 있는 통에서 흰 바둑돌을 꺼낼',
+      {
+        text: '빨간 구슬만 5개 든 주머니에서 빨간 구슬을 꺼낼',
+        why: '주머니에 빨간 구슬만 있어요.',
+      },
+      {
+        text: '1부터 6까지 적힌 주사위를 한 번 굴릴 때 6 이하의 수가 나올',
+        why: '주사위의 수는 모두 6 이하예요.',
+      },
+      {
+        text: '전부 파란색으로 칠한 회전판에서 화살이 파란색에 멈출',
+        why: '회전판이 모두 파란색이에요.',
+      },
+      {
+        text: '흰 바둑돌만 들어 있는 통에서 흰 바둑돌을 꺼낼',
+        why: '통에 흰 바둑돌만 있어요.',
+      },
     ],
   },
 ];
@@ -98,19 +141,43 @@ const LIKELY_CHANCES = [
   {
     word: '~아닐 것 같다',
     events: [
-      '주사위를 한 번 굴릴 때 1이 나올',
-      '빨간 구슬 1개와 파란 구슬 5개가 든 주머니에서 빨간 구슬을 꺼낼',
-      '똑같은 크기의 4칸 중 1칸이 노란색인 회전판에서 화살이 노란색에 멈출',
-      '1부터 10까지 적힌 카드 중 한 장을 뽑을 때 10이 나올',
+      {
+        text: '주사위를 한 번 굴릴 때 1이 나올',
+        why: '주사위의 수 6개 중 1은 하나뿐이라 절반보다 적어요.',
+      },
+      {
+        text: '빨간 구슬 1개와 파란 구슬 5개가 든 주머니에서 빨간 구슬을 꺼낼',
+        why: '구슬 6개 중 빨간 구슬은 1개뿐이라 절반보다 적어요.',
+      },
+      {
+        text: '똑같은 크기의 4칸 중 1칸이 노란색인 회전판에서 화살이 노란색에 멈출',
+        why: '4칸 중 노란색은 1칸뿐이라 절반보다 적어요.',
+      },
+      {
+        text: '1부터 10까지 적힌 카드 중 한 장을 뽑을 때 10이 나올',
+        why: '카드 10장 중 10은 한 장뿐이라 절반보다 적어요.',
+      },
     ],
   },
   {
     word: '~일 것 같다',
     events: [
-      '주사위를 한 번 굴릴 때 5 이하의 수가 나올',
-      '빨간 구슬 5개와 파란 구슬 1개가 든 주머니에서 빨간 구슬을 꺼낼',
-      '똑같은 크기의 4칸 중 3칸이 노란색인 회전판에서 화살이 노란색에 멈출',
-      '1부터 10까지 적힌 카드 중 한 장을 뽑을 때 9 이하의 수가 나올',
+      {
+        text: '주사위를 한 번 굴릴 때 5 이하의 수가 나올',
+        why: '주사위의 수 6개 중 5 이하는 5개라서 절반보다 많아요.',
+      },
+      {
+        text: '빨간 구슬 5개와 파란 구슬 1개가 든 주머니에서 빨간 구슬을 꺼낼',
+        why: '구슬 6개 중 빨간 구슬이 5개라서 절반보다 많아요.',
+      },
+      {
+        text: '똑같은 크기의 4칸 중 3칸이 노란색인 회전판에서 화살이 노란색에 멈출',
+        why: '4칸 중 노란색이 3칸이라서 절반보다 많아요.',
+      },
+      {
+        text: '1부터 10까지 적힌 카드 중 한 장을 뽑을 때 9 이하의 수가 나올',
+        why: '카드 10장 중 9 이하는 9장이라서 절반보다 많아요.',
+      },
     ],
   },
 ];
@@ -171,11 +238,13 @@ const CHANCE_TYPES: Record<Difficulty, string[]> = {
 // One choice per line; MathText turns each "\n" into a line break
 const choiceLines = (lines: string[]) => lines.map((l, i) => `${'①②③'[i]} ${l}`).join('\n');
 
+// all is what the total counts, as in "전체 칸 수"
 const DEVICES = [
   {
     name: '회전판',
     topic: '회전판은',
     unit: '칸',
+    all: '칸',
     red: '빨간색',
     blue: '파란색',
     same: (total: number) => `똑같은 크기의 ${total}칸으로 나눈 회전판이`,
@@ -188,6 +257,7 @@ const DEVICES = [
     name: '주머니',
     topic: '주머니는',
     unit: '개',
+    all: '구슬',
     red: '빨간 구슬',
     blue: '파란 구슬',
     same: (total: number) => `구슬이 ${total}개씩 들어 있는 주머니가`,
@@ -315,17 +385,22 @@ const NUMBERS = ['1번', '2번', '3번'];
 
 const ORDINALS = ['첫', '두', '세', '네'];
 
-// "1번은 절반인 5개보다 많고, 2번은 딱 절반이고, 3번은 절반인 4개보다 적어요"
-function besideHalf(names: string[], items: { total: number; part: number }[], unit: string) {
+// One line per choice: "1번: 8개의 절반은 4개, 빨간 구슬은 3개라서 절반보다 적어요."
+// what is the thing counted with its topic particle, such as "빨간 구슬은"
+function besideHalf(
+  names: string[],
+  items: { total: number; part: number }[],
+  unit: string,
+  what: string,
+) {
   return items
     .map(({ total, part }, i) => {
-      const last = i === items.length - 1;
       const half = total / 2;
-      if (part === half) return `${josa(names[i], '은')} 딱 절반${last ? '이에요' : '이고'}`;
-      const [and, end] = part > half ? ['많고', '많아요'] : ['적고', '적어요'];
-      return `${josa(names[i], '은')} 절반인 ${half}${unit}보다 ${last ? end : and}`;
+      const result =
+        part === half ? '딱 절반이에요' : `절반보다 ${part > half ? '많아요' : '적어요'}`;
+      return `${names[i]}: ${total}${unit}의 절반은 ${half}${unit}, ${what} ${because(`${part}${unit}`)} ${result}.`;
     })
-    .join(', ');
+    .join('\n');
 }
 
 function chanceCompare(difficulty: Difficulty): Draft {
@@ -342,21 +417,26 @@ function chanceCompare(difficulty: Difficulty): Draft {
       items.map(({ total, part }) => part / total),
       most,
     );
+    // A bag only tells its two colors, so its total has to be added up first
+    const bag = device.name === '주머니';
     return {
       ...base,
       question: `${device.mixed} 세 개 있습니다. ${ask(device.red)}\n${choiceLines(items.map(({ total, part }) => device.part(total, part)))}`,
       hint: `전체 수가 서로 다르니 ${device.red}의 수만 보면 안 돼요. ${device.red}이 전체의 절반보다 많은지 적은지 살펴보세요.`,
       correctAnswer: answer + 1,
-      explanations: [
-        {
-          title: '1단계: 전체의 절반과 비교하기',
-          content: `${device.red}의 수를 보면 ${besideHalf(NUMBERS, items, device.unit)}.`,
-        },
-        {
-          title: '2단계: 가능성 비교하기',
-          content: `절반보다 많으면 가능성이 반반보다 높고, 절반보다 적으면 반반보다 낮아요. 그래서 가능성이 가장 ${size} 것은 ${answer + 1}번이에요.`,
-        },
-      ],
+      explanations: steps(
+        bag && [
+          `전체 ${device.all} 수 구하기`,
+          `${device.red}과 ${device.blue}의 수를 더해요.\n${items
+            .map(({ total, part }, i) => `${i + 1}번: ${part} + ${total - part} = ${total}개`)
+            .join('\n')}`,
+        ],
+        ['전체의 절반과 비교하기', besideHalf(NUMBERS, items, device.unit, josa(device.red, '은'))],
+        [
+          '가능성 비교하기',
+          `절반보다 많으면 가능성이 반반보다 높고, 적으면 반반보다 낮아요.\n그래서 가능성이 가장 ${size} 것은 ${answer + 1}번이에요.`,
+        ],
+      ),
     };
   }
 
@@ -367,30 +447,32 @@ function chanceCompare(difficulty: Difficulty): Draft {
   const color = easy ? device.red : device.blue;
   const counts = easy ? reds : reds.map((r) => total - r);
   const answer = extreme(counts, most);
-  const result = `전체 수가 같으므로 ${color}이 가장 ${amount} ${answer + 1}번이 가능성이 가장 ${end}.`;
+  const compare: Step = [
+    '가능성 비교하기',
+    `전체 ${device.all} 수가 같으면 ${color}이 많을수록 가능성이 높아요.\n${color}이 가장 ${amount} ${answer + 1}번이 가능성이 가장 ${end}.`,
+  ];
   return {
     ...base,
     question: `${device.same(total)} 세 개 있습니다. ${easy ? '' : device.rest}${ask(color)}\n${choiceLines(reds.map((r) => `${device.red}이 ${r}${device.unit}인 ${device.name}`))}`,
     hint: easy
-      ? `전체 수가 모두 같으니 ${color}의 수를 비교해 보세요.`
+      ? `전체 ${device.all} 수가 모두 같아요. ${color}의 수를 비교해 보세요.`
       : `먼저 전체에서 ${device.red}의 수를 빼서 ${color}의 수를 구해 보세요.`,
     correctAnswer: answer + 1,
     explanations: easy
-      ? [
-          {
-            title: `${device.red}의 수 비교하기`,
-            content: `${device.red}은 ${reds.map((r, i) => `${i + 1}번이 ${r}${device.unit}`).join(', ')} 있어요. ${result}`,
-          },
-        ]
-      : [
-          {
-            title: `1단계: ${color}의 수 구하기`,
-            content: reds
-              .map((r, i) => `${i + 1}번은 ${total} - ${r} = ${total - r}${device.unit}`)
-              .join(', '),
-          },
-          { title: `2단계: ${color}의 수 비교하기`, content: result },
-        ],
+      ? steps(
+          [
+            `${device.red}의 수 살펴보기`,
+            `${josa(device.red, '은')} ${reds.map((r, i) => `${i + 1}번 ${r}${device.unit}`).join(', ')}${copula(device.unit)}.`,
+          ],
+          compare,
+        )
+      : steps(
+          [
+            `${color}의 수 구하기`,
+            `전체에서 ${device.red}의 수를 빼요.\n${reds.map((r, i) => `${i + 1}번: ${total} - ${r} = ${total - r}${device.unit}`).join('\n')}`,
+          ],
+          compare,
+        ),
   };
 }
 
@@ -407,7 +489,9 @@ function chanceRank(difficulty: Difficulty): Draft {
   const sorted = [...items].sort((a, b) => (most ? b.count - a.count : a.count - b.count));
   const target = pickOne(items);
   const place = sorted.indexOf(target) + 1;
-  const size = most ? '높은' : '낮은';
+  const [size, amount, less, end] = most
+    ? ['높은', '많은', '많을수록', '높아요']
+    : ['낮은', '적은', '적을수록', '낮아요'];
   const line = sorted.map((s) => `${s.name}(${s.count}${device.unit})`).join(', ');
 
   return {
@@ -418,26 +502,20 @@ function chanceRank(difficulty: Difficulty): Draft {
       ? `전체 수가 같을 때 ${device.red}이 많을수록 ${color}은 적어져요. ${color}의 수를 먼저 구해 보세요.`
       : `전체 수가 같으니 ${color}이 많을수록 가능성이 높아요. ${color}의 수를 순서대로 놓아 보세요.`,
     correctAnswer: place,
-    explanations: [
-      ...(hard
-        ? [
-            {
-              title: `1단계: ${color}의 수 구하기`,
-              content: items
-                .map((s) => `${s.name}: ${total} - ${s.red} = ${s.count}${device.unit}`)
-                .join(', '),
-            },
-          ]
-        : []),
-      {
-        title: `${hard ? 2 : 1}단계: ${color}이 ${most ? '많은' : '적은'} 순서대로 놓기`,
-        content: line,
-      },
-      {
-        title: `${hard ? 3 : 2}단계: 순서 찾기`,
-        content: `가능성이 ${size} 순서대로 놓으면 ${target.name.split(' ')[0]} ${device.topic} ${ORDINALS[place - 1]} 번째(${place})예요.`,
-      },
-    ],
+    explanations: steps(
+      hard && [
+        `${color}의 수 구하기`,
+        `전체에서 ${device.red}의 수를 빼요.\n${items.map((s) => `${s.name}: ${total} - ${s.red} = ${s.count}${device.unit}`).join('\n')}`,
+      ],
+      [
+        `${color}이 ${amount} 순서대로 놓기`,
+        `전체 ${device.all} 수가 같으면 ${color}이 ${less} 가능성이 ${end}.\n${line}`,
+      ],
+      [
+        '순서 찾기',
+        `가능성이 ${size} 순서대로 놓으면 ${target.name.split(' ')[0]} ${device.topic} ${ORDINALS[place - 1]} 번째(${place})예요.`,
+      ],
+    ),
   };
 }
 
@@ -458,13 +536,14 @@ function chanceEqual(difficulty: Difficulty): Draft {
       question: `${box}에 ${many} ${a}개, ${few} ${b}개, ${other} ${c}개가 들어 있습니다. 한 개를 꺼낼 때 ${many}을 꺼낼 가능성이 '반반이다'가 되려면 ${few}을 몇 개 더 넣어야 하나요?`,
       hint: `반반이 되려면 ${many}의 수와 나머지를 모두 더한 수가 같아야 해요.`,
       correctAnswer: add,
-      explanations: [
-        { title: `1단계: ${many}이 아닌 것의 수 구하기`, content: `${b} + ${c} = ${b + c}개` },
-        {
-          title: `2단계: ${many}의 수와 같아지게 하기`,
-          content: `${a} - ${b + c} = ${add}이므로 ${few}을 ${add}개 더 넣으면 반반(1/2)이 돼요.`,
-        },
-      ],
+      explanations: steps(
+        [`'반반이다'의 뜻 생각하기`, `반반이 되려면 ${many}과 나머지의 수가 같아야 해요.`],
+        [`${many}이 아닌 것의 수 구하기`, `${few}과 ${other}을 더해요.\n${b} + ${c} = ${b + c}개`],
+        [
+          '더 넣을 개수 구하기',
+          `나머지가 ${many}처럼 ${a}개가 되어야 해요.\n${a} - ${b + c} = ${because(add)} ${few}을 ${add}개 더 넣어야 해요.`,
+        ],
+      ),
     };
   }
 
@@ -480,17 +559,20 @@ function chanceEqual(difficulty: Difficulty): Draft {
       question: `${box}에 ${many} ${half + move}개와 ${few} ${half - move}개가 들어 있습니다. 한 개를 꺼낼 때 ${many}을 꺼낼 가능성이 '반반이다'가 되려면 ${many} 몇 개를 ${josa(few, '으로')} 바꾸어 넣어야 하나요?`,
       hint: '바꾸어 넣으면 전체 수는 그대로예요. 전체의 절반이 몇 개인지 먼저 구해 보세요.',
       correctAnswer: move,
-      explanations: [
-        {
-          title: '1단계: 전체의 수 구하기',
-          content: `${half + move} + ${half - move} = ${total}개`,
-        },
-        { title: '2단계: 전체의 절반 구하기', content: `${total} ÷ 2 = ${half}개` },
-        {
-          title: '3단계: 바꿀 개수 구하기',
-          content: `${half + move} - ${half} = ${move}이므로 ${many} ${move}개를 ${josa(few, '으로')} 바꾸어 넣으면 두 가지가 ${half}개씩으로 같아져요.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '전체의 수 구하기',
+          `바꾸어 넣어도 전체 수는 그대로예요.\n${half + move} + ${half - move} = ${total}개`,
+        ],
+        [
+          '전체의 절반 구하기',
+          `반반이 되려면 ${many}이 전체의 절반이어야 해요.\n${total} ÷ 2 = ${half}개`,
+        ],
+        [
+          '바꿀 개수 구하기',
+          `${many}이 ${half}개가 되도록 줄여요.\n${half + move} - ${half} = ${because(move)} ${move}개를 ${josa(few, '으로')} 바꾸어 넣어야 해요.`,
+        ],
+      ),
     };
   }
 
@@ -508,12 +590,13 @@ function chanceEqual(difficulty: Difficulty): Draft {
       question: `${box}에 ${many} ${a}개와 ${few} ${b}개가 들어 있습니다. 한 개를 꺼낼 때 ${many}을 꺼낼 가능성과 ${few}을 꺼낼 가능성이 같아지려면 ${few}을 몇 개 더 넣어야 하나요?`,
       hint: '두 가지의 수가 같으면 꺼낼 가능성도 같아요.',
       correctAnswer: add,
-      explanations: [
-        {
-          title: '두 가지의 수를 같게 하기',
-          content: `${a} - ${b} = ${add}이므로 ${few}을 ${add}개 더 넣으면 두 가지가 ${a}개씩으로 같아져요.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '가능성이 같아지는 때 생각하기',
+          `두 가지의 수가 같으면 꺼낼 가능성도 같아요.\n${few}도 ${many}처럼 ${a}개가 되어야 해요.`,
+        ],
+        ['더 넣을 개수 구하기', `${a} - ${b} = ${because(add)} ${few}을 ${add}개 더 넣어야 해요.`],
+      ),
     };
   }
 
@@ -524,16 +607,16 @@ function chanceEqual(difficulty: Difficulty): Draft {
     question: `가 ${box}에는 ${many} ${same}개와 ${few} ${same}개가, 나 ${box}에는 ${many} ${a}개와 ${few} ${b}개가 들어 있습니다. 두 ${box}에서 ${many}을 꺼낼 가능성이 같아지려면 나 ${box}에 ${few}을 몇 개 더 넣어야 하나요?`,
     hint: `가 ${box}에서 ${many}을 꺼낼 가능성을 먼저 말로 나타내 보세요.`,
     correctAnswer: add,
-    explanations: [
-      {
-        title: `1단계: 가 ${box}의 가능성`,
-        content: `두 가지가 ${same}개씩으로 같으므로 ${many}을 꺼낼 가능성은 '반반이다'예요.`,
-      },
-      {
-        title: `2단계: 나 ${box}도 반반이 되게 하기`,
-        content: `두 가지의 수가 같아야 하므로 ${a} - ${b} = ${add}, ${few}을 ${add}개 더 넣어야 해요.`,
-      },
-    ],
+    explanations: steps(
+      [
+        `가 ${box}의 가능성`,
+        `가 ${box}에는 두 가지가 ${same}개씩 똑같이 들어 있어요.\n그래서 ${many}을 꺼낼 가능성은 '반반이다'예요.`,
+      ],
+      [
+        `나 ${box}도 반반이 되게 하기`,
+        `나 ${box}도 두 가지의 수가 같아야 해요.\n${a} - ${b} = ${because(add)} ${few}을 ${add}개 더 넣어야 해요.`,
+      ],
+    ),
   };
 }
 
@@ -556,13 +639,16 @@ function chanceFair(difficulty: Difficulty): Draft {
       question: `똑같은 크기의 ${total}칸으로 나눈 회전판에 ${parts.join(', ')}이 칠해져 있습니다. ${KID_CALL}와 친구 두 명이 색을 하나씩 골라 화살이 자기 색에 멈추면 이깁니다. 세 명이 이길 가능성이 모두 같은 공정한 놀이가 되려면 ${many} 몇 칸을 ${few}으로 바꾸어 칠해야 하나요?`,
       hint: '세 가지 색의 칸 수가 모두 같아야 공정해요. 한 가지 색이 몇 칸이어야 하는지 먼저 구해 보세요.',
       correctAnswer: move,
-      explanations: [
-        { title: '1단계: 한 가지 색의 칸 수 구하기', content: `${total} ÷ 3 = ${share}칸` },
-        {
-          title: '2단계: 바꾸어 칠할 칸 수 구하기',
-          content: `${share + move} - ${share} = ${move}이므로 ${many} ${move}칸을 ${few}으로 바꾸어 칠하면 세 가지 색이 모두 ${share}칸이 돼요.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '한 가지 색의 칸 수 구하기',
+          `공정하려면 세 가지 색의 칸 수가 모두 같아야 해요.\n${total} ÷ 3 = ${share}칸`,
+        ],
+        [
+          '바꾸어 칠할 칸 수 구하기',
+          `${many}은 ${share}칸보다 ${share + move} - ${share} = ${move}칸 많아요.\n${many} ${move}칸을 ${few}으로 바꾸면 모두 ${share}칸이 돼요.`,
+        ],
+      ),
     };
   }
 
@@ -578,12 +664,13 @@ function chanceFair(difficulty: Difficulty): Draft {
     question: `똑같은 크기의 ${total}칸으로 나눈 회전판을 ${colors.join(', ')}으로 모두 칠하려고 합니다. ${word} 명이 색을 하나씩 골라 화살이 자기 색에 멈추면 이깁니다. ${word} 명이 이길 가능성이 모두 같은 공정한 놀이가 되려면 ${color}은 몇 칸을 칠해야 하나요?`,
     hint: '이길 가능성이 모두 같으려면 색마다 칸 수가 같아야 해요.',
     correctAnswer: share,
-    explanations: [
-      {
-        title: '칸 수를 똑같이 나누기',
-        content: `${total} ÷ ${people} = ${share}이므로 ${color}은 ${share}칸을 칠해야 해요.`,
-      },
-    ],
+    explanations: steps(
+      ['공정한 놀이의 뜻 생각하기', `공정하려면 ${word} 가지 색의 칸 수가 모두 같아야 해요.`],
+      [
+        '칸 수를 똑같이 나누기',
+        `${total} ÷ ${people} = ${because(share)} ${color}은 ${share}칸을 칠해야 해요.`,
+      ],
+    ),
   };
 }
 
@@ -605,12 +692,13 @@ function chancePredict(difficulty: Difficulty): Draft {
       question: `${record.data(list, total)} 이 자료를 보고 ${record.next} 가능성이 가장 ${size} 예상할 수 있는 ${record.thing} 몇 번인가요?\n${choiceLines(choices)}`,
       hint: '지금까지 많이 일어난 일일수록 다음에도 일어날 가능성이 높다고 예상할 수 있어요.',
       correctAnswer: answer,
-      explanations: [
-        {
-          title: '자료의 수 비교하기',
-          content: `${list} 중에서 가장 ${amount} 것은 '${target}'${copula(target)}. 실제로는 다를 수도 있지만 자료를 보면 ${answer}번의 가능성이 가장 ${size} 예상할 수 있어요.`,
-        },
-      ],
+      explanations: steps(
+        ['자료의 수 비교하기', `${list} 중에서\n가장 ${amount} 것은 '${target}'${copula(target)}.`],
+        [
+          '가능성 예상하기',
+          `${most ? '많이' : '적게'} 일어난 일일수록 다음에 일어날 가능성도 ${most ? '높다고' : '낮다고'} 예상해요.\n실제로는 다를 수도 있지만, 자료를 보면 답은 ${answer}번이에요.`,
+        ],
+      ),
     };
   }
 
@@ -629,16 +717,13 @@ function chancePredict(difficulty: Difficulty): Draft {
       question: `${intro}\n${choiceLines(items.map(({ total, part }, i) => `${names[i]}: ${total}번 중 ${part}번 ${record.hit}`))}`,
       hint: `던지거나 쏜 횟수가 서로 다르니 ${record.hit}한 횟수가 전체의 절반보다 많은지 적은지 살펴보세요.`,
       correctAnswer: answer + 1,
-      explanations: [
-        {
-          title: '1단계: 전체의 절반과 비교하기',
-          content: `${record.hit}한 횟수를 보면 ${besideHalf(names, items, '번')}.`,
-        },
-        {
-          title: '2단계: 가능성 예상하기',
-          content: `절반보다 많으면 가능성이 반반보다 높고, 절반보다 적으면 반반보다 낮다고 예상할 수 있어요. 그래서 가능성이 가장 ${size} 예상할 수 있는 것은 ${names[answer]}이므로 답은 ${answer + 1}번이에요.`,
-        },
-      ],
+      explanations: steps(
+        ['전체의 절반과 비교하기', besideHalf(names, items, '번', josa(record.hit, '은'))],
+        [
+          '가능성 예상하기',
+          `절반보다 많으면 가능성이 반반보다 높고, 적으면 반반보다 낮다고 예상해요.\n가능성이 가장 ${size} 예상할 수 있는 선수는 ${names[answer]}, 답은 ${answer + 1}번이에요.`,
+        ],
+      ),
     };
   }
 
@@ -651,16 +736,20 @@ function chancePredict(difficulty: Difficulty): Draft {
     question: `${intro}\n${choiceLines(hits.map((h, i) => `${names[i]}: 10번 중 ${i === odd ? `${10 - h}번 ${record.miss}` : `${h}번 ${record.hit}`}`))}`,
     hint: `한 선수는 ${record.missed} 횟수가 적혀 있어요. ${record.hit}한 횟수로 바꾸어 비교해 보세요.`,
     correctAnswer: answer + 1,
-    explanations: [
-      {
-        title: `1단계: ${record.hit}한 횟수로 바꾸기`,
-        content: `${names[odd]}가 ${record.hit}한 횟수는 10 - ${10 - hits[odd]} = ${hits[odd]}번이에요.`,
-      },
-      {
-        title: '2단계: 가능성 예상하기',
-        content: `${record.hit}한 횟수는 ${hits.map((h, i) => `${names[i]} ${h}번`).join(', ')}이에요. 그래서 가능성이 가장 ${size} 예상할 수 있는 것은 ${names[answer]}이므로 답은 ${answer + 1}번이에요.`,
-      },
-    ],
+    explanations: steps(
+      [
+        `${record.hit}한 횟수로 바꾸기`,
+        `${names[odd]}는 ${record.missed} 횟수만 적혀 있어요.\n${record.hit}한 횟수는 10 - ${10 - hits[odd]} = ${hits[odd]}번이에요.`,
+      ],
+      [
+        `${record.hit}한 횟수 비교하기`,
+        `${hits.map((h, i) => `${names[i]} ${h}번`).join(', ')}이에요.\n모두 10번씩이라 ${record.hit}한 횟수가 많을수록 가능성이 높다고 예상해요.`,
+      ],
+      [
+        '가능성 예상하기',
+        `가능성이 가장 ${size} 예상할 수 있는 선수는 ${names[answer]}, 답은 ${answer + 1}번이에요.`,
+      ],
+    ),
   };
 }
 
@@ -684,22 +773,22 @@ function chanceDecide(difficulty: Difficulty): Draft {
     question: `${intro} ${ask} 몇 번인가요?\n${choiceLines(lines)}`,
     hint: `${event} 가능성이 높아야 좋은지 낮아야 좋은지 먼저 생각해 보세요.${hard ? ' 전체 수가 서로 다르니 전체의 절반과 비교해 보세요.' : ''}`,
     correctAnswer: answer + 1,
-    explanations: [
-      {
-        title: '1단계: 어떤 가능성이 필요한지 생각하기',
-        content: `${event} 가능성이 ${good ? '높을수록' : '낮을수록'} 알맞아요.`,
-      },
-      {
-        title: '2단계: 가능성 비교하기',
-        content: hard
-          ? `${amount}를 보면 ${besideHalf(names, items, unit)}.`
-          : `전체 수가 모두 같으므로 ${amount}를 그대로 비교하면 ${items.map(({ part }, i) => `${josa(names[i], '은')} ${part}${unit}`).join(', ')}${copula(unit)}.`,
-      },
-      {
-        title: '3단계: 판단하기',
-        content: `${event} 가능성이 가장 ${good ? '높다고' : '낮다고'} 예상할 수 있는 것은 ${names[answer]}이므로 답은 ${answer + 1}번이에요.`,
-      },
-    ],
+    explanations: steps(
+      [
+        '어떤 가능성이 필요한지 생각하기',
+        `${event} 가능성이 ${good ? '높을수록' : '낮을수록'} 알맞아요.`,
+      ],
+      [
+        '가능성 비교하기',
+        hard
+          ? besideHalf(names, items, unit, josa(count, '은'))
+          : `전체 수가 모두 같으니 ${amount}를 그대로 비교해요.\n${items.map(({ part }, i) => `${names[i]} ${part}${unit}`).join(', ')}`,
+      ],
+      [
+        '판단하기',
+        `${event} 가능성이 가장 ${good ? '높다고' : '낮다고'} 예상할 수 있는 것은 ${names[answer]}${copula(names[answer])}.\n그래서 답은 ${answer + 1}번이에요.`,
+      ],
+    ),
   };
 }
 
@@ -738,10 +827,13 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
     }));
     const [first, second] = groups;
     const high = first.mean === highMean ? first : second;
-    const meanStep = (g: (typeof groups)[number], step: number) => ({
-      title: `${step}단계: ${g.name} 모둠의 평균`,
-      content: `${g.values.join(' + ')} = ${g.mean * g.size}, ${g.mean * g.size} ÷ ${g.size} = ${g.mean}`,
-    });
+    const meanStep = (g: (typeof groups)[number]): Step => {
+      const sum = g.mean * g.size;
+      return [
+        `${g.name} 모둠의 평균`,
+        `${josa(record.measure, '을')} 모두 더하면 ${g.values.join(' + ')} = ${sum}${copula(sum)}.\n${g.size}명으로 나누면 ${sum} ÷ ${g.size} = ${g.mean}, 평균은 ${g.mean}${record.unit}${copula(record.unit)}.`,
+      ];
+    };
 
     return {
       id,
@@ -752,19 +844,19 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
       hint: `인원수가 다르면 합계가 아니라 평균으로 비교해야 해요. 모둠마다 (${record.measure}의 합) ÷ (인원수)를 구해 보세요.`,
       answerType: 'number',
       correctAnswer: askGap ? gap : highMean,
-      explanations: [
-        meanStep(first, 1),
-        meanStep(second, 2),
+      explanations: steps(
+        meanStep(first),
+        meanStep(second),
         askGap
-          ? {
-              title: '3단계: 평균의 차 구하기',
-              content: `${highMean} - ${lowMean} = ${gap}이므로 두 모둠의 평균은 ${gap}${record.unit} 차이가 나요.`,
-            }
-          : {
-              title: '3단계: 평균 비교하기',
-              content: `${highMean} > ${lowMean}이므로 평균이 더 높은 모둠은 ${high.name} 모둠이고, 그 평균은 ${highMean}${record.unit}${copula(record.unit)}.`,
-            },
-      ],
+          ? [
+              '평균의 차 구하기',
+              `높은 평균에서 낮은 평균을 빼요.\n${highMean} - ${lowMean} = ${because(gap)} 두 모둠의 평균은 ${gap}${record.unit} 차이가 나요.`,
+            ]
+          : [
+              '평균 비교하기',
+              `${highMean} > ${because(lowMean)} 평균이 더 높은 모둠은 ${high.name} 모둠이에요.\n${high.name} 모둠의 평균은 ${highMean}${record.unit}${copula(record.unit)}.`,
+            ],
+      ),
     };
   }
 
@@ -786,16 +878,16 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
       hint: '먼저 평균을 구한 다음, 평균과 하나씩 비교해 보세요. 평균과 같은 값은 평균보다 높은 것이 아니에요.',
       answerType: 'number',
       correctAnswer: above.length,
-      explanations: [
-        {
-          title: '1단계: 평균 구하기',
-          content: `${values.join(' + ')} = ${sum}, ${sum} ÷ ${count} = ${mean}`,
-        },
-        {
-          title: '2단계: 평균보다 높은 값 세기',
-          content: `${values.includes(mean) ? '평균과 같은 값은 세지 않아요. ' : ''}평균 ${mean}${record.unit}보다 높은 것은 ${above.map((v) => `${v}${record.unit}`).join(', ')}이므로 모두 ${above.length}명입니다.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '평균 구하기',
+          `${josa(record.measure, '을')} 모두 더하면 ${values.join(' + ')} = ${sum}${copula(sum)}.\n${count}명으로 나누면 ${sum} ÷ ${count} = ${mean}, 평균은 ${mean}${record.unit}${copula(record.unit)}.`,
+        ],
+        [
+          '평균보다 높은 값 세기',
+          `${values.includes(mean) ? `평균과 같은 ${josa(`${mean}${record.unit}`, '은')} 평균보다 높지 않으니 세지 않아요.\n` : ''}평균 ${mean}${record.unit}보다 높은 것은 ${above.map((v) => `${v}${record.unit}`).join(', ')}${copula(record.unit)}.\n그래서 모두 ${above.length}명이에요.`,
+        ],
+      ),
     };
   }
 
@@ -812,7 +904,10 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
     const target = order
       ? ranks.indexOf((order === '높은' ? Math.max : Math.min)(...ranks))
       : randomInt(0, 2);
-    const list = choiceLines(events.map((e) => `${e} 가능성`));
+    const list = choiceLines(events.map((e) => `${e.text} 가능성`));
+    const byChance = [...picked].sort(
+      (a, b) => CHANCE_ORDER.indexOf(a.word) - CHANCE_ORDER.indexOf(b.word),
+    );
 
     return {
       id,
@@ -822,15 +917,24 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
       question: order
         ? `다음 중 일이 일어날 가능성이 가장 ${order} 것은 몇 번인가요?\n${list}`
         : `다음 중 가능성이 '${picked[target].word}'인 것은 몇 번인가요?\n${list}`,
-      hint: `가능성은 '불가능하다', '~아닐 것 같다', '반반이다', '~일 것 같다', '확실하다'로 나타내요. 하나씩 일어날 가능성을 생각해 보세요.`,
+      hint:
+        difficulty === 'easy'
+          ? `가능성은 '불가능하다', '반반이다', '확실하다' 같은 말로 나타낼 수 있어요. 하나씩 절대 일어나지 않는 일인지, 반드시 일어나는 일인지 따져 보세요.`
+          : `가능성은 낮은 것부터 '불가능하다', '~아닐 것 같다', '반반이다', '~일 것 같다', '확실하다'로 나타내요. 하나씩 절반보다 많이 일어나는지 적게 일어나는지 따져 보세요.`,
       answerType: 'number',
       correctAnswer: target + 1,
-      explanations: [
-        {
-          title: '가능성을 말로 나타내기',
-          content: `${picked.map((c, i) => `${i + 1}번은 '${c.word}'`).join(', ')}이므로 ${order ? `가능성이 가장 ${order} 것은` : '답은'} ${target + 1}번이에요.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '하나씩 가능성 따져 보기',
+          picked.map((c, i) => `${i + 1}번: ${events[i].why} 그래서 '${c.word}'예요.`).join('\n'),
+        ],
+        [
+          '답 고르기',
+          order
+            ? `가능성이 낮은 것부터 놓으면 ${byChance.map((c) => `'${c.word}'`).join(', ')} 순서예요.\n그래서 가능성이 가장 ${order} 것은 ${target + 1}번이에요.`
+            : `가능성이 '${picked[target].word}'인 것은 ${target + 1}번이에요.`,
+        ],
+      ),
     };
   }
 
@@ -850,13 +954,13 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
       hint: '평균은 (자료를 모두 더한 값) ÷ (자료의 수)예요. 먼저 모두 더해 보세요.',
       answerType: 'number',
       correctAnswer: mean,
-      explanations: [
-        { title: '1단계: 모두 더하기', content: `${values.join(' + ')} = ${sum}` },
-        {
-          title: '2단계: 자료의 수로 나누기',
-          content: `${sum} ÷ ${count} = ${mean}이므로 평균은 ${mean}${set.unit}이에요.`,
-        },
-      ],
+      explanations: steps(
+        ['모두 더하기', `자료 ${count}개를 모두 더해요.\n${values.join(' + ')} = ${sum}`],
+        [
+          '자료의 수로 나누기',
+          `더한 값을 자료의 수 ${josa(count, '으로')} 나눠요.\n${sum} ÷ ${count} = ${because(mean)} 평균은 ${mean}${set.unit}이에요.`,
+        ],
+      ),
     };
   }
 
@@ -875,16 +979,20 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
       subtopic: '평균으로 모르는 값 구하기',
       difficulty,
       question: `${set.meanOf(count)}은 ${mean}${set.unit}입니다. ${listValues(set, known)}일 때 ${set.one(set.labels[count - 1])}는 몇 ${set.unit}인가요?`,
-      hint: `평균 × 자료의 수 = 전체 합이에요. 전체 합에서 알고 있는 값을 모두 빼 보세요.`,
+      hint: '평균에 자료의 수를 곱하면 전체 합을 알 수 있어요. 먼저 전체 합부터 구해 보세요.',
       answerType: 'number',
       correctAnswer: missing,
-      explanations: [
-        { title: '1단계: 전체 합 구하기', content: `${mean} × ${count} = ${mean * count}` },
-        {
-          title: '2단계: 아는 값 빼기',
-          content: `${mean * count} - (${known.join(' + ')}) = ${mean * count} - ${knownSum} = ${missing}`,
-        },
-      ],
+      explanations: steps(
+        [
+          '전체 합 구하기',
+          `평균에 자료의 수를 곱하면 전체 합이에요.\n${mean} × ${count} = ${mean * count}`,
+        ],
+        ['아는 값 더하기', `아는 값을 모두 더해요.\n${known.join(' + ')} = ${knownSum}`],
+        [
+          '모르는 값 구하기',
+          `전체 합에서 아는 값의 합을 빼요.\n${mean * count} - ${knownSum} = ${because(missing)} ${set.one(set.labels[count - 1])}는 ${missing}${set.unit}이에요.`,
+        ],
+      ),
     };
   }
 
@@ -900,10 +1008,19 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
       subtopic: '평균으로 전체 합 구하기',
       difficulty,
       question: `${KID_CALL}는 ${count}일 동안 하루 평균 ${mean}개씩 문제를 풀었습니다. ${count}일 동안 푼 문제는 모두 몇 개인가요?`,
-      hint: '평균 × 날수 = 전체 개수예요.',
+      hint: '평균은 날마다 똑같이 풀었다고 생각한 개수예요. 날마다 평균만큼 풀었다면 모두 몇 개일지 생각해 보세요.',
       answerType: 'number',
       correctAnswer: total,
-      explanations: [{ title: '평균 × 자료의 수', content: `${mean} × ${count} = ${total}개` }],
+      explanations: steps(
+        [
+          '평균의 뜻 생각하기',
+          `하루 평균 ${mean}개는 날마다 ${mean}개씩 푼 것과 전체 개수가 같다는 뜻이에요.`,
+        ],
+        [
+          '전체 개수 구하기',
+          `${mean}개씩 ${count}일이니까 평균에 날수를 곱해요.\n${mean} × ${count} = ${because(total)} 모두 ${total}개예요.`,
+        ],
+      ),
     };
   }
 
@@ -926,31 +1043,37 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
       subtopic: '평균 올리기',
       difficulty,
       question: `${KID_CALL}는 수학 시험을 ${count}번 봤고 평균은 ${oldMean}점입니다. ${next}번째 시험에서 몇 점을 받아야 ${next}번의 시험 점수 평균이 ${newMean}점이 되나요?`,
-      hint: `${next}번의 점수 합(${newMean} × ${next})에서 지금까지 ${count}번의 점수 합(${oldMean} × ${count})을 빼 보세요.`,
+      hint: '평균에 시험 횟수를 곱하면 점수의 합이에요. 새 평균이 되려면 점수의 합이 얼마여야 하는지 먼저 구해 보세요.',
       answerType: 'number',
       correctAnswer: needed,
-      explanations: [
-        {
-          title: `1단계: ${next}번의 점수 합`,
-          content: `평균이 ${newMean}점이 되려면 ${newMean} × ${next} = ${newMean * next}점이어야 해요.`,
-        },
-        {
-          title: `2단계: 지금까지 ${count}번의 점수 합`,
-          content: `${oldMean} × ${count} = ${oldMean * count}점`,
-        },
-        {
-          title: `3단계: ${next}번째 시험 점수`,
-          content: `${newMean * next} - ${oldMean * count} = ${needed}점`,
-        },
-      ],
+      explanations: steps(
+        [
+          `${next}번의 점수 합`,
+          `평균이 ${newMean}점이 되려면 ${next}번의 점수 합이 ${newMean}점의 ${next}배여야 해요.\n${newMean} × ${next} = ${newMean * next}점${
+            // 55 × 4 is easier as 50 × 4 and 5 × 4
+            newMean % 10 === 0
+              ? ''
+              : `\n(${newMean - 5} × ${next} = ${(newMean - 5) * next}에 5 × ${next} = ${josa(5 * next, '을')} 더하면 쉬워요.)`
+          }`,
+        ],
+        [
+          `지금까지 ${count}번의 점수 합`,
+          `지금 평균이 ${oldMean}점이니까 ${oldMean} × ${count} = ${oldMean * count}점이에요.`,
+        ],
+        [
+          `${next}번째 시험 점수`,
+          `두 합의 차가 ${next}번째 시험 점수예요.\n${newMean * next} - ${oldMean * count} = ${because(needed)} ${needed}점을 받아야 해요.`,
+        ],
+      ),
     };
   }
 
   if (type === 'half_chance') {
-    // Not 4, whose answer 2 already appears in the hint
+    // Not 4, whose answer 2 is also the number it is divided by
     const total = pickOne([6, 8, 10]);
     const half = total / 2;
     const spinner = Math.random() < 0.5;
+    const red = spinner ? '빨간색 칸' : '빨간 구슬';
 
     return {
       id,
@@ -960,21 +1083,24 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
       question: spinner
         ? `똑같은 크기의 ${total}칸으로 나눈 회전판이 있습니다. 화살이 빨간색에 멈출 가능성이 '반반이다'가 되려면 빨간색은 몇 칸이어야 하나요?`
         : `주머니에 구슬이 ${total}개 들어 있습니다. 빨간 구슬을 꺼낼 가능성이 '반반이다'가 되려면 빨간 구슬은 몇 개여야 하나요?`,
-      hint: '반반은 전체의 절반이에요. 전체를 2로 나눠 보세요.',
+      hint: `'반반이다'는 일어날 때와 일어나지 않을 때가 똑같다는 뜻이에요. ${red}이 전체의 얼마만큼이어야 할지 생각해 보세요.`,
       answerType: 'number',
       correctAnswer: half,
-      explanations: [
-        {
-          title: '전체의 절반 구하기',
-          content: spinner
-            ? `${total} ÷ 2 = ${half}이므로 빨간색이 ${half}칸이면 가능성은 반반(1/2)이에요.`
-            : `${total} ÷ 2 = ${half}이므로 빨간 구슬이 ${half}개이면 가능성은 반반(1/2)이에요.`,
-        },
-      ],
+      explanations: steps(
+        [
+          `'반반이다'의 뜻 생각하기`,
+          `가능성이 '반반이다'가 되려면 ${red}이 전체의 절반이어야 해요.`,
+        ],
+        [
+          '전체의 절반 구하기',
+          `${total} ÷ 2 = ${because(half)} ${red}은 ${half}${spinner ? '칸이어야' : '개여야'} 해요.`,
+        ],
+      ),
     };
   }
 
   const chance = pickOne(CHANCES);
+  const event = pickOne(chance.events);
   const value = chance.den === 1 ? `${chance.num}` : `${chance.num}/${chance.den}`;
 
   return {
@@ -982,15 +1108,20 @@ export function generateAveragesProblem(difficulty: Difficulty): Problem {
     topicId: 'averages',
     subtopic: '가능성을 수로 나타내기',
     difficulty,
-    question: `${pickOne(chance.events)} 가능성을 수로 나타내면 얼마인가요?${difficulty === 'hard' ? '' : ' (불가능하면 0, 반반이면 1/2, 확실하면 1)'}`,
-    hint: '일이 일어날 가능성이 확실하면 1, 반반이면 1/2, 불가능하면 0으로 나타내요.',
+    question: `${event.text} 가능성을 수로 나타내면 얼마인가요?${difficulty === 'hard' ? '' : ' (불가능하면 0, 반반이면 1/2, 확실하면 1)'}`,
+    // The question of the other levels already says which number goes with which word
+    hint:
+      difficulty === 'hard'
+        ? `먼저 가능성을 말로 나타내 보세요. '불가능하다'는 0, '반반이다'는 1/2, '확실하다'는 1로 나타내요.`
+        : '먼저 가능성을 말로 나타내 보세요. 절대 일어나지 않는 일인지, 반드시 일어나는 일인지, 절반쯤 일어나는 일인지 따져 보면 돼요.',
     answerType: 'fraction',
     correctAnswer: { num: chance.num, den: chance.den },
-    explanations: [
-      {
-        title: '가능성 생각하기',
-        content: `${chance.reason}이므로 가능성은 "${chance.word}"이고, 수로 나타내면 ${value}이에요.`,
-      },
-    ],
+    explanations: steps(
+      ['가능성을 말로 나타내기', `${event.why}\n그래서 가능성은 '${chance.word}'예요.`],
+      [
+        '수로 나타내기',
+        `'불가능하다'는 0, '반반이다'는 1/2, '확실하다'는 1로 나타내요.\n그래서 답은 ${value}${copula(value)}.`,
+      ],
+    ),
   };
 }

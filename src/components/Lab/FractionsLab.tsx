@@ -4,6 +4,7 @@ import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa, lcm, simplifyFraction } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
 import { Fraction } from '../MathText';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const TABS = [
@@ -11,6 +12,35 @@ const TABS = [
   { id: 'subtraction', name: '통분과 뺄셈', sign: 'M 5.5 10 H 14.5', fill: '#10b981' },
   { id: 'multiplication', name: '곱셈 (면적 모델)', asset: 'labFractionMul' },
 ] as const;
+
+// The ideas each tab shows, for the card above the experiment. This unit does not divide yet.
+export const CONCEPTS: Record<(typeof TABS)[number]['id'], { points: string[]; example: string }> =
+  {
+    addition: {
+      points: [
+        '분모가 다르면 조각의 크기가 달라서 바로 더할 수 없어요.',
+        '통분은 두 분수의 분모를 같게 만드는 거예요.',
+        '분모가 같아지면 분모는 그대로 두고 분자끼리 더해요.',
+      ],
+      example: '1/2 + 1/3 = 3/6 + 2/6 = 5/6',
+    },
+    subtraction: {
+      points: [
+        '분모가 다르면 조각의 크기가 달라서 바로 뺄 수 없어요.',
+        '통분해서 분모를 같게 만든 다음 분자끼리 빼요.',
+        '분모가 같으면 분자가 큰 분수가 더 큰 분수예요.',
+      ],
+      example: '1/2 - 1/3 = 3/6 - 2/6 = 1/6',
+    },
+    multiplication: {
+      points: [
+        '분수의 곱셈은 분자는 분자끼리, 분모는 분모끼리 곱해요.',
+        '분모끼리 곱한 수는 전체 칸 수, 분자끼리 곱한 수는 겹친 칸 수예요.',
+        '1보다 작은 분수를 곱하면 처음 수보다 작아져요.',
+      ],
+      example: '2/3 × 3/4 = 6/12 = 1/2',
+    },
+  };
 
 // The bar draws its top, bottom and left lines and every cell its right one, so all cells are the same size
 const BAR = 'flex h-9 w-full border-y border-l border-slate-600 tablet:h-11';
@@ -81,7 +111,7 @@ export const FractionsLab: React.FC = () => {
             분수 시각화 실험실
           </h3>
           <p className="text-sm text-slate-500 mt-1">
-            분수를 눈으로 쪼개고 맞춰보며 통분과 덧셈·뺄셈, 크기 비교, 곱셈의 원리를 발견해요.
+            분수 막대를 쪼개고 이어 붙이며 통분, 덧셈과 뺄셈, 크기 비교, 곱셈을 눈으로 확인해요.
           </p>
         </div>
 
@@ -121,6 +151,7 @@ export const FractionsLab: React.FC = () => {
         </div>
       </div>
 
+      <LabConcept points={CONCEPTS[mode].points} example={CONCEPTS[mode].example} />
       <LabGuide />
 
       {mode !== 'multiplication' ? (
@@ -337,6 +368,11 @@ export const FractionsLab: React.FC = () => {
                   <>
                     <GameIcon name="uiUndo" className="h-4 w-4" /> 원래 분수로 보기
                   </>
+                ) : den1 === den2 ? (
+                  <>
+                    <GameIcon name="uiSparkle" className="h-4 w-4" /> 분모가 같아요. 바로{' '}
+                    {isAdd ? '더하기' : '빼기'}!
+                  </>
                 ) : (
                   <>
                     <GameIcon name="uiSparkle" className="h-4 w-4" /> 공통분모{' '}
@@ -385,7 +421,7 @@ export const FractionsLab: React.FC = () => {
             {isUnified && (
               <div className="text-sm text-slate-700 bg-white px-4 py-3 rounded-xl border border-slate-200 space-y-1">
                 <div className="font-bold text-slate-800">
-                  통분하면 분자끼리 크기를 비교할 수 있어요
+                  분모가 같으면 분자가 큰 분수가 더 커요
                 </div>
                 {/* Each "a op b" stays on one line on a narrow screen */}
                 <div>
@@ -394,9 +430,9 @@ export const FractionsLab: React.FC = () => {
                     <>
                       <span className="whitespace-nowrap">
                         <Fraction num={unifiedNum1} den={commonDen} /> {comparison}{' '}
-                        <Fraction num={unifiedNum2} den={commonDen} />
-                        이므로
+                        <Fraction num={unifiedNum2} den={commonDen} />,
                       </span>{' '}
+                      그래서{' '}
                     </>
                   )}
                   <span className="whitespace-nowrap">
@@ -489,8 +525,8 @@ export const FractionsLab: React.FC = () => {
 
           <div className="flex flex-col items-center justify-center p-6 bg-slate-900 rounded-2xl text-white">
             <div className="text-xs text-slate-200 mb-3">
-              전체 사각형을 가로 {mDen1}등분 × 세로 {mDen2}등분 = 총 <strong>{productDen}</strong>
-              칸으로 나눕니다.
+              전체 사각형을 가로로 똑같이 {mDen1}칸, 세로로 똑같이 {mDen2}칸으로 나누면 모두{' '}
+              <strong>{productDen}</strong>칸이에요.
             </div>
 
             {/* Five columns of 56px do not fit a phone, and a whole pixel size keeps the cells equal */}
@@ -538,7 +574,7 @@ export const FractionsLab: React.FC = () => {
                 <Fraction num={productNum} den={productDen} />
               </div>
               <div className="text-xs text-slate-200">
-                전체 {productDen}칸 중 노란색으로 겹친 칸은 {productNum}칸이에요.
+                전체 {productDen}칸 중에서 두 색이 겹친 노란색 칸은 {productNum}칸이에요.
                 {simplifiedProduct.den === productDen ? (
                   ' 더 이상 약분되지 않아요.'
                 ) : (

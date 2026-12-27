@@ -67,6 +67,36 @@ const PLACES: Record<number, string[]> = {
 
 const numbers = (text: string) => (text.match(/\d+/g) ?? []).map(Number);
 
+// Value of "(6 + 8) × 2" worked out here, × and ÷ before + and -
+function calc(expression: string): number {
+  const tokens = expression.match(/\d+|[+\-×÷()]/g) ?? [];
+  let at = 0;
+  const atom = (): number => {
+    const token = tokens[at++];
+    if (token !== '(') return Number(token);
+    const inside = sum();
+    at++;
+    return inside;
+  };
+  const product = (): number => {
+    let value = atom();
+    while (tokens[at] === '×' || tokens[at] === '÷') {
+      value = tokens[at++] === '×' ? value * atom() : value / atom();
+    }
+    return value;
+  };
+  const sum = (): number => {
+    let value = product();
+    while (tokens[at] === '+' || tokens[at] === '-') {
+      value = tokens[at++] === '+' ? value + product() : value - product();
+    }
+    return value;
+  };
+  return sum();
+}
+// "(9 × 4) ÷ 2 = 36 ÷ 2 = 18" inside a sentence; "□ × 8 = 32" is not one
+const CHAIN = /(?<![\d□×÷+-] ?)[\d(][\d\s+\-×÷()]*(?:= [\d\s+\-×÷()]*\d)+/g;
+
 // The perimeter or area of a figure measured from its corners, so no formula of the generator is reused
 type Point = [number, number];
 const areaOf = (points: Point[]) =>
@@ -132,8 +162,11 @@ function verify(subtopic: string, question: string, answer: number) {
       return expect(answer).toBe(n[0] + n[1] + n[0] + n[1]);
     case '1cm²로 넓이 재기':
       if (question.includes('더 넓은가요')) return expect(n[1] + answer).toBe(n[0]);
-      // The extra squares must not fill a whole row
-      if (n.length === 3) expect(n[2]).toBeLessThan(n[0]);
+      // The extra squares must not fill a whole row, and "그 위에" alone could mean laid on top
+      if (n.length === 3) {
+        expect(n[2]).toBeLessThan(n[0]);
+        expect(question).toContain('그 위쪽에 겹치지 않게');
+      }
       return expect(answer).toBe(areaOf(box(n[0], n[1])) + (n[2] ?? 0));
     case '직사각형의 넓이':
       expect(n[0]).not.toBe(n[1]);
@@ -157,6 +190,8 @@ function verify(subtopic: string, question: string, answer: number) {
       return expect(answer).toBe(areaOf(rhombus(n[0], n[1])));
     case '사다리꼴의 넓이':
       expect(n[0]).toBeLessThan(n[1]);
+      // 19 × 8 = 152 was too much to do in the head
+      expect(n[0] + n[1]).toBeLessThanOrEqual(12);
       return expect(answer).toBe(areaOf(trapezoid(n[0], n[1], n[2])));
     case '둘레로 변의 길이 구하기': {
       if (n.length === 1) {
@@ -191,12 +226,15 @@ function verify(subtopic: string, question: string, answer: number) {
     }
     case '둘레가 같은 두 도형': {
       const second = question.match(/이 (정.각형)의 한 변/)?.[1] ?? '';
+      // 96 ÷ 6 = 16 and 78 ÷ 3 = 26 were divisions outside the times tables
+      expect(answer).toBeLessThanOrEqual(12);
       if (question.startsWith('가로')) {
         expect(second).toBe('정사각형');
         return expect(answer * 4).toBe(n[0] + n[1] + n[0] + n[1]);
       }
       const first = question.match(/정.각형/)?.[0] ?? '';
       expect(first).not.toBe(second);
+      expect(n[0]).toBeLessThanOrEqual(12);
       return expect(answer * SIDES[second]).toBe(n[0] * SIDES[first]);
     }
     case '단위를 바꾸어 넓이 구하기': {
@@ -229,6 +267,9 @@ function verify(subtopic: string, question: string, answer: number) {
           ? [n[0], answer, n[1], n[2]]
           : [answer, n[0], n[1], n[2]];
       expect(top).toBeLessThan(bottom);
+      // 152 ÷ 8 = 19 was too much to do in the head: both divisions stay in the times tables
+      expect(top + bottom).toBeLessThanOrEqual(12);
+      expect(height).toBeLessThanOrEqual(10);
       return expect(areaOf(trapezoid(top, bottom, height))).toBe(area);
     }
     case '마름모의 넓이로 대각선 구하기':
@@ -319,6 +360,28 @@ test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficu
     expect(p.explanations.map((e) => e.title.split('단계: ')[0])).toEqual(
       p.explanations.map((_, k) => String(k + 1)),
     );
+    // Every step is a short spoken sentence that says what is worked out, never a bare formula
+    for (const e of p.explanations) {
+      expect(e.content).toMatch(/[가-힣]요\.$/);
+      expect(e.content).not.toMatch(/이므로|입니다|습니다/);
+      for (const sentence of e.content.split(/(?<=\.) /)) {
+        expect(sentence.length).toBeLessThanOrEqual(56);
+      }
+      for (const chain of e.content.match(CHAIN) ?? []) {
+        const values = chain.split('=').map(calc);
+        expect(`${chain}: ${new Set(values).size}`).toBe(`${chain}: 1`);
+      }
+    }
+    expect(p.hint).not.toMatch(/이므로|입니다|습니다/);
+    if (p.subtopic === '넓이로 모르는 길이 구하기' && !p.question.includes('정사각형')) {
+      // □ stands where the asked length stands in 가로 × 세로 and 밑변 × 높이
+      const [, known] = numbers(p.question);
+      const askedFirst = /(가로|밑변의 길이)는 몇/.test(p.question);
+      expect(p.explanations[0].content).toContain(askedFirst ? `□ × ${known} =` : `${known} × □ =`);
+    }
+    if (p.subtopic === UNIT_CHOICE) {
+      expect(p.explanations[0].content).toStartWith(p.question.split('의 넓이를')[0]);
+    }
 
     // Circles and solids belong to grade 6
     expect(`${p.subtopic} ${text}`).not.toMatch(
@@ -347,6 +410,45 @@ test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficu
 });
 
 const importLab = () => importLabs(() => import('../../components/Lab/GeometryLab'));
+
+test('every lab tab has a short concept card with an example that adds up', async () => {
+  const { CONCEPTS, GeometryLab } = await importLab();
+  expect(Object.keys(CONCEPTS)).toEqual([
+    'perimeter',
+    'unit',
+    'parallelogram',
+    'triangle',
+    'trapezoid',
+    'rhombus',
+  ]);
+  for (const [tab, { points, example }] of Object.entries(CONCEPTS)) {
+    expect(points.length).toBeGreaterThanOrEqual(2);
+    expect(points.length).toBeLessThanOrEqual(3);
+    for (const point of points) {
+      expect(point).toMatch(/요\.$/);
+      // "a/b" would be drawn as a fraction
+      expect(point + example).not.toMatch(/\/|원주|반지름|이므로|입니다/);
+      for (const sentence of point.split(/(?<=\.) /))
+        expect(sentence.length).toBeLessThanOrEqual(56);
+    }
+    const chains = example.match(CHAIN) ?? [];
+    expect(chains).toHaveLength(1);
+    expect(new Set(chains[0].split('=').map(calc)).size).toBe(1);
+    // The three figures that are half of another one say so, and divide by 2
+    if (['triangle', 'trapezoid', 'rhombus'].includes(tab)) {
+      expect(points.join(' ')).toContain('절반');
+      expect(points.join(' ')).toContain('÷ 2');
+      expect(example).toContain('÷ 2');
+    }
+  }
+  // The card of the open tab stands above the experiment
+  const text = renderToStaticMarkup(createElement(GeometryLab))
+    .replace(/<svg[\s\S]*?<\/svg>/g, ' ')
+    .replace(/<[^>]+>/g, '');
+  expect(text).toContain(`예${CONCEPTS.perimeter.example}`);
+  expect(text.indexOf('핵심 개념')).toBeLessThan(text.indexOf('변 펼치기'));
+  expect(text).not.toContain(CONCEPTS.triangle.example);
+});
 
 test('lab triangle keeps its area wherever the top corner goes', async () => {
   const { triangleShape } = await importLab();

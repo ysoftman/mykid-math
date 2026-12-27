@@ -1,5 +1,14 @@
 import type { Difficulty, Problem, ProblemVisual } from '../../types/math';
-import { copula, josa, pickOne, randomInt, type Step, shuffle, steps } from '../mathHelpers';
+import {
+  because,
+  copula,
+  josa,
+  pickOne,
+  randomInt,
+  type Step,
+  shuffle,
+  steps,
+} from '../mathHelpers';
 import { KID_CALL } from '../profile';
 
 type Visual = Extract<ProblemVisual, { kind: 'number-line' }>;
@@ -26,13 +35,13 @@ const METHOD_NOTES: Record<Method, string> = {
   올림: '올림은 구하려는 자리의 아래 수를 올려서 나타내는 방법이에요.',
   버림: '버림은 구하려는 자리의 아래 수를 버려서 나타내는 방법이에요.',
   반올림:
-    '반올림은 구하려는 자리 바로 아래 자리의 숫자가 5보다 작으면 버리고, 5와 같거나 크면 올려서 나타내는 방법이에요.',
+    '반올림은 구하려는 자리 바로 아래 자리의 숫자가 5보다 작으면 버리고, 5와 같거나 크면 올리는 방법이에요.',
 };
 
 const RANGE_HINT =
-  '이상과 이하는 그 수를 포함하고, 초과와 미만은 그 수를 포함하지 않아요. 끝에 있는 수가 범위에 드는지 먼저 살펴보세요.';
+  '이상과 이하는 그 수도 들어가고, 초과와 미만은 그 수가 들어가지 않아요. 끝에 있는 수가 범위에 드는지 먼저 살펴보세요.';
 const LINE_HINT =
-  '수직선에서 속이 찬 점은 그 수를 포함하고, 속이 빈 점은 그 수를 포함하지 않아요. 선이 어느 쪽으로 그어졌는지도 살펴보세요.';
+  '속이 찬 점은 그 수가 들어가고, 속이 빈 점은 그 수가 들어가지 않아요. 선이 어느 쪽으로 그어졌는지도 살펴보세요.';
 const CHOOSE_HINT =
   '나머지까지 모두 담거나 사야 하면 올림, 나머지를 쓸 수 없으면 버림, 가장 가까운 쪽을 찾으면 반올림으로 어림해요.';
 
@@ -57,6 +66,33 @@ const RANGE_WORDS = {
 export const rangeMeaning = ({ low, high }: NumRange) =>
   `${[low, high].flatMap((end) => (end ? [RANGE_WORDS[end.word](end.value)] : [])).join(', ')}예요.`;
 
+const isClosed = (end: NonNullable<NumRange['low' | 'high']>) =>
+  end.word === '이상' || end.word === '이하';
+// "15는 들어가고, 20은 들어가지 않아요." or "15와 20은 둘 다 들어가요."
+function endsNote({ low, high }: NumRange): string {
+  const fits = (closed: boolean, last: boolean) =>
+    closed ? (last ? '들어가요' : '들어가고') : last ? '들어가지 않아요' : '들어가지 않고';
+  if (low && high && isClosed(low) === isClosed(high)) {
+    return `${josa(low.value, '과')} ${josa(high.value, '은')} 둘 다 ${fits(isClosed(low), true)}.`;
+  }
+  const ends = [low, high].flatMap((end) => (end ? [end] : []));
+  return `${ends
+    .map((end, i) => `${josa(end.value, '은')} ${fits(isClosed(end), i === ends.length - 1)}`)
+    .join(', ')}.`;
+}
+// For counting natural numbers: an end such as 2.5 is no natural number, so it says where the count starts or stops
+function naturalEndsNote(range: NumRange): string {
+  const { low, high } = range;
+  if ([low, high].every((end) => !end || Number.isInteger(end.value))) return endsNote(range);
+  const one = (end: NonNullable<typeof low | typeof high>, lower: boolean) => {
+    if (Number.isInteger(end.value)) return endsNote(lower ? { low } : { high });
+    return lower
+      ? `${end.value}보다 큰 자연수는 ${Math.floor(end.value) + 1}부터예요.`
+      : `${end.value}보다 작은 자연수는 ${Math.floor(end.value)}까지예요.`;
+  };
+  return [low && one(low, true), high && one(high, false)].filter(Boolean).join(' ');
+}
+
 export const rangeOnLine = ({ low, high }: NumRange): Visual['range'] => ({
   from: low && { value: low.value, closed: low.word === '이상' },
   to: high && { value: high.value, closed: high.word === '이하' },
@@ -80,37 +116,58 @@ export function approximate(n: number, unit: number, method: Method): number {
   return up ? cut + unit : cut;
 }
 
+// "5보다 작으니까 버려요", "5와 같으니까 올려요" or, inside a sentence, "5보다 커서 올리면"
+function againstFive(digit: number, link: '니까' | '서'): string {
+  const [small, same, big] =
+    link === '니까' ? ['작으니까', '같으니까', '크니까'] : ['작아서', '같아서', '커서'];
+  const [down, up] = link === '니까' ? ['버려요', '올려요'] : ['버리면', '올리면'];
+  if (digit < 5) return `5보다 ${small} ${down}`;
+  return digit === 5 ? `5와 ${same} ${up}` : `5보다 ${big} ${up}`;
+}
+
 // Works on n / scale, the number as the question shows it
 function approximateSteps(n: number, unit: number, method: Method, scale = 1): Step[] {
   const place = PLACES[unit / scale];
+  const cut = Math.floor(n / unit) * unit;
+  const rest = (n - cut) / scale;
   const value = approximate(n, unit, method) / scale;
   const full = value.toFixed(scale > unit ? Math.round(Math.log10(scale / unit)) : 0);
   const result =
-    full === String(value) ? is(full) : `${full}이고, 소수 끝자리 0을 생략하면 ${is(value)}`;
+    full === String(value) ? `${is(full)}.` : `${is(full)}. 소수 끝자리 0을 생략하면 ${is(value)}.`;
+  // What happens to the number below the place: it counts as one more of that place, or as nothing
+  const moved =
+    value > cut / scale
+      ? `${josa(rest, '을')} ${josa(unit / scale, '으로')} 보고 올리면 ${cut / scale} + ${unit / scale} = ${result}`
+      : `${josa(rest, '을')} 0으로 보고 버리면 ${result}`;
   if (method === '반올림') {
     const below = PLACES[unit / 10 / scale];
     const digit = Math.floor(n / (unit / 10)) % 10;
     return [
       [
-        '바로 아래 자리 숫자 확인하기',
+        `${below} 숫자 보기`,
         `${place} 바로 아래 자리는 ${below}예요. ${n / scale}에서 ${below} 숫자는 ${is(digit)}.`,
       ],
-      [
-        '반올림하기',
-        `${below} 숫자가 ${digit >= 5 ? '5와 같거나 크므로 올려서' : '5보다 작으므로 버려서'} 나타내면 ${result}.`,
-      ],
+      ['올릴지 버릴지 정하기', `${josa(digit, '은')} ${againstFive(digit, '니까')}.`],
+      ['반올림하기', `${place} 아래 수 ${moved}`],
     ];
   }
-  const rest = (n % unit) / scale;
   return [
-    ['구하려는 자리의 아래 수 확인하기', `${n / scale}에서 ${place} 아래 수는 ${is(rest)}.`],
-    [
-      `${method}하기`,
-      method === '올림'
-        ? `${josa(rest, '을')} ${josa(unit / scale, '으로')} 보고 올려서 나타내면 ${result}.`
-        : `${josa(rest, '을')} 0으로 보고 버려서 나타내면 ${result}.`,
-    ],
+    [`${place} 아래 수 찾기`, `${n / scale}에서 ${place} 아래 수는 ${is(rest)}.`],
+    [`${method}하기`, moved],
   ];
+}
+
+// The same in one sentence, for a whole number
+function approximateLine(n: number, unit: number, method: Method): string {
+  const value = approximate(n, unit, method);
+  if (method === '반올림') {
+    const digit = Math.floor(n / (unit / 10)) % 10;
+    return `${n}의 ${PLACES[unit / 10]} 숫자 ${josa(digit, '이')} ${againstFive(digit, '서')} ${is(value)}.`;
+  }
+  const rest = `${n}에서 ${PLACES[unit]} 아래 수 ${josa(n % unit, '을')}`;
+  return method === '올림'
+    ? `${rest} ${josa(unit, '으로')} 보고 올리면 ${is(value)}.`
+    : `${rest} 0으로 보고 버리면 ${is(value)}.`;
 }
 
 const twoSided = (low: number, high: number): NumRange => ({
@@ -324,8 +381,9 @@ interface Story {
   goal: string;
   why: string;
   counter: string;
-  // The answer is a number of tens (상자 5개) rather than the approximated number itself
-  groups?: boolean;
+  // Set when the answer is a number of tens (상자 5개) rather than the approximated number itself:
+  // what one ten is made of, as in "10개씩"
+  each?: string;
   // The number is a length in tenths, such as 13.7cm
   tenths?: boolean;
 }
@@ -335,25 +393,25 @@ const STORIES: Story[] = [
     setup: (n) => `구슬 ${n}개를 한 상자에 10개씩 모두 담으려고 해요.`,
     ask: '상자는 적어도 몇 개 필요한가요?',
     goal: '필요한 상자의 수를',
-    why: '10개가 안 되는 나머지 구슬도 담아야 하므로 올림으로 어림해요.',
+    why: '10개가 안 되는 나머지 구슬도 담아야 하니까 올림으로 어림해요.',
     counter: '개',
-    groups: true,
+    each: '개',
   },
   {
     method: '올림',
     setup: (n) => `학생 ${n}명이 한 번에 10명씩 탈 수 있는 케이블카에 모두 타려고 해요.`,
     ask: '케이블카는 적어도 몇 번 운행해야 하나요?',
     goal: '케이블카를 운행해야 하는 횟수를',
-    why: '10명이 안 되는 나머지 학생도 타야 하므로 올림으로 어림해요.',
+    why: '10명이 안 되는 나머지 학생도 타야 하니까 올림으로 어림해요.',
     counter: '번',
-    groups: true,
+    each: '명',
   },
   {
     method: '올림',
     setup: (n) => `색종이가 ${n}장 필요한데 문구점에서 10장씩 묶음으로만 팔아요.`,
     ask: '색종이를 적어도 몇 장 사야 하나요?',
     goal: '사야 하는 색종이의 수를',
-    why: '모자라지 않게 한 묶음을 더 사야 하므로 올림으로 어림해요.',
+    why: '모자라지 않게 한 묶음을 더 사야 하니까 올림으로 어림해요.',
     counter: '장',
   },
   {
@@ -361,25 +419,25 @@ const STORIES: Story[] = [
     setup: (n) => `귤 ${n}개를 한 봉지에 10개씩 담아서 팔려고 해요.`,
     ask: '최대 몇 봉지까지 팔 수 있나요?',
     goal: '팔 수 있는 봉지의 수를',
-    why: '10개가 안 되는 나머지 귤은 팔 수 없으므로 버림으로 어림해요.',
+    why: '10개가 안 되는 나머지 귤은 팔 수 없으니까 버림으로 어림해요.',
     counter: '봉지',
-    groups: true,
+    each: '개',
   },
   {
     method: '버림',
     setup: (n) => `길이가 ${n}cm인 끈을 10cm씩 잘라서 고리를 만들려고 해요.`,
     ask: '고리는 최대 몇 개까지 만들 수 있나요?',
     goal: '만들 수 있는 고리의 수를',
-    why: '10cm가 안 되는 나머지 끈으로는 고리를 만들 수 없으므로 버림으로 어림해요.',
+    why: '10cm가 안 되는 나머지 끈으로는 고리를 만들 수 없으니까 버림으로 어림해요.',
     counter: '개',
-    groups: true,
+    each: 'cm',
   },
   {
     method: '버림',
     setup: (n) => `사탕 ${n}개를 10개씩 묶어서 포장하려고 해요.`,
     ask: '포장할 수 있는 사탕은 최대 몇 개인가요?',
     goal: '포장할 수 있는 사탕의 수를',
-    why: '10개가 안 되는 나머지 사탕은 포장할 수 없으므로 버림으로 어림해요.',
+    why: '10개가 안 되는 나머지 사탕은 포장할 수 없으니까 버림으로 어림해요.',
     counter: '개',
   },
   {
@@ -387,7 +445,7 @@ const STORIES: Story[] = [
     setup: (n) => `집에서 놀이터까지의 거리는 ${n}m예요.`,
     ask: '10m 단위로 가장 가까운 거리를 말하면 약 몇 m인가요?',
     goal: '10m 단위로 가장 가까운 거리를',
-    why: '가장 가까운 거리를 찾아야 하므로 반올림으로 어림해요.',
+    why: '가장 가까운 거리를 찾아야 하니까 반올림으로 어림해요.',
     counter: 'm',
   },
   {
@@ -395,7 +453,7 @@ const STORIES: Story[] = [
     setup: (n) => `오늘 도서관에 온 사람은 ${n}명이에요.`,
     ask: '10명 단위로 가장 가까운 수를 말하면 약 몇 명인가요?',
     goal: '10명 단위로 가장 가까운 수를',
-    why: '가장 가까운 수를 찾아야 하므로 반올림으로 어림해요.',
+    why: '가장 가까운 수를 찾아야 하니까 반올림으로 어림해요.',
     counter: '명',
   },
   {
@@ -403,7 +461,7 @@ const STORIES: Story[] = [
     setup: (n) => `색연필의 길이는 ${n}cm예요.`,
     ask: '1cm 단위로 가장 가까운 눈금을 읽으면 몇 cm인가요?',
     goal: '1cm 단위로 가장 가까운 눈금을',
-    why: '가장 가까운 눈금을 읽어야 하므로 반올림으로 어림해요.',
+    why: '가장 가까운 눈금을 읽어야 하니까 반올림으로 어림해요.',
     counter: 'cm',
     tenths: true,
   },
@@ -495,9 +553,10 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
       correctAnswer: inside.length,
       explanations: steps(
         ['범위의 뜻 알기', rangeMeaning(range)],
+        ['끝에 있는 수 살펴보기', endsNote(range)],
         [
           '범위에 드는 수 찾기',
-          `${rangeText(range)}인 수는 ${inside.join(', ')}이므로 모두 ${inside.length}개예요.`,
+          `${rangeText(range)}인 수는 ${is(inside.join(', '))}. 모두 ${inside.length}개예요.`,
         ],
       ),
     };
@@ -523,9 +582,10 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
       correctAnswer: inside.length,
       explanations: steps(
         ['범위의 뜻 알기', rangeMeaning(range)],
+        ['끝에 있는 수 살펴보기', naturalEndsNote(range)],
         [
           '범위에 드는 자연수 세기',
-          `범위에 드는 자연수는 ${inside.join(', ')}이므로 모두 ${inside.length}개예요.`,
+          `범위에 드는 자연수는 ${is(inside.join(', '))}. 모두 ${inside.length}개예요.`,
         ],
       ),
     };
@@ -548,10 +608,12 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
         question: `${rangeText(range)}인 자연수 중에서 가장 ${big ? '큰' : '작은'} 수는 얼마인가요?`,
         hint: RANGE_HINT,
         correctAnswer: big ? most : least,
-        explanations: steps(['범위의 뜻 알기', rangeMeaning(range)], all, [
-          '답 구하기',
-          `이 중에서 가장 ${big ? '큰' : '작은'} 수는 ${is(big ? most : least)}.`,
-        ]),
+        explanations: steps(
+          ['범위의 뜻 알기', rangeMeaning(range)],
+          ['끝에 있는 수 살펴보기', endsNote(range)],
+          all,
+          ['답 구하기', `이 중에서 가장 ${big ? '큰' : '작은'} 수는 ${is(big ? most : least)}.`],
+        ),
       };
     }
     const sum = Math.random() < 0.5;
@@ -562,10 +624,15 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
       question: `${rangeText(range)}인 자연수 중에서 가장 큰 수와 가장 작은 수의 ${sum ? '합은' : '차는'} 얼마인가요?`,
       hint: RANGE_HINT,
       correctAnswer: answer,
-      explanations: steps(['범위의 뜻 알기', rangeMeaning(range)], all, [
-        '답 구하기',
-        `가장 큰 수는 ${most}, 가장 작은 수는 ${least}이므로 ${most} ${sum ? '+' : '-'} ${least} = ${answer}`,
-      ]),
+      explanations: steps(
+        ['범위의 뜻 알기', rangeMeaning(range)],
+        ['끝에 있는 수 살펴보기', endsNote(range)],
+        all,
+        ['가장 큰 수와 가장 작은 수 찾기', `가장 큰 수는 ${most}, 가장 작은 수는 ${is(least)}.`],
+        sum
+          ? ['합 구하기', `두 수를 더하면 ${most} + ${least} = ${is(answer)}.`]
+          : ['차 구하기', `큰 수에서 작은 수를 빼면 ${most} - ${least} = ${is(answer)}.`],
+      ),
     };
   }
 
@@ -591,18 +658,25 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
     };
     const { range, min, max, step } = line();
     const visual: Visual = { kind: 'number-line', min, max, step, range: rangeOnLine(range) };
-    const dots: Step = [
-      '점과 선 살펴보기',
-      [range.low, range.high]
-        .flatMap((end) => {
-          if (!end) return [];
-          const closed = end.word === '이상' || end.word === '이하';
-          return [
-            `${end.value}에 있는 점은 속이 ${closed ? '차 있으므로' : '비어 있으므로'} ${josa(end.value, '을')} 포함${closed ? '하고' : '하지 않고'}, 선이 ${end === range.low ? '오른쪽' : '왼쪽'}으로 그어져 있으므로 ${end.value} ${end.word}인 수를 나타내요.`,
-          ];
-        })
-        .join(' '),
+    // One step for each dot, one for the line, and one that puts them together as a range
+    const ends = [range.low, range.high].flatMap((end) => (end ? [end] : []));
+    const read: Step[] = [
+      ...ends.map(
+        (end): Step => [
+          ends.length === 1
+            ? '점 살펴보기'
+            : `${end === range.low ? '왼쪽' : '오른쪽'} 점 살펴보기`,
+          `${end.value}에 있는 점은 속이 ${isClosed(end) ? '차' : '비어'} 있어요. 그래서 ${josa(end.value, '은')} ${isClosed(end) ? '들어가요' : '들어가지 않아요'}.`,
+        ],
+      ),
+      [
+        '선 살펴보기',
+        range.low && range.high
+          ? `선이 ${josa(range.low.value, '과')} ${range.high.value} 사이에 그어져 있어요.`
+          : `선이 ${ends[0].value}에서 ${range.low ? '오른쪽' : '왼쪽'}으로 뻗어 있어요. ${ends[0].value}보다 ${range.low ? '큰' : '작은'} 쪽이에요.`,
+      ],
     ];
+    const named = `수직선은 ${rangeText(range)}인 수를 나타내요.`;
 
     if (type === 'line_choice') {
       const right = rangeText(range);
@@ -625,38 +699,44 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
         visual,
         hint: LINE_HINT,
         correctAnswer: number,
-        explanations: steps(dots, [
-          '번호 찾기',
-          `수직선에 나타낸 수의 범위는 ${right}인 수이므로 답은 ${number}번이에요.`,
-        ]),
+        explanations: steps(...read, ['번호 찾기', `${named} 답은 ${number}번이에요.`]),
       };
     }
 
     const inside = naturalsIn(range, max);
     const ask = easy ? (range.low ? 'least' : 'most') : pickOne(['count', 'count', 'sum'] as const);
     const [least, most] = [inside[0], inside[inside.length - 1]];
-    const item = {
+    // A line that runs off one side holds too many numbers to write out
+    const all: Step = ['범위에 드는 자연수 쓰기', `범위에 드는 자연수는 ${is(inside.join(', '))}.`];
+    const items: Record<typeof ask, { text: string; answer: number; last: Step[] }> = {
       least: {
         text: '가장 작은 수는 얼마인가요?',
         answer: least,
-        last: `${rangeText(range)}인 자연수 중에서 가장 작은 수는 ${is(least)}.`,
+        last: [['답 구하기', `${rangeText(range)}인 자연수 중에서 가장 작은 수는 ${is(least)}.`]],
       },
       most: {
         text: '가장 큰 수는 얼마인가요?',
         answer: most,
-        last: `${rangeText(range)}인 자연수 중에서 가장 큰 수는 ${is(most)}.`,
+        last: [['답 구하기', `${rangeText(range)}인 자연수 중에서 가장 큰 수는 ${is(most)}.`]],
       },
       count: {
         text: '',
         answer: inside.length,
-        last: `범위에 드는 자연수는 ${inside.join(', ')}이므로 모두 ${inside.length}개예요.`,
+        last: [all, ['개수 세기', `모두 ${inside.length}개예요.`]],
       },
       sum: {
         text: '가장 큰 수와 가장 작은 수의 합은 얼마인가요?',
         answer: least + most,
-        last: `범위에 드는 자연수는 ${inside.join(', ')}이므로 ${most} + ${least} = ${least + most}`,
+        last: [
+          all,
+          [
+            '합 구하기',
+            `가장 큰 수와 가장 작은 수를 더하면 ${most} + ${least} = ${is(least + most)}.`,
+          ],
+        ],
       },
-    }[ask];
+    };
+    const item = items[ask];
     return {
       ...base,
       subtopic: '수직선에 나타낸 수의 범위',
@@ -667,7 +747,7 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
       visual,
       hint: LINE_HINT,
       correctAnswer: item.answer,
-      explanations: steps(dots, ['답 구하기', item.last]),
+      explanations: steps(...read, ['범위 말하기', named], ...item.last),
     };
   }
 
@@ -686,6 +766,7 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
       correctAnswer: inside.length,
       explanations: steps(
         ['범위의 뜻 알기', rangeMeaning(range)],
+        ['끝에 있는 수 살펴보기', endsNote(range)],
         [
           '범위에 드는 것 찾기',
           `${story.found(text, show(inside))} ${is(`${inside.length}${story.counter}`)}.`,
@@ -709,14 +790,23 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
       correctAnswer: answer,
       explanations: steps(
         [
-          '가득 찰 때의 수 구하기',
-          `${used(k - 1)}이면 ${cap} × ${k - 1} = ${under}${counter}까지, ${used(k)}이면 ${cap} × ${k} = ${cap * k}${counter}까지 돼요.`,
+          `${used(k - 1)}일 때 알아보기`,
+          `${used(k - 1)}이면 ${cap} × ${k - 1} = ${under}${counter}까지예요.`,
+        ],
+        [
+          `${used(k)}일 때 알아보기`,
+          `${used(k)}이면 ${cap} × ${k} = ${cap * k}${counter}까지예요.`,
         ],
         [
           '범위로 나타내기',
-          `${under}${counter}보다 많아야 하나가 더 필요하므로 ${things}의 수는 ${under}${counter} 초과 ${cap * k}${counter} 이하예요.`,
+          `${under}${counter}보다 많아야 하나가 더 필요해요. 그래서 ${under}${counter} 초과 ${cap * k}${counter} 이하예요.`,
         ],
-        ['답 구하기', `가장 ${big ? '많을' : '적을'} 때는 ${is(`${answer}${counter}`)}.`],
+        [
+          '답 구하기',
+          big
+            ? `${cap * k}${counter} 이하라서 가장 많을 때는 ${is(`${answer}${counter}`)}.`
+            : `${under}${counter} 초과라서 가장 적을 때는 ${is(`${answer}${counter}`)}.`,
+        ],
       ),
     };
   }
@@ -739,19 +829,22 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
     });
     const [a, b] = shuffle([0, 1, 2]).map(pickIn);
     const answer = hard ? a.fee + b.fee : a.fee;
-    const why = (picked: typeof a) =>
-      `${picked.amount}${unit}은 ${picked.text}에 들므로 ${picked.fee}원이에요.`;
+    const why = (picked: typeof a): Step => [
+      `${picked.amount}${unit}의 요금 찾기`,
+      `${picked.amount}${unit}은 ${picked.text}에 들어가요. 그래서 ${picked.fee}원이에요.`,
+    ];
     const table = rows.map(({ text, fee }) => `${text}이면 ${fee}원`).join(', ');
     return {
       ...base,
       subtopic: '범위에 따른 요금',
       question: `${rule} ${table}이에요. ${hard ? two(a.amount, b.amount) : one(a.amount)}`,
-      hint: RANGE_HINT,
+      hint: '요금표에서 어느 범위에 드는지 찾아보세요. 이하는 그 수도 들어가고, 초과는 그 수가 들어가지 않아요.',
       correctAnswer: answer,
       explanations: steps(
-        ['초과와 이하의 뜻 알기', '초과는 그 수를 포함하지 않고, 이하는 그 수를 포함해요.'],
-        ['어느 범위에 드는지 찾기', hard ? `${why(a)} ${why(b)}` : why(a)],
-        hard && ['모두 더하기', `${a.fee} + ${b.fee} = ${answer}원`],
+        ['초과와 이하의 뜻 알기', '이하는 그 수도 들어가고, 초과는 그 수가 들어가지 않아요.'],
+        why(a),
+        hard && why(b),
+        hard && ['모두 더하기', `두 요금을 더하면 ${a.fee} + ${b.fee} = ${answer}원이에요.`],
       ),
     };
   }
@@ -769,15 +862,19 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
       ...base,
       subtopic: '두 범위에 모두 드는 수',
       question: `${rangeText(ranges[0])}이면서 ${rangeText(ranges[1])}인 자연수는 모두 몇 개인가요?`,
-      hint: '두 범위에 드는 자연수를 각각 써 보고, 양쪽에 모두 있는 수를 찾아보세요. 이상과 이하는 그 수를 포함해요.',
+      hint: '두 범위에 드는 자연수를 각각 써 보고, 양쪽에 모두 있는 수를 찾아보세요. 이상과 이하는 그 수도 들어가요.',
       correctAnswer: both.length,
       explanations: steps(
-        ['첫 번째 범위', `${rangeText(ranges[0])}인 자연수는 ${is(lists[0].join(', '))}.`],
-        ['두 번째 범위', `${rangeText(ranges[1])}인 자연수는 ${is(lists[1].join(', '))}.`],
         [
-          '두 범위에 모두 드는 수 세기',
-          `두 범위에 모두 드는 자연수는 ${both.join(', ')}이므로 모두 ${both.length}개예요.`,
+          '첫 번째 범위의 자연수 쓰기',
+          `${rangeText(ranges[0])}인 자연수는 ${is(lists[0].join(', '))}.`,
         ],
+        [
+          '두 번째 범위의 자연수 쓰기',
+          `${rangeText(ranges[1])}인 자연수는 ${is(lists[1].join(', '))}.`,
+        ],
+        ['양쪽에 모두 있는 수 찾기', `양쪽에 모두 있는 수는 ${is(both.join(', '))}.`],
+        ['개수 세기', `모두 ${both.length}개예요.`],
       ),
     };
   }
@@ -815,7 +912,9 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
       question: atBelow
         ? `${josa(n / scale, '을')} ${below}에서 반올림하여 나타내세요.`
         : `${josa(n / scale, '을')} ${method}하여 ${place}까지 나타내세요.`,
-      hint: atBelow ? `${same} ${METHOD_NOTES.반올림}` : METHOD_NOTES[method],
+      hint: atBelow
+        ? `${same} ${METHOD_NOTES.반올림}`
+        : `${METHOD_NOTES[method]} 먼저 ${method === '반올림' ? `${below} 숫자를` : `${place} 아래에 있는 수를`} 찾아보세요.`,
       correctAnswer: approximate(n, unit, method) / scale,
       explanations: steps(
         atBelow && ['구하려는 자리 알기', same],
@@ -841,12 +940,12 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
         correctAnswer: number,
         explanations: steps(
           ['상황 살펴보기', story.why],
-          ['번호 찾기', `알맞은 방법은 ${story.method}이므로 답은 ${number}번이에요.`],
+          ['번호 찾기', `알맞은 방법은 ${is(story.method)}. 답은 ${number}번이에요.`],
         ),
       };
     }
     const value = approximate(n, 10, story.method) / scale;
-    const answer = story.groups ? value / 10 : value;
+    const answer = story.each ? value / 10 : value;
     return {
       ...base,
       subtopic: '어림의 활용',
@@ -858,9 +957,9 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
         ...approximateSteps(n, 10, story.method, scale),
         [
           '답 구하기',
-          story.groups
-            ? `${value} ÷ 10 = ${answer}이므로 답은 ${is(`${answer}${story.counter}`)}.`
-            : `답은 ${is(`${answer}${story.counter}`)}.`,
+          story.each
+            ? `10${story.each}씩이니까 ${value} ÷ 10 = ${is(answer)}. 답은 ${is(`${answer}${story.counter}`)}.`
+            : `그래서 답은 ${is(`${answer}${story.counter}`)}.`,
         ],
       ),
     };
@@ -884,18 +983,28 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
         correctAnswer: groups * price,
         explanations: steps(
           [
-            `${up ? '올림' : '버림'}으로 어림하기`,
+            '알맞은 어림 방법 찾기',
+            up
+              ? '10장이 안 되는 나머지도 사야 하니까 올림으로 어림해요.'
+              : '10개가 안 되는 나머지 귤은 팔 수 없으니까 버림으로 어림해요.',
+          ],
+          [
+            `${up ? '올림' : '버림'}하기`,
             `${josa(n, '을')} ${up ? '올림' : '버림'}하여 십의 자리까지 나타내면 ${is(groups * 10)}.`,
           ],
           [
             up ? '사야 하는 묶음의 수 구하기' : '팔 수 있는 봉지의 수 구하기',
-            `${groups * 10} ÷ 10 = ${groups}이므로 ${groups}${up ? '묶음을 사야 해요' : '봉지를 팔 수 있어요'}.`,
+            `10${up ? '장' : '개'}씩이니까 ${groups * 10} ÷ 10 = ${groups}${up ? '묶음이에요' : '봉지예요'}.`,
           ],
-          ['돈 구하기', `${price} × ${groups} = ${groups * price}원`],
+          [
+            '돈 구하기',
+            `한 ${up ? '묶음' : '봉지'}에 ${price}원이니까 ${price} × ${groups} = ${groups * price}원이에요.`,
+          ],
         ),
       };
     }
-    const money = notTen(11, 99) * 100;
+    // From 2100 when cutting down, so that the answer is not the 1000 of "1000원짜리"
+    const money = notTen(up ? 11 : 21, 99) * 100;
     const method = up ? '올림' : '버림';
     const answer = approximate(money, 1000, method);
     return {
@@ -912,11 +1021,11 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
         [
           '알맞은 어림 방법 찾기',
           up
-            ? '1000원이 안 되는 나머지도 내야 하므로 올림으로 어림해요.'
-            : '1000원이 안 되는 나머지는 지폐로 바꿀 수 없으므로 버림으로 어림해요.',
+            ? '1000원이 안 되는 나머지도 내야 하니까 올림으로 어림해요.'
+            : '1000원이 안 되는 나머지는 지폐로 바꿀 수 없으니까 버림으로 어림해요.',
         ],
         ...approximateSteps(money, 1000, method),
-        ['답 구하기', `답은 ${answer}원이에요.`],
+        ['답 구하기', `그래서 답은 ${answer}원이에요.`],
       ),
     };
   }
@@ -945,12 +1054,10 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
         ...picks.map(
           ({ unit, method }): Step => [
             `${method}하여 ${PLACES[unit]}까지 나타내기`,
-            approximateSteps(n, unit, method)
-              .map(([, content]) => content)
-              .join(' '),
+            approximateLine(n, unit, method),
           ],
         ),
-        ['차 구하기', `${big} - ${small} = ${big - small}`],
+        ['차 구하기', `큰 수에서 작은 수를 빼면 ${big} - ${small} = ${is(big - small)}.`],
       ),
     };
   }
@@ -969,14 +1076,36 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
   const phrase = atBelow
     ? `${PLACES[unit / 10]}에서 반올림하면 ${value}이 되는`
     : `${method}하여 ${PLACES[unit]}까지 나타내면 ${value}이 되는`;
-  const found: Step = [
-    '어림한 값이 되는 수의 범위 찾기',
-    {
-      올림: `올려서 ${value}이 되는 수는 ${value - unit}보다 크고 ${josa(value, '과')} 같거나 작은 수이므로 ${least}부터 ${most}까지예요.`,
-      버림: `버려서 ${value}이 되는 수는 ${josa(value, '과')} 같거나 크고 ${value + unit}보다 작은 수이므로 ${least}부터 ${most}까지예요.`,
-      반올림: `올려서 ${value}이 되는 수는 ${least}부터 ${value - 1}까지이고, 버려서 ${value}이 되는 수는 ${value}부터 ${most}까지예요.`,
-    }[method],
+  const [place, below] = [PLACES[unit], PLACES[unit / 10]];
+  const [raised, cut] = [
+    `올려서 ${josa(value, '이')} 되는 수 찾기`,
+    `버려서 ${josa(value, '이')} 되는 수 찾기`,
   ];
+  const together: Step = ['범위 정리하기', `그래서 ${least}부터 ${most}까지예요.`];
+  const ways: Record<Method, Step[]> = {
+    올림: [
+      [
+        raised,
+        `${least}부터 ${value - 1}까지는 ${place} 아래 수를 올려서 ${josa(value, '이')} 돼요.`,
+      ],
+      [`${value} 살펴보기`, `${josa(value, '은')} ${place} 아래 수가 0이라서 그대로 ${is(value)}.`],
+      together,
+    ],
+    버림: [
+      [cut, `${value}부터 ${most}까지는 ${place} 아래 수를 버려서 ${josa(value, '이')} 돼요.`],
+      [
+        `${value + unit} 살펴보기`,
+        `${josa(value + unit, '은')} 버림해도 ${because(value + unit)} 들어가지 않아요.`,
+      ],
+      together,
+    ],
+    반올림: [
+      [raised, `${below} 숫자가 5, 6, 7, 8, 9일 때 올려요. ${least}부터 ${value - 1}까지예요.`],
+      [cut, `${below} 숫자가 0, 1, 2, 3, 4일 때 버려요. ${value}부터 ${most}까지예요.`],
+      together,
+    ],
+  };
+  const found = ways[method];
   const hint = `${METHOD_NOTES[method]} ${value}보다 조금 작은 수와 조금 큰 수를 직접 어림해 보세요.`;
   if (counting) {
     const from = value - randomInt(3, 9);
@@ -990,10 +1119,14 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
       question: `${from} 이상 ${to} 이하인 자연수 중에서 ${phrase} 수는 모두 몇 개인가요?`,
       hint,
       correctAnswer: inside.length,
-      explanations: steps(found, [
-        '범위에 드는 수 세기',
-        `이 중에서 ${from} 이상 ${to} 이하인 수는 ${inside.join(', ')}이므로 모두 ${inside.length}개예요.`,
-      ]),
+      explanations: steps(
+        ...found,
+        [
+          `${from} 이상 ${to} 이하인 수 고르기`,
+          `이 중에서 ${from} 이상 ${to} 이하인 수는 ${is(inside.join(', '))}.`,
+        ],
+        ['개수 세기', `모두 ${inside.length}개예요.`],
+      ),
     };
   }
   // 40 itself is the least number cut down to 40 and the greatest raised to 40, so those are not asked
@@ -1004,7 +1137,7 @@ export function generateRoundingProblem(difficulty: Difficulty): Problem {
     question: `${phrase} 자연수 중에서 가장 ${big ? '큰' : '작은'} 수는 얼마인가요?`,
     hint,
     correctAnswer: big ? most : least,
-    explanations: steps(found, [
+    explanations: steps(...found, [
       '답 구하기',
       `이 중에서 가장 ${big ? '큰' : '작은'} 수는 ${is(big ? most : least)}.`,
     ]),

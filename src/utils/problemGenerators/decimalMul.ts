@@ -1,6 +1,5 @@
 import type { Difficulty, Problem, StepExplanation } from '../../types/math';
-import { josa, pickOne, randomInt } from '../mathHelpers';
-import { decimalResultText } from './decimals';
+import { because, copula, josa, pickOne, randomInt } from '../mathHelpers';
 
 // A factor kept as its digits and decimal places so products use integer arithmetic: 0.3 -> { digits: 3, places: 1 }
 interface Factor {
@@ -25,7 +24,36 @@ const tenths = (min = 2, max = 9) => {
 };
 const hundredths = () => factor(pickOne(HUNDREDTHS), 2);
 const natural = () => factor(randomInt(2, 9), 0);
-const placesText = (f: Factor) => (f.places ? `소수 ${PLACE_WORD[f.places]} 자리` : '자연수');
+// "이에요" after 5.6kg (킬로그램), "예요" after L, km and m²
+const unitEnd = (unit: string) => (unit === 'kg' ? '이에요' : copula(unit));
+const placesText = (f: Factor) => (f.places ? `소수 ${PLACE_WORD[f.places]} 자리 수` : '자연수');
+
+// A product beyond the times table is split at the tens: 13 × 15 = 13 × 10 + 13 × 5 = 130 + 65 = 195.
+// When both numbers have two digits the second one is split.
+function productLine(x: number, y: number): string {
+  if (x < 10 && y < 10) return `${x} × ${y} = ${x * y}`;
+  const [tens, ones] = y >= 10 ? [y - (y % 10), y % 10] : [x - (x % 10), x % 10];
+  const [first, second, parts] =
+    y >= 10
+      ? [`${x} × ${tens}`, `${x} × ${ones}`, [x * tens, x * ones]]
+      : [`${tens} × ${y}`, `${ones} × ${y}`, [tens * y, ones * y]];
+  return `${x} × ${y} = ${first} + ${second} = ${parts[0]} + ${parts[1]} = ${x * y}`;
+}
+
+// digits / 10^places as moving the point: every place is written first (0.30), then the 0s at the end go.
+// Moving past the digits leaves places to fill: 9 -> 0.09
+function shiftLeftText(digits: number, places: number): string {
+  const value = digits / 10 ** places;
+  const full = value.toFixed(places);
+  const moved = `${digits}에서 소수점을 왼쪽으로 ${places}칸 옮기면 ${full}`;
+  return [
+    String(digits).length < places && '옮길 자리가 모자라면 빈자리에 0을 채워요.',
+    `${moved}${copula(full)}.`,
+    String(value) !== full && `소수 끝자리 0을 생략하면 ${value}${copula(value)}.`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
 
 // Numbers the steps in order, so trimmed or combined explanations still read 1단계, 2단계, ...
 const numbered = (steps: StepExplanation[]) =>
@@ -40,16 +68,23 @@ function multiply(a: Factor, b: Factor) {
   const product = a.digits * b.digits;
   const places = a.places + b.places;
   const answer = product / 10 ** places;
+  const productPlaces = `소수 ${PLACE_WORD[places]} 자리 수`;
+  // "0.6과 0.4는 둘 다 ..." instead of naming the same kind twice
+  const kinds =
+    a.places && a.places === b.places
+      ? `${josa(a.text, '과')} ${josa(b.text, '은')} 둘 다 ${placesText(a)}예요.`
+      : `${josa(a.text, '은')} ${placesText(a)}, ${josa(b.text, '은')} ${placesText(b)}예요.`;
+  const counted =
+    a.places && b.places
+      ? `${kinds}\n자리 수를 더하면 ${a.places} + ${b.places} = ${because(places)} 곱은 ${productPlaces}예요.`
+      : `${kinds}\n그래서 곱도 ${productPlaces}예요.`;
   const steps: StepExplanation[] = [
-    { title: '자연수처럼 곱하기', content: `${a.digits} × ${b.digits} = ${product}` },
     {
-      title: '소수점 아래 자리 수 세기',
-      content: `${josa(a.text, '은')} ${placesText(a)}, ${josa(b.text, '은')} ${placesText(b)}이므로 곱은 소수 ${PLACE_WORD[places]} 자리예요.`,
+      title: '자연수처럼 곱하기',
+      content: `소수점이 없다고 생각하고 곱해요.\n${productLine(a.digits, b.digits)}`,
     },
-    {
-      title: '소수점 찍기',
-      content: `${product}에서 소수점을 왼쪽으로 ${places}칸 옮기면 ${decimalResultText(product, places)}`,
-    },
+    { title: '소수점 아래 자리 수 세기', content: counted },
+    { title: '소수점 찍기', content: shiftLeftText(product, places) },
   ];
   return { product, places, answer, steps };
 }
@@ -118,14 +153,14 @@ export function generateDecimalMulProblem(difficulty: Difficulty): Problem {
       explanations: numbered([
         {
           title: '소수점이 옮겨지는 칸 수',
-          content: `${josa(10 ** zeros, '은')} 0이 ${zeros}개이므로 곱의 소수점이 오른쪽으로 ${zeros}칸 옮겨져요.`,
+          content: `${10 ** zeros}에는 0이 ${zeros}개 있어요.\n그래서 곱의 소수점이 오른쪽으로 ${zeros}칸 옮겨져요.`,
         },
         {
           title: '소수점 찍기',
           content:
             zeros > places
-              ? `${d.text}의 소수점을 오른쪽으로 ${zeros}칸 옮기고 빈자리에 0을 채우면 ${answer}입니다.`
-              : `${d.text}의 소수점을 오른쪽으로 ${zeros}칸 옮기면 ${answer}입니다.`,
+              ? `${d.text}의 소수점을 오른쪽으로 ${zeros}칸 옮기고 빈자리에 0을 채우면 ${answer}${copula(answer)}.`
+              : `${d.text}의 소수점을 오른쪽으로 ${zeros}칸 옮기면 ${answer}${copula(answer)}.`,
         },
       ]),
     };
@@ -147,11 +182,11 @@ export function generateDecimalMulProblem(difficulty: Difficulty): Problem {
       explanations: numbered([
         {
           title: '소수점이 옮겨지는 칸 수',
-          content: `${josa(small.text, '은')} ${placesText(small)}이므로 곱의 소수점이 왼쪽으로 ${places}칸 옮겨져요.`,
+          content: `${josa(small.text, '은')} ${placesText(small)}예요.\n그래서 곱의 소수점이 왼쪽으로 ${places}칸 옮겨져요.`,
         },
         {
           title: '소수점 찍기',
-          content: `${n}에서 소수점을 왼쪽으로 ${places}칸 옮기면 ${decimalResultText(n, places)}`,
+          content: shiftLeftText(n, places),
         },
       ]),
     };
@@ -183,7 +218,7 @@ export function generateDecimalMulProblem(difficulty: Difficulty): Problem {
         steps[1],
         {
           title: '계산해서 확인하기',
-          content: `${a.text} × ${b.text} = ${answer}에서 소수점 아래 ${PLACE_ORDINAL[places]} 자리까지 있으므로 답은 ${places}입니다.`,
+          content: `${a.text} × ${b.text} = ${answer}${copula(answer)}.\n소수점 아래 ${PLACE_ORDINAL[places]} 자리까지 있으니까 답은 ${places}${copula(places)}.`,
         },
       ]),
     };
@@ -205,29 +240,35 @@ export function generateDecimalMulProblem(difficulty: Difficulty): Problem {
       ...base,
       subtopic: '자연수의 곱을 이용하기',
       question: `${x} × ${y} = ${x * y}임을 이용하여 ${a.text} × ${josa(b.text, '을')} 구하세요.`,
-      hint: '자연수의 곱은 그대로이고, 소수점 아래 자리 수만큼 소수점을 왼쪽으로 옮기면 돼요.',
+      hint: '곱의 숫자는 자연수의 곱과 같아요. 두 소수의 소수점 아래 자리 수를 더한 만큼 소수점을 왼쪽으로 옮겨요.',
       correctAnswer: answer,
-      explanations: numbered(steps.slice(1)),
+      explanations: numbered([
+        {
+          title: '자연수의 곱과 비교하기',
+          content: `${a.text} × ${josa(b.text, '은')} ${x} × ${josa(y, '과')} 숫자가 같고 소수점 위치만 달라요.\n그래서 ${x * y}에서 소수점만 옮기면 돼요.`,
+        },
+        ...steps.slice(1),
+      ]),
     };
   }
 
   if (type === 'word_problem' || type === 'square') {
-    // easy: (소수) × (자연수); medium: (소수) × (소수) with lengths above 1; hard: hundredths as in 0.25 × 1.5
-    const hundredthsWord = difficulty === 'hard' && type === 'word_problem';
-    const a = difficulty === 'easy' ? tenths() : hundredthsWord ? hundredths() : tenths(2, 19);
+    // easy: (소수) × (자연수); medium: 0.6 × 2.5, one digit times two so it can be done in the head;
+    // hard: hundredths as in 0.25 × 1.5, or a square with a side up to 1.9
+    const a = type === 'square' ? tenths(2, 19) : difficulty === 'hard' ? hundredths() : tenths();
     const b =
       type === 'square'
         ? a
         : difficulty === 'easy'
           ? natural()
-          : factor(pickOne(hundredthsWord ? [15, 25] : [15, 25, 35, 45]), 1);
+          : factor(pickOne(difficulty === 'hard' ? [15, 25] : [15, 25, 35, 45]), 1);
     const { answer, steps } = multiply(a, b);
     const [question, unit, setup] =
       type === 'square'
         ? [
             `한 변의 길이가 ${a.text}m인 정사각형 모양 천의 넓이는 몇 m²인가요?`,
             'm²',
-            '(한 변의 길이) × (한 변의 길이)로',
+            '정사각형의 넓이는 (한 변의 길이) × (한 변의 길이)로',
           ]
         : pickOne(WORD_PROBLEMS)(a.text, b.text);
     return {
@@ -236,10 +277,14 @@ export function generateDecimalMulProblem(difficulty: Difficulty): Problem {
       question,
       hint: `${setup} 식을 세워 보세요. ${calcHint(a, b)}`,
       correctAnswer: answer,
-      explanations: [
-        ...numbered([{ title: '식 세우기', content: `${a.text} × ${b.text}` }, ...steps]),
-        { title: '답', content: `${answer}${unit}` },
-      ],
+      explanations: numbered([
+        { title: '식 세우기', content: `${setup} 구해요.\n${a.text} × ${b.text}` },
+        ...steps,
+        {
+          title: '답 구하기',
+          content: `${a.text} × ${b.text} = ${because(answer)} 답은 ${answer}${unit}${unitEnd(unit)}.`,
+        },
+      ]),
     };
   }
 

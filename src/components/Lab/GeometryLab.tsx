@@ -4,6 +4,7 @@ import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { josa } from '../../utils/mathHelpers';
 import { GameIcon } from '../GameIcon';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 const TABS = [
@@ -35,6 +36,59 @@ const TABS = [
     icon: <polygon points="10,1 19,10 10,19 1,10" fill="#a855f7" stroke="#6d28d9" />,
   },
 ] as const;
+
+// The ideas behind the tab that is open; each example uses the numbers the tab starts with
+export const CONCEPTS: Record<(typeof TABS)[number]['id'], { points: string[]; example: string }> =
+  {
+    perimeter: {
+      points: [
+        '둘레는 도형의 가장자리를 한 바퀴 돈 길이예요. 모든 변의 길이를 더하면 돼요.',
+        '직사각형과 평행사변형은 마주 보는 변의 길이가 같아서 (두 변의 합) × 2예요.',
+        '마름모와 정다각형은 변의 길이가 모두 같아서 (한 변의 길이) × (변의 수)예요.',
+      ],
+      example: '가로 6cm, 세로 4cm인 직사각형의 둘레는 (6 + 4) × 2 = 20cm',
+    },
+    unit: {
+      points: [
+        '넓이는 한 변이 1cm인 정사각형(1cm²)이 몇 개 들어가는지로 재요.',
+        '넓은 곳은 한 변이 1m인 정사각형(1m²)이나 한 변이 1km인 정사각형(1km²)으로 재요.',
+        '1m²에는 1cm²가 한 줄에 100개씩 100줄 들어가요. 그래서 1m² = 10000cm²예요.',
+      ],
+      example: '3m²는 1m²가 3개니까 3 × 10000 = 30000cm²',
+    },
+    parallelogram: {
+      points: [
+        '평행한 두 변이 밑변이고, 두 밑변 사이의 거리가 높이예요.',
+        '높이를 따라 잘라 옮겨 붙이면 직사각형이 돼요. 넓이는 그대로예요.',
+        '그래서 평행사변형의 넓이는 밑변 × 높이예요. 비스듬한 변의 길이는 쓰지 않아요.',
+      ],
+      example: '밑변 8cm, 높이 5cm인 평행사변형의 넓이는 8 × 5 = 40cm²',
+    },
+    triangle: {
+      points: [
+        '높이는 꼭짓점에서 밑변에 수직으로 그은 선분의 길이예요.',
+        '똑같은 삼각형 2개를 붙이면 평행사변형이 돼요. 삼각형은 그 절반이에요.',
+        '그래서 삼각형의 넓이는 (밑변 × 높이) ÷ 2예요.',
+      ],
+      example: '밑변 8cm, 높이 6cm인 삼각형의 넓이는 (8 × 6) ÷ 2 = 24cm²',
+    },
+    trapezoid: {
+      points: [
+        '평행한 두 변이 윗변과 아랫변이고, 그 사이의 거리가 높이예요.',
+        '똑같은 사다리꼴 2개를 붙이면 밑변이 (윗변 + 아랫변)인 평행사변형이 돼요.',
+        '사다리꼴은 그 절반이라서 넓이는 (윗변 + 아랫변) × 높이 ÷ 2예요.',
+      ],
+      example: '윗변 4cm, 아랫변 8cm, 높이 5cm인 사다리꼴의 넓이는 (4 + 8) × 5 ÷ 2 = 30cm²',
+    },
+    rhombus: {
+      points: [
+        '마름모를 꼭 맞게 둘러싼 직사각형의 가로와 세로는 두 대각선의 길이와 같아요.',
+        '마름모의 넓이는 그 직사각형 넓이의 절반이에요.',
+        '그래서 마름모의 넓이는 (한 대각선 × 다른 대각선) ÷ 2예요.',
+      ],
+      example: '두 대각선이 8cm, 6cm인 마름모의 넓이는 (8 × 6) ÷ 2 = 24cm²',
+    },
+  };
 
 // A tablet held sideways shows the drawing next to its controls, so that both stay in view
 const PANEL =
@@ -441,7 +495,7 @@ export const AreaUnitPanel: React.FC = () => {
           <p className="mt-1 text-xs text-slate-300">
             <GameIcon name="uiBulb" className="h-4 w-4" />{' '}
             {full
-              ? `1${big}²를 가득 채웠어요! 한 변의 길이는 1${small}의 ${per}배이지만, 넓이는 1${small}²의 ${per} × ${per} = ${rate}배예요.`
+              ? `1${big}²를 가득 채웠어요! 한 변의 길이는 1${small}의 ${per}배예요. 넓이는 1${small}²의 ${per} × ${per} = ${rate}배예요.`
               : `${per}줄을 모두 채우면 1${big}²가 돼요. 줄 수를 끝까지 늘려 보세요.`}
           </p>
         </div>
@@ -736,8 +790,8 @@ export const TrianglePanel: React.FC = () => {
                 : '꼭짓점을 옆으로 옮겨 보세요. 모양이 달라져도 밑변과 높이가 같으면 넓이가 같아요.'}
             </p>
             <p className="text-xs text-slate-300 mt-1">
-              똑같은 삼각형 2개를 붙이면 평행사변형(밑변 × 높이)이 되기 때문에{' '}
-              <strong>반으로 나누는(÷ 2)</strong> 거예요.
+              똑같은 삼각형 2개를 붙이면 평행사변형(밑변 × 높이)이 돼요. 삼각형은 그 절반이라서{' '}
+              <strong>반으로 나눠요(÷ 2).</strong>
             </p>
           </div>
         </div>
@@ -803,8 +857,8 @@ export const GeometryLab: React.FC = () => {
             다각형의 둘레와 넓이 실험실
           </h3>
           <p className="text-sm text-slate-500 mt-1">
-            변을 펼쳐 둘레를 재고, 도형을 자르고 이어 붙여 왜 이런 넓이 공식이 나왔는지 직접
-            체험해요.
+            변을 펼쳐 둘레를 재고, 도형을 자르고 이어 붙이면서 넓이 구하는 방법이 왜 그런지
+            알아봐요.
           </p>
         </div>
 
@@ -838,6 +892,7 @@ export const GeometryLab: React.FC = () => {
         </div>
       </div>
 
+      <LabConcept points={CONCEPTS[shape].points} example={CONCEPTS[shape].example} />
       <LabGuide />
 
       {shape === 'perimeter' && <PerimeterPanel />}
@@ -1142,10 +1197,10 @@ export const GeometryLab: React.FC = () => {
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
-          <strong>기억해요:</strong> 둘레는 모든 변의 길이의 합이에요. 직사각형의 넓이 = 가로 ×
-          세로, 평행사변형의 넓이 = 밑변 × 높이, 삼각형의 넓이 = (밑변 × 높이) ÷ 2, 사다리꼴의 넓이
-          = (윗변 + 아랫변) × 높이 ÷ 2, 마름모의 넓이 = (한 대각선 × 다른 대각선) ÷ 2예요. 1m² =
-          10000cm², 1km² = 1000000m²예요.
+          <strong>기억해요:</strong> 둘레는 모든 변의 길이의 합이에요. 직사각형의 넓이는 가로 ×
+          세로, 평행사변형의 넓이는 밑변 × 높이예요. 삼각형은 (밑변 × 높이) ÷ 2, 사다리꼴은 (윗변 +
+          아랫변) × 높이 ÷ 2, 마름모는 (한 대각선 × 다른 대각선) ÷ 2예요. 세 도형은 모두 절반이라서
+          ÷ 2를 해요. 1m² = 10000cm², 1km² = 1000000m²예요.
         </p>
       </div>
     </div>

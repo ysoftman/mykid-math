@@ -1,5 +1,5 @@
 import type { Difficulty, Problem, ProblemVisual } from '../../types/math';
-import { josa, pickOne, randomInt, shuffle } from '../mathHelpers';
+import { josa, pickOne, randomInt, shuffle, steps } from '../mathHelpers';
 
 export type NetFace = 'top' | 'left' | 'front' | 'right' | 'back' | 'bottom';
 export type NetSide = 'top' | 'right' | 'bottom' | 'left';
@@ -84,9 +84,47 @@ const PART_MEANING: Record<Part, string> = {
   꼭짓점: '모서리와 모서리가 만나는 점',
 };
 
-const PARTS_EXPLANATION = {
-  title: '1단계: 직육면체와 정육면체의 구성 요소',
-  content: '면은 6개(위·아래·앞·뒤·왼쪽·오른쪽), 모서리는 12개, 꼭짓점은 8개예요.',
+// A way to count each part without missing one, and the sum it leads to
+const PART_COUNTING: Record<Part, [how: string, sum: string]> = {
+  면: ['위와 아래에 2개, 옆으로 빙 둘러 4개가 있어요.', '2 + 4 = 6'],
+  모서리: [
+    '윗면 둘레에 4개, 아랫면 둘레에 4개가 있어요.\n위와 아래를 잇는 모서리도 4개 있어요.',
+    '4 + 4 + 4 = 12',
+  ],
+  꼭짓점: ['윗면의 귀퉁이에 4개, 아랫면의 귀퉁이에 4개가 있어요.', '4 + 4 = 8'],
+};
+
+// What the solid and dashed lines of a sketch tell about each part
+const SKETCH_HINT: Record<Part, string> = {
+  면: '겨냥도에서 보이지 않는 모서리는 점선으로 그려요. 변이 모두 실선인 면이 보이는 면이에요.',
+  모서리:
+    '겨냥도에서 보이는 모서리는 실선으로, 보이지 않는 모서리는 점선으로 그려요. 실선과 점선을 따로 세어 보세요.',
+  꼭짓점:
+    '겨냥도에서 보이지 않는 모서리는 점선으로 그려요. 점선끼리 만나는 곳이 보이지 않는 꼭짓점이에요.',
+};
+// How to count the parts in sight and out of sight on the sketch: [보이는, 보이지 않는]
+const SKETCH_COUNTING: Record<Part, [string, string]> = {
+  면: [
+    '변이 모두 실선인 면은 앞, 위, 오른쪽 면이에요.\n그래서 보이는 면은 3개예요.',
+    '점선이 있는 면은 뒤, 아래, 왼쪽 면이에요.\n그래서 보이지 않는 면은 3개예요.',
+  ],
+  모서리: [
+    '실선을 세면 9개예요.\n그래서 보이는 모서리는 9개예요.',
+    '점선을 세면 3개예요.\n그래서 보이지 않는 모서리는 3개예요.',
+  ],
+  꼭짓점: [
+    '점선 3개가 만나는 뒤쪽 꼭짓점 1개만 보이지 않아요.\n8 - 1 = 7이니까 보이는 꼭짓점은 7개예요.',
+    '점선 3개가 만나는 뒤쪽 꼭짓점은 보이지 않아요.\n나머지는 모두 보이니까 보이지 않는 꼭짓점은 1개예요.',
+  ],
+};
+
+// "7 × 12 = 7 × 10 + 7 × 2 = 70 + 14 = 84": a product past the times table, split at the tens to do in the head
+const times = (a: number, b: number) => {
+  const [big, small] = a > b ? [a, b] : [b, a];
+  const [tens, ones] = [Math.floor(big / 10) * 10, big % 10];
+  if (small >= 10 || tens === 0 || ones === 0) return `${a} × ${b} = ${a * b}`;
+  const part = (n: number) => (a > b ? `${n} × ${small}` : `${small} × ${n}`);
+  return `${a} × ${b} = ${part(tens)} + ${part(ones)} = ${tens * small} + ${ones * small} = ${a * b}`;
 };
 
 const NET_TYPES = [
@@ -205,19 +243,18 @@ function netProblem(
       visual: { kind: 'cube-nets', nets: patterns.map(randomCells) },
       hint: '정사각형 하나를 바닥에 놓고 나머지를 하나씩 세워 접는다고 생각해 보세요. 겹치는 면이 있으면 정육면체가 되지 않아요.',
       correctAnswer: answer,
-      explanations: [
-        {
-          title: '1단계: 전개도인지 알아보는 방법',
-          content:
-            '접었을 때 정사각형 6개가 서로 겹치지 않고 면 6개가 되어야 정육면체의 전개도예요.',
-        },
-        {
-          title: '2단계: 번호 고르기',
-          content: hard
-            ? `${answer}번은 접으면 겹치는 면이 있어서 정육면체가 되지 않아요. 나머지는 모두 정육면체의 전개도예요.`
-            : `${answer}번은 접으면 겹치는 면 없이 정육면체가 돼요. 나머지는 접으면 겹치는 면이 있어요.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '전개도인지 알아보는 방법',
+          '접었을 때 정사각형 6개가 겹치지 않고 면 6개가 되어야 해요.\n두 개가 같은 자리에 겹치면 한 면이 비어서 정육면체가 안 돼요.',
+        ],
+        [
+          '번호 고르기',
+          hard
+            ? `${answer}번은 접으면 겹치는 면이 있어서 정육면체가 안 돼요.\n나머지는 모두 정육면체의 전개도예요.`
+            : `${answer}번은 접으면 겹치는 면 없이 정육면체가 돼요.\n나머지는 접으면 겹치는 면이 있어요.`,
+        ],
+      ),
     };
   }
 
@@ -229,6 +266,17 @@ function netProblem(
   const faceName = (f: NetFace) => `면 ${letterOf(f)}`;
   const faceList = (faces: NetFace[]) => `면 ${byLetter(faces).map(letterOf).join(', ')}`;
   const sideName = ([f, side]: NetEdge) => `${faceName(f)}의 ${SIDE_NAMES[side]}`;
+  // How two cut sides find each other, by where they lie in the cross: at a corner of the middle face,
+  // at both ends of the row, or between the row and the face that closes it like a lid
+  const howTheyMeet = (edge: NetEdge, partner: NetEdge) => {
+    const pair = `${sideName(edge)}과 ${sideName(partner)}`;
+    const faces = [edge[0], partner[0]];
+    if (!faces.includes('back'))
+      return `${pair}은 한 점에서 만나 벌어져 있어요.\n접으면 벌어진 틈이 닫히면서 두 변이 맞닿아 한 모서리가 돼요.`;
+    if (faces.includes('left'))
+      return `옆으로 이어진 네 면을 빙 둘러 세우면 양쪽 끝이 만나요.\n그래서 ${pair}이 맞닿아 한 모서리가 돼요.`;
+    return `옆으로 이어진 네 면을 빙 둘러 세우고, 위와 아래의 면을 뚜껑처럼 덮어요.\n그러면 ${pair}이 맞닿아 한 모서리가 돼요.`;
+  };
 
   // Problems about faces and lines give no lengths, so either solid works
   const shape: NetVisual = { kind: 'cuboid-net', size: isCube ? [1, 1, 1] : netSize(8) };
@@ -239,6 +287,8 @@ function netProblem(
     const others = shuffle(NET_FACES.filter((f) => f !== face && f !== opposite)).slice(0, 3);
     const choices = shuffle([opposite, ...others]);
     const asked = difficulty === 'easy' ? '평행한 면' : '만나지 않는 면';
+    const inRow = face !== 'top' && face !== 'bottom';
+    const answer = choices.indexOf(opposite) + 1;
     return {
       ...base,
       subtopic: '전개도에서 평행한 면',
@@ -246,18 +296,18 @@ function netProblem(
         .map((f, i) => `${'①②③④'[i]} ${faceName(f)}`)
         .join('\n')}`,
       visual: { ...shape, letters },
-      hint: '옆으로 이어진 네 면은 한 칸 건너뛴 면끼리 마주 보고, 위와 아래에 붙은 두 면도 서로 마주 봐요.',
-      correctAnswer: choices.indexOf(opposite) + 1,
-      explanations: [
-        {
-          title: '1단계: 마주 보는 면 찾기',
-          content: `전개도를 접으면 ${faceName(face)}와 ${faceName(opposite)}가 마주 봐요. 마주 보는 두 면은 서로 평행하고 만나지 않아요.`,
-        },
-        {
-          title: '2단계: 번호 고르기',
-          content: `${faceName(opposite)}를 고르면 되므로 답은 ${choices.indexOf(opposite) + 1}번이에요.`,
-        },
-      ],
+      hint: `접었을 때 마주 보는 두 면은 ${difficulty === 'easy' ? '서로 평행해요' : '서로 만나지 않아요'}. 옆으로 이어진 네 면은 한 칸 건너뛴 면끼리 마주 보고, 위와 아래에 붙은 두 면도 서로 마주 봐요.`,
+      correctAnswer: answer,
+      explanations: steps(
+        [
+          '마주 보는 면 찾기',
+          `${faceName(face)}와 ${faceName(opposite)}는 ${inRow ? '옆으로 이어진 네 면에서 한 칸 건너뛴 면' : '위와 아래에 따로 붙은 면'}이에요.\n접으면 서로 마주 봐요.`,
+        ],
+        [
+          '번호 고르기',
+          `마주 보는 두 면은 서로 평행하고 만나지 않아요.\n${faceName(opposite)}를 고르면 되니까 답은 ${answer}번이에요.`,
+        ],
+      ),
     };
   }
 
@@ -271,16 +321,16 @@ function netProblem(
         visual: { ...shape, letters },
         hint: '먼저 그 면과 평행한 면을 찾아요. 평행하지 않은 나머지 면은 모두 그 면과 수직으로 만나요.',
         correctAnswer: rest.length,
-        explanations: [
-          {
-            title: '1단계: 평행한 면 찾기',
-            content: `전개도를 접으면 ${faceName(face)}와 ${faceName(opposite)}가 마주 보므로 서로 평행해요.`,
-          },
-          {
-            title: '2단계: 수직인 면 세기',
-            content: `나머지 ${faceList(rest)}가 ${faceName(face)}와 수직이므로 모두 ${rest.length}개예요.`,
-          },
-        ],
+        explanations: steps(
+          [
+            '평행한 면 찾기',
+            `전개도를 접으면 ${faceName(face)}와 ${faceName(opposite)}가 마주 봐요.\n마주 보는 두 면은 서로 평행해요.`,
+          ],
+          [
+            '수직인 면 세기',
+            `나머지 ${faceList(rest)}가 ${faceName(face)}와 수직으로 만나요.\n모두 ${rest.length}개예요.`,
+          ],
+        ),
       };
     }
     const second =
@@ -296,19 +346,24 @@ function netProblem(
       visual: { ...shape, letters },
       hint: '두 면과 각각 평행한 면을 먼저 찾아요. 두 면과, 그 면에 평행한 면을 빼고 남은 면을 세어 보세요.',
       correctAnswer: both.length,
-      explanations: [
-        {
-          title: '1단계: 평행한 면 찾기',
-          content:
-            second === opposite
-              ? `전개도를 접으면 ${faceName(pair[0])}와 ${faceName(pair[1])}는 마주 보므로 서로 평행해요. 그래서 한 면과 수직인 면은 다른 면과도 수직이에요.`
-              : `전개도를 접으면 ${pair.map((f) => `${faceName(f)}와 ${faceName(NET_OPPOSITE[f])}`).join(', ')}가 마주 보므로 서로 평행해요.`,
-        },
-        {
-          title: '2단계: 남은 면 세기',
-          content: `남은 ${faceList(both)}가 두 면에 모두 수직이므로 ${both.length}개예요.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '평행한 면 찾기',
+          second === opposite
+            ? `전개도를 접으면 ${faceName(pair[0])}와 ${faceName(pair[1])}는 서로 마주 봐요.\n마주 보는 두 면은 평행해서, 한 면과 수직인 면은 다른 면과도 수직이에요.`
+            : `전개도를 접으면 ${pair.map((f) => `${faceName(f)}와 ${faceName(NET_OPPOSITE[f])}`).join(', ')}가 서로 마주 봐요.\n마주 보는 두 면은 평행해서 수직이 될 수 없어요.`,
+        ],
+        [
+          '수직이 아닌 면 빼기',
+          second === opposite
+            ? '물어본 두 면은 서로 평행해서 답이 아니에요.\n면 6개에서 2개를 빼면 6 - 2 = 4개가 남아요.'
+            : '물어본 두 면과, 그 면에 평행한 두 면은 답이 아니에요.\n면 6개에서 4개를 빼면 6 - 4 = 2개가 남아요.',
+        ],
+        [
+          '남은 면 세기',
+          `남은 ${faceList(both)}가 두 면에 모두 수직이에요.\n그래서 ${both.length}개예요.`,
+        ],
+      ),
     };
   }
 
@@ -323,16 +378,13 @@ function netProblem(
       visual: shape,
       hint: '전개도에서 접는 선은 점선, 자르는 선은 실선이에요. 면과 면이 이어진 곳을 빠짐없이 세어 보세요.',
       correctAnswer: NET_FOLDS.length,
-      explanations: [
-        {
-          title: '1단계: 접는 선 찾기',
-          content: '전개도에서 면과 면이 이어진 곳의 점선이 접는 선이에요.',
-        },
-        {
-          title: '2단계: 세기',
-          content: `옆으로 이어진 네 면 사이에 3개, 위와 아래에 붙은 면에 1개씩 있으므로 모두 ${NET_FOLDS.length}개예요.`,
-        },
-      ],
+      explanations: steps(
+        ['접는 선 찾기', '전개도에서 면과 면이 이어진 곳의 점선이 접는 선이에요.'],
+        [
+          '세기',
+          `옆으로 이어진 네 면 사이에 3개, 위와 아래에 붙은 면에 1개씩 있어요.\n3 + 1 + 1 = ${NET_FOLDS.length}개예요.`,
+        ],
+      ),
     };
   }
 
@@ -342,18 +394,18 @@ function netProblem(
       subtopic: '전개도를 만들 때 자른 모서리',
       question: `${solid} 모양 상자의 모서리를 잘라 펼쳤더니 그림과 같은 전개도가 되었어요. 자른 모서리는 모두 몇 개인가요?`,
       visual: shape,
-      hint: `${solid}의 모서리는 12개예요. 접는 선(점선)은 자르지 않고 남은 모서리예요.`,
+      hint: `${solid}의 모서리가 모두 몇 개인지 떠올려 보세요. 접는 선(점선)은 자르지 않고 남긴 모서리예요.`,
       correctAnswer: NET_JOINS.length,
-      explanations: [
-        {
-          title: '1단계: 자르지 않은 모서리 세기',
-          content: `접는 선(점선) ${NET_FOLDS.length}개는 자르지 않고 남은 모서리예요.`,
-        },
-        {
-          title: '2단계: 자른 모서리 구하기',
-          content: `모서리 12개 중에서 남은 모서리를 빼면 12 - ${NET_FOLDS.length} = ${NET_JOINS.length}개예요.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '자르지 않은 모서리 세기',
+          `접는 선(점선) ${NET_FOLDS.length}개는 자르지 않고 남긴 모서리예요.`,
+        ],
+        [
+          '자른 모서리 구하기',
+          `${solid}의 모서리는 12개예요. 여기서 남긴 모서리를 빼요.\n12 - ${NET_FOLDS.length} = ${NET_JOINS.length}개를 잘랐어요.`,
+        ],
+      ),
     };
   }
 
@@ -366,22 +418,16 @@ function netProblem(
     return {
       ...base,
       subtopic: '전개도를 접었을 때 맞닿는 변',
-      question: `${solid}의 전개도예요. 접었을 때 ${faceName(edge[0])}의 색칠한 변과 맞닿는 변이 있는 면은 몇 번인가요?\n${choices
+      question: `${solid}의 전개도예요. 접었을 때 ${faceName(edge[0])}의 색칠한 변과 맞닿아 한 모서리가 되는 변이 있는 면은 몇 번인가요?\n${choices
         .map((f, i) => `${'①②③④'[i]} ${faceName(f)}`)
         .join('\n')}`,
       visual: { ...shape, letters, mark: { face: edge[0], side: edge[1] } },
-      hint: '접는 선이 가장 많은 가운데 면을 바닥에 놓고 나머지 면을 하나씩 세워 접는다고 생각해 보세요. 색칠한 변이 어느 면의 변과 맞닿을까요?',
+      hint: '옆으로 이어진 네 면을 빙 둘러 세우고, 위와 아래의 면을 뚜껑처럼 덮는다고 생각해 보세요. 색칠한 변이 어느 면의 변과 맞닿을까요?',
       correctAnswer: answer,
-      explanations: [
-        {
-          title: '1단계: 맞닿는 변 찾기',
-          content: `전개도를 접으면 ${sideName(edge)}과 ${sideName(partner)}이 맞닿아 한 모서리가 돼요.`,
-        },
-        {
-          title: '2단계: 번호 고르기',
-          content: `맞닿는 변이 ${faceName(partner[0])}에 있으므로 답은 ${answer}번이에요.`,
-        },
-      ],
+      explanations: steps(
+        ['맞닿는 변 찾기', howTheyMeet(edge, partner)],
+        ['번호 고르기', `맞닿는 변이 ${faceName(partner[0])}에 있으니까 답은 ${answer}번이에요.`],
+      ),
     };
   }
 
@@ -394,13 +440,13 @@ function netProblem(
       visual: { kind: 'cuboid-net', size: [1, 1, 1], labels: { width: `${edge}cm` } },
       hint: '전개도의 둘레를 따라가며 정사각형의 변이 몇 개인지 세어 보세요. 접는 선(점선)은 둘레가 아니에요.',
       correctAnswer: edge * 14,
-      explanations: [
-        {
-          title: '1단계: 둘레에 있는 변의 수',
-          content: `전개도의 둘레에는 길이가 ${edge}cm인 변이 14개 있어요.`,
-        },
-        { title: '2단계: 둘레 구하기', content: `${edge} × 14 = ${edge * 14}cm` },
-      ],
+      explanations: steps(
+        [
+          '둘레에 있는 변의 수',
+          '전개도의 바깥쪽 실선을 따라 한 바퀴 돌며 세어요.\n정사각형의 변이 14개 있어요.',
+        ],
+        ['둘레 구하기', `${edge}cm인 변이 14개니까 곱해요.\n${times(edge, 14)}cm예요.`],
+      ),
     };
   }
 
@@ -417,6 +463,7 @@ function netProblem(
     const [p, q] = FACE_EDGES[face];
     const around = Math.random() < 0.5;
     const answer = around ? (size[p] + size[q]) * 2 : size[p] * size[q];
+    const place = ['left', 'front', 'right', 'back'].indexOf(face);
     return {
       ...base,
       subtopic: '전개도에서 한 면의 둘레와 넓이',
@@ -424,18 +471,21 @@ function netProblem(
       visual: { ...visual, letters },
       hint: `먼저 그 면의 두 변이 가로, 세로, 높이 중 어느 것인지 찾아보세요. 그다음 직사각형의 ${around ? '둘레를' : '넓이를'} 구해요.`,
       correctAnswer: answer,
-      explanations: [
-        {
-          title: '1단계: 면의 변의 길이 찾기',
-          content: `${faceName(face)}는 ${EDGE_NAMES[p]} ${size[p]}cm와 ${EDGE_NAMES[q]} ${size[q]}cm를 두 변으로 하는 직사각형이에요.`,
-        },
-        {
-          title: '2단계: 계산하기',
-          content: around
-            ? `(${size[p]} + ${size[q]}) × 2 = ${size[p] + size[q]} × 2 = ${answer}cm`
-            : `${size[p]} × ${size[q]} = ${answer}cm²`,
-        },
-      ],
+      explanations: steps(
+        [
+          '면의 변의 길이 찾기',
+          `${faceName(face)}는 ${place < 0 ? '위나 아래에 따로 붙은 면' : `옆으로 이어진 네 면 가운데 왼쪽에서 ${'첫둘셋넷'[place]}째 면`}이에요.\n이 면의 두 변은 ${EDGE_NAMES[p]} ${size[p]}cm와 ${EDGE_NAMES[q]} ${size[q]}cm예요.`,
+        ],
+        around
+          ? [
+              '둘레 구하기',
+              `직사각형의 둘레는 이웃한 두 변을 더한 길이의 2배예요.\n(${size[p]} + ${size[q]}) × 2 = ${size[p] + size[q]} × 2 = ${answer}cm예요.`,
+            ]
+          : [
+              '넓이 구하기',
+              `직사각형의 넓이는 이웃한 두 변을 곱해서 구해요.\n${size[p]} × ${size[q]} = ${answer}cm²예요.`,
+            ],
+      ),
     };
   }
 
@@ -458,16 +508,13 @@ function netProblem(
       visual: { ...visual, letters, mark: { face: edge[0], side: edge[1], text: '?' } },
       hint: '전개도를 접었을 때 ?로 표시한 변과 맞닿는 변을 찾아보세요. 맞닿는 두 변은 길이가 같아요.',
       correctAnswer: size[asked],
-      explanations: [
-        {
-          title: '1단계: 맞닿는 변 찾기',
-          content: `전개도를 접으면 ${sideName(edge)}과 ${sideName(partner)}이 맞닿아 한 모서리가 돼요.`,
-        },
-        {
-          title: '2단계: 길이 구하기',
-          content: `이 모서리는 직육면체의 ${EDGE_NAMES[asked]}이므로 ${size[asked]}cm예요.`,
-        },
-      ],
+      explanations: steps(
+        ['맞닿는 변 찾기', howTheyMeet(edge, partner)],
+        [
+          '길이 구하기',
+          `${sideName(partner)}은 직육면체의 ${EDGE_NAMES[asked]}라서 ${size[asked]}cm예요.\n맞닿는 두 변은 길이가 같으니까 ?도 ${size[asked]}cm예요.`,
+        ],
+      ),
     };
   }
 
@@ -482,16 +529,10 @@ function netProblem(
         visual,
         hint: '긴 변에는 네 면의 변이 나란히 놓여 있어요. 각각 가로, 세로, 높이 중 어느 것인지 찾아 더해요.',
         correctAnswer: long,
-        explanations: [
-          {
-            title: '1단계: 긴 변에 놓인 변 찾기',
-            content: '긴 변에는 왼쪽부터 차례로 세로, 가로, 세로, 가로가 놓여요.',
-          },
-          {
-            title: '2단계: 길이 구하기',
-            content: `(${a} + ${b}) × 2 = ${a + b} × 2 = ${long}cm`,
-          },
-        ],
+        explanations: steps(
+          ['긴 변에 놓인 변 찾기', '긴 변에는 왼쪽부터 세로, 가로, 세로, 가로가 차례로 놓여요.'],
+          ['길이 구하기', `네 길이를 모두 더해요.\n${b} + ${a} + ${b} + ${a} = ${long}cm예요.`],
+        ),
       };
     }
     const [known, unknown] = pickOne([
@@ -504,18 +545,22 @@ function netProblem(
       subtopic: '전개도로 가로·세로 구하기',
       question: `직육면체의 전개도에서 ${row}의 긴 변이 ${long}cm예요. 직육면체의 ${EDGE_NAMES[known]}가 ${size[known]}cm일 때 ${EDGE_NAMES[unknown]}는 몇 cm인가요?`,
       visual: { ...visual, labels: { width: text(0), depth: text(1) } },
-      hint: '큰 직사각형의 긴 변에는 가로와 세로가 각각 2개씩 놓여 있어요.',
+      hint: '큰 직사각형의 긴 변에는 가로와 세로가 번갈아 놓여 있어요. 각각 몇 번씩 나오는지 세어 보세요.',
       correctAnswer: size[unknown],
-      explanations: [
-        {
-          title: '1단계: 가로 + 세로 구하기',
-          content: `긴 변에는 가로와 세로가 2개씩 있으므로 가로 + 세로는 ${long} ÷ 2 = ${a + b}cm예요.`,
-        },
-        {
-          title: `2단계: ${EDGE_NAMES[unknown]} 구하기`,
-          content: `${a + b} - ${size[known]} = ${size[unknown]}cm`,
-        },
-      ],
+      explanations: steps(
+        [
+          '긴 변 살펴보기',
+          '긴 변에는 세로, 가로, 세로, 가로가 차례로 놓여요.\n가로와 세로가 2번씩 있어요.',
+        ],
+        [
+          '가로 + 세로 구하기',
+          `긴 변을 반으로 나누면 가로 + 세로예요.\n${long} ÷ 2 = ${a + b}cm예요.`,
+        ],
+        [
+          `${EDGE_NAMES[unknown]} 구하기`,
+          `여기서 ${EDGE_NAMES[known]} ${size[known]}cm를 빼요.\n${a + b} - ${size[known]} = ${size[unknown]}cm예요.`,
+        ],
+      ),
     };
   }
 
@@ -527,16 +572,17 @@ function netProblem(
     visual,
     hint: '전개도의 둘레를 따라가며 가로, 세로, 높이가 각각 몇 개인지 세어 보세요. 접는 선(점선)은 둘레가 아니에요.',
     correctAnswer: perimeter,
-    explanations: [
-      {
-        title: '1단계: 둘레에 있는 변의 수',
-        content: '전개도의 둘레에는 가로가 4개, 세로가 8개, 높이가 2개 있어요.',
-      },
-      {
-        title: '2단계: 둘레 구하기',
-        content: `${a} × 4 + ${b} × 8 + ${c} × 2 = ${a * 4} + ${b * 8} + ${c * 2} = ${perimeter}cm`,
-      },
-    ],
+    explanations: steps(
+      [
+        '둘레에 있는 변 세기',
+        '바깥쪽 실선을 따라 한 바퀴 돌며 세어요.\n가로가 4개, 세로가 8개, 높이가 2개 있어요.',
+      ],
+      [
+        '길이별로 구하기',
+        `가로: ${a} × 4 = ${a * 4}cm\n세로: ${b} × 8 = ${b * 8}cm\n높이: ${c} × 2 = ${c * 2}cm`,
+      ],
+      ['둘레 구하기', `세 길이를 더하면 ${a * 4} + ${b * 8} + ${c * 2} = ${perimeter}cm예요.`],
+    ),
   };
 }
 
@@ -608,13 +654,13 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
       visual: sketch,
       hint: `${josa(part, '은')} ${PART_MEANING[part]}이에요. 보이지 않는 뒤쪽까지 빠짐없이 세어 보세요.`,
       correctAnswer: count,
-      explanations: [
-        PARTS_EXPLANATION,
-        {
-          title: `2단계: ${part} 세기`,
-          content: `${solid}의 ${josa(part, '은')} ${count}개예요. 직육면체와 정육면체는 모양만 다를 뿐 ${part}의 수는 같아요.`,
-        },
-      ],
+      explanations: steps(
+        ['나누어 세기', PART_COUNTING[part][0]],
+        [
+          `${part}의 수 구하기`,
+          `모두 더하면 ${PART_COUNTING[part][1]}개예요.\n직육면체도 정육면체도 ${josa(part, '은')} ${count}개로 같아요.`,
+        ],
+      ),
     };
   }
 
@@ -629,15 +675,12 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
         `철사로 한 모서리가 ${edge}cm인 정육면체 모양의 뼈대를 만들려고 해요. 철사는 모두 몇 cm 필요한가요?`,
       ]),
       visual: { kind: 'cuboid', size: [1, 1, 1], labels: { width: `${edge}cm` } },
-      hint: '정육면체는 길이가 같은 모서리가 12개예요. 한 모서리의 길이에 12를 곱해요.',
+      hint: '정육면체의 모서리는 길이가 모두 같아요. 모서리가 모두 몇 개인지 떠올려 보세요.',
       correctAnswer: sum,
-      explanations: [
-        {
-          title: '1단계: 모서리의 수',
-          content: '정육면체의 모서리는 12개이고 길이가 모두 같아요.',
-        },
-        { title: '2단계: 합 구하기', content: `${edge} × 12 = ${sum}cm` },
-      ],
+      explanations: steps(
+        ['모서리의 수', '정육면체의 모서리는 12개이고 길이가 모두 같아요.'],
+        ['합 구하기', `${edge}cm인 모서리가 12개니까 곱해요.\n${times(edge, 12)}cm예요.`],
+      ),
     };
   }
 
@@ -649,15 +692,15 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
       subtopic: '정육면체의 한 모서리 길이',
       question: `모든 모서리 길이의 합이 ${sum}cm인 정육면체가 있어요. 한 모서리의 길이는 몇 cm인가요?`,
       visual: { kind: 'cuboid', size: [1, 1, 1], labels: { width: '?' } },
-      hint: '정육면체의 모서리는 12개이고 길이가 모두 같으니, 합을 12로 나눠요.',
+      hint: '정육면체의 모서리는 길이가 모두 같아요. 똑같은 길이를 모서리의 수만큼 더한 값이 합이에요.',
       correctAnswer: edge,
-      explanations: [
-        {
-          title: '1단계: 모서리의 수',
-          content: '정육면체는 길이가 같은 모서리 12개로 이루어져 있어요.',
-        },
-        { title: '2단계: 나누기', content: `${sum} ÷ 12 = ${edge}cm` },
-      ],
+      explanations: steps(
+        ['모서리의 수', '정육면체의 모서리는 12개이고 길이가 모두 같아요.'],
+        [
+          '한 모서리의 길이 구하기',
+          `합을 모서리의 수 12로 나눠요.\n12 × ${edge} = ${sum}cm니까 ${sum} ÷ 12 = ${edge}cm예요.`,
+        ],
+      ),
     };
   }
 
@@ -678,18 +721,19 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
           size: [a, b, c],
           labels: { width: `${a}cm`, depth: `${b}cm`, height: `${c}cm` },
         },
-        hint: '직육면체는 가로, 세로, 높이 모서리가 각각 4개씩 있어요. (가로 + 세로 + 높이) × 4',
+        hint: '길이가 같은 모서리끼리 묶어 보세요. 가로, 세로, 높이와 길이가 같은 모서리가 각각 몇 개씩인지 그림에서 세어 봐요.',
         correctAnswer: sum,
-        explanations: [
-          {
-            title: '1단계: 길이가 같은 모서리 묶기',
-            content: `가로 ${a}cm 모서리 4개, 세로 ${b}cm 모서리 4개, 높이 ${c}cm 모서리 4개가 있어요.`,
-          },
-          {
-            title: '2단계: 합 구하기',
-            content: `(${a} + ${b} + ${c}) × 4 = ${a + b + c} × 4 = ${sum}cm`,
-          },
-        ],
+        explanations: steps(
+          [
+            '길이가 같은 모서리 묶기',
+            `가로 ${a}cm, 세로 ${b}cm, 높이 ${c}cm인 모서리가 4개씩 있어요.`,
+          ],
+          [
+            '한 묶음의 길이',
+            `가로, 세로, 높이를 하나씩 더하면 ${a} + ${b} + ${c} = ${a + b + c}cm예요.`,
+          ],
+          ['합 구하기', `이런 묶음이 4개니까 4를 곱해요.\n${times(a + b + c, 4)}cm예요.`],
+        ),
       };
     }
     return {
@@ -701,18 +745,19 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
         size: [a, b, c],
         labels: { width: `${a}cm`, depth: `${b}cm`, height: '?' },
       },
-      hint: '모든 모서리 길이의 합을 4로 나누면 가로 + 세로 + 높이가 돼요.',
+      hint: '길이가 같은 모서리끼리 묶으면 가로, 세로, 높이가 한 묶음이에요. 이런 묶음이 몇 개인지 생각해 보세요.',
       correctAnswer: c,
-      explanations: [
-        {
-          title: '1단계: 가로 + 세로 + 높이 구하기',
-          content: `${sum} ÷ 4 = ${a + b + c}cm`,
-        },
-        {
-          title: '2단계: 높이 구하기',
-          content: `${a + b + c} - ${a} - ${b} = ${c}cm`,
-        },
-      ],
+      explanations: steps(
+        [
+          '모서리 묶기',
+          '직육면체의 모서리는 가로, 세로, 높이가 4개씩이에요.\n그래서 (가로 + 세로 + 높이)의 4배가 모든 모서리 길이의 합이에요.',
+        ],
+        ['가로 + 세로 + 높이 구하기', `합을 4로 나눠요.\n${sum} ÷ 4 = ${a + b + c}cm예요.`],
+        [
+          '높이 구하기',
+          `여기서 가로와 세로를 빼면 높이가 남아요.\n${a + b + c} - ${a} - ${b} = ${c}cm예요.`,
+        ],
+      ),
     };
   }
 
@@ -729,16 +774,13 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
       visual: { kind: 'cuboid', size: [1, 1, 1] },
       hint: '전개도는 입체도형을 펼쳐 놓은 그림이에요. 면의 수만큼 정사각형이 필요해요.',
       correctAnswer: 6,
-      explanations: [
-        {
-          title: '1단계: 면의 수',
-          content: '정육면체는 면이 6개이고, 모두 크기가 같은 정사각형이에요.',
-        },
-        {
-          title: '2단계: 전개도',
-          content: '전개도를 접으면 면 6개가 되므로 정사각형 6개가 필요해요.',
-        },
-      ],
+      explanations: steps(
+        ['면의 수', '정육면체는 면이 6개이고, 모두 크기가 같은 정사각형이에요.'],
+        [
+          '전개도',
+          '전개도는 면을 모두 펼쳐 놓은 그림이에요.\n면이 6개니까 정사각형도 6개가 필요해요.',
+        ],
+      ),
     };
   }
 
@@ -755,18 +797,22 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
         size: [5, 3, 4],
         labels: { width: '가로', depth: '세로', height: '높이' },
       },
-      hint: '가로, 세로, 높이가 모두 다르면 모서리의 길이는 세 가지예요. 12개를 세 가지로 나눠 보세요.',
+      hint: '그림에서 가로와 길이가 같은 모서리를 모두 찾아 세어 보세요. 세로와 높이도 같은 방법으로 세어요.',
       correctAnswer: 4,
-      explanations: [
-        {
-          title: '1단계: 모서리의 종류',
-          content: '가로, 세로, 높이가 모두 다르므로 모서리는 가로, 세로, 높이 3종류로 나뉘어요.',
-        },
-        {
-          title: '2단계: 나누기',
-          content: '모서리 12개를 3종류로 나누면 12 ÷ 3 = 4이므로 4개씩 길이가 같아요.',
-        },
-      ],
+      explanations: steps(
+        [
+          '가로와 길이가 같은 모서리 세기',
+          '가로와 길이가 같은 모서리는 윗면에 2개, 아랫면에 2개 있어요.\n모두 4개예요.',
+        ],
+        [
+          '세로와 높이도 세기',
+          '세로도 윗면에 2개, 아랫면에 2개라서 4개예요.\n높이는 위와 아래를 잇는 모서리 4개예요.',
+        ],
+        [
+          '확인하기',
+          '4 + 4 + 4 = 12개로 모서리의 수와 딱 맞아요.\n길이가 같은 모서리는 4개씩 있어요.',
+        ],
+      ),
     };
   }
 
@@ -779,20 +825,20 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
         ? `${solid}에서 서로 평행한 면은 모두 몇 쌍인가요?`
         : `${solid}에서 색칠한 면과 평행한 면은 몇 개인가요?`,
       visual: askPairs ? sketch : { ...sketch, highlight: 'top' },
-      hint: '마주 보는 면끼리 평행해요. 위와 아래, 앞과 뒤, 왼쪽과 오른쪽을 생각해 보세요.',
+      hint: '마주 보는 두 면은 서로 평행해요. 상자에서 어느 면과 어느 면이 마주 보는지 짝을 지어 보세요.',
       correctAnswer: askPairs ? 3 : 1,
-      explanations: [
-        {
-          title: '1단계: 마주 보는 면 찾기',
-          content: '위·아래, 앞·뒤, 왼쪽·오른쪽처럼 마주 보는 면은 서로 평행해요.',
-        },
-        {
-          title: '2단계: 세기',
-          content: askPairs
-            ? '평행한 면은 모두 3쌍이에요.'
-            : '한 면과 마주 보는 면은 1개뿐이므로 평행한 면은 1개예요.',
-        },
-      ],
+      explanations: steps(
+        [
+          '마주 보는 면 찾기',
+          '위와 아래, 앞과 뒤, 왼쪽과 오른쪽 면이 서로 마주 봐요.\n마주 보는 두 면은 서로 평행해요.',
+        ],
+        [
+          '세기',
+          askPairs
+            ? '마주 보는 면이 3쌍이니까 평행한 면도 모두 3쌍이에요.'
+            : '색칠한 윗면과 마주 보는 면은 아랫면 하나뿐이에요.\n그래서 평행한 면은 1개예요.',
+        ],
+      ),
     };
   }
 
@@ -812,13 +858,13 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
       ]),
       hint: '그 면과 마주 보는 면은 평행해요. 평행하지 않은 나머지 면은 그 면과 어떻게 만나는지 생각해 보세요.',
       correctAnswer: 4,
-      explanations: [
-        {
-          title: '1단계: 평행한 면 빼기',
-          content: '면 6개 중에서 그 면 1개와 마주 보는 평행한 면 1개를 빼면 6 - 2 = 4개가 남아요.',
-        },
-        { title: '2단계: 수직인 면', content: '남은 4개의 면은 모두 그 면과 수직으로 만나요.' },
-      ],
+      explanations: steps(
+        ['평행한 면 찾기', '색칠한 면과 마주 보는 면 1개는 평행해서 만나지 않아요.'],
+        [
+          '수직인 면 세기',
+          '면 6개에서 색칠한 면과 평행한 면을 빼면 6 - 2 = 4개가 남아요.\n남은 4개의 면이 색칠한 면과 수직으로 만나요.',
+        ],
+      ),
     };
   }
 
@@ -833,21 +879,12 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
       subtopic: '직육면체의 겨냥도',
       question: `${solid}의 겨냥도에서 ${visible ? '보이는' : '보이지 않는'} ${josa(part, '은')} 몇 개인가요?`,
       visual: sketch,
-      hint: '겨냥도는 보이는 모서리를 실선으로, 보이지 않는 모서리를 점선으로 그려요. 상자를 앞에서 비스듬히 본 모습을 떠올려 보세요.',
+      hint: SKETCH_HINT[part],
       correctAnswer: count,
-      explanations: [
-        {
-          title: '1단계: 겨냥도에서 보이는 부분',
-          content:
-            '겨냥도에서는 면 3개, 모서리 9개, 꼭짓점 7개가 보이고, 나머지는 뒤쪽에 가려져 보이지 않아요.',
-        },
-        {
-          title: `2단계: ${part} 세기`,
-          content: visible
-            ? `보이는 ${josa(part, '은')} ${count}개예요.`
-            : `${part} ${PARTS[part]}개 중에서 보이는 ${shown}개를 빼면 ${PARTS[part]} - ${shown} = ${count}개가 보이지 않아요.`,
-        },
-      ],
+      explanations: steps(
+        ['겨냥도 읽기', '겨냥도에서 실선은 보이는 모서리, 점선은 보이지 않는 모서리예요.'],
+        [`${part} 세기`, SKETCH_COUNTING[part][visible ? 0 : 1]],
+      ),
     };
   }
 
@@ -863,19 +900,15 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
           ? '상자의 한 귀퉁이를 떠올려 보세요. 그 귀퉁이에 모인 면이 몇 개인지 세어요.'
           : '상자의 한 귀퉁이를 떠올려 보세요. 그 귀퉁이에서 뻗어 나가는 모서리가 몇 개인지 세어요.',
       correctAnswer: 3,
-      explanations: [
-        {
-          title: '1단계: 꼭짓점 살펴보기',
-          content:
-            part === '면'
-              ? '한 꼭짓점에서는 위(또는 아래) 면, 앞(또는 뒤) 면, 왼쪽(또는 오른쪽) 면이 하나씩 만나요.'
-              : '한 꼭짓점에서는 가로, 세로, 높이 방향의 모서리가 하나씩 만나요.',
-        },
-        {
-          title: '2단계: 세기',
-          content: `한 꼭짓점에서 만나는 ${josa(part, '은')} 3개예요.`,
-        },
-      ],
+      explanations: steps(
+        [
+          '꼭짓점 살펴보기',
+          part === '면'
+            ? '점 찍은 꼭짓점에는 윗면, 앞면, 오른쪽 면이 모여 있어요.'
+            : '점 찍은 꼭짓점에서 가로, 세로, 높이 방향으로 모서리가 하나씩 뻗어 나가요.',
+        ],
+        ['세기', `한 꼭짓점에서 만나는 ${josa(part, '은')} 3개예요.\n다른 꼭짓점에서도 똑같아요.`],
+      ),
     };
   }
 
@@ -891,19 +924,18 @@ export function generateSolidsProblem(difficulty: Difficulty): Problem {
           ? `${solid}의 면의 수와 꼭짓점의 수를 더하면 얼마인가요?`
           : `${solid}의 모서리의 수는 면의 수보다 몇 개 더 많나요?`,
     visual: sketch,
-    hint: '면 6개, 모서리 12개, 꼭짓점 8개를 떠올려 계산해요.',
+    hint: '면, 모서리, 꼭짓점이 각각 몇 개인지 먼저 떠올려 보세요. 그림에서 하나씩 세어 봐도 좋아요.',
     correctAnswer: answer,
-    explanations: [
-      PARTS_EXPLANATION,
-      {
-        title: '2단계: 계산하기',
-        content:
-          kind === 'all'
-            ? `6 + 12 + 8 = ${josa(26, '이')} 돼요.`
-            : kind === 'faces_vertices'
-              ? `6 + 8 = ${josa(14, '이')} 돼요.`
-              : `12 - 6 = ${josa(6, '이')} 돼요.`,
-      },
-    ],
+    explanations: steps(
+      ['면, 모서리, 꼭짓점의 수', `${solid}는 면이 6개, 모서리가 12개, 꼭짓점이 8개예요.`],
+      [
+        '계산하기',
+        kind === 'all'
+          ? '세 수를 모두 더하면 6 + 12 + 8 = 26이에요.'
+          : kind === 'faces_vertices'
+            ? '면의 수와 꼭짓점의 수를 더하면 6 + 8 = 14예요.'
+            : '모서리의 수에서 면의 수를 빼면 12 - 6 = 6이에요.\n모서리가 6개 더 많아요.',
+      ],
+    ),
   };
 }

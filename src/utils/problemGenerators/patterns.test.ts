@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import type { Difficulty, Problem } from '../../types/math';
+import { importLabs } from '../testHelpers';
 import { generatePatternsProblem } from './patterns';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
@@ -196,4 +199,110 @@ test('explanations calculate correctly and end at the answer', () => {
       expect(p.question.match(/\d+/g) ?? []).toContain(equations[0][1].split(' ')[0]);
     }
   });
+});
+
+// The answer of a sentence problem, worked out from the sentence alone
+function solveSentence(question: string): number {
+  const n = (re: RegExp) => Number(question.match(re)?.[1]);
+  if (question.includes('통나무')) {
+    return question.includes('몇 도막') ? n(/(\d+)번 자르면 몇/) + 1 : n(/(\d+)도막으로/) - 1;
+  }
+  if (question.includes('시각')) {
+    const ahead = n(/(\d+)시간 (?:빠|느)/) * (question.includes('빠릅니다') ? 1 : -1);
+    const given = n(/오후 (\d+)시일 때/);
+    return question.includes('서울은 오후 몇 시') ? given - ahead : given + ahead;
+  }
+  if (question.includes('살 많습니다')) {
+    const older = n(/(\d+)살 많/);
+    const given = n(/(\d+)살일 때/);
+    return question.includes('동생은 몇 살') ? given - older : given + older;
+  }
+  // So many for each one: "한 봉지에 10개씩", "한 대에는 바퀴가 4개"
+  const [fact, ask] = question.split(/(?<=니다\.) /);
+  const each = Number(fact.match(/\d+/)?.[0]);
+  const given = Number(ask.match(/\d+/)?.[0]);
+  return /모두 몇|간 거리는 몇/.test(ask) ? given * each : given / each;
+}
+
+test('sentence problems are answered by what the sentence says', () => {
+  const seen = new Set<string>();
+  each((p) => {
+    if (p.subtopic !== '생활 속 대응 관계') return;
+    seen.add(p.question);
+    expect(`${p.question} → ${solveSentence(p.question)}`).toBe(
+      `${p.question} → ${p.correctAnswer}`,
+    );
+  });
+  expect(seen.size).toBeGreaterThan(100);
+});
+
+test('a hidden first-row number is found from the other row, not from its own row', () => {
+  const lastOfOne = new Set<number>();
+  for (let i = 0; i < RUNS * 4; i++) {
+    const p = generatePatternsProblem('medium');
+    if (p.subtopic !== '대응표 채우기') continue;
+    const table = parseTable(p.question);
+    const xs = table?.xs ?? [];
+    const blank = xs.indexOf(null);
+    expect(blank).toBeGreaterThan(0);
+    const full = xs.map((x) => x ?? (p.correctAnswer as number));
+    const gaps = full.slice(1).map((x, k) => x - full[k]);
+    // The first row goes up by uneven steps, so counting on does not give the number
+    expect(gaps.every((g) => g >= 1)).toBe(true);
+    expect(new Set(gaps).size).toBeGreaterThan(1);
+    // The three numbers left do not look like an even run either: "1, 3, ?, 7" would suggest 5
+    const [a, b, c] = [0, 1, 2, 3].filter((k) => k !== blank);
+    expect((full[b] - full[a]) * (c - b)).not.toBe((full[c] - full[b]) * (b - a));
+    if (blank === 3 && full[0] === 1) lastOfOne.add(p.correctAnswer as number);
+  }
+  // It used to be 7 whenever the first row started at 1 and hid its last number
+  expect(lastOfOne.size).toBeGreaterThan(1);
+});
+
+test('explanations and hints are told in plain 해요체, one idea at a time', () => {
+  each((p) => {
+    const texts = [p.hint, ...p.explanations.map((e) => e.content)];
+    for (const text of texts) expect(text).not.toMatch(/니다|이므로|므로/);
+    p.explanations.forEach(({ title, content }, i) => {
+      // Short lines: a step is told in lines a child can read at a glance
+      for (const line of content.split('\n')) expect(line.length).toBeLessThanOrEqual(55);
+      // Working backwards says in words which calculation undoes the rule, after the number is put in
+      if (title.endsWith('거꾸로 계산하기')) {
+        expect(content).toMatch(/^[^\n]*(나눠요|빼요|더해요)\.\n\d/);
+        expect(p.explanations[i - 1].title).toMatch(/식에 수 넣기$/);
+      }
+    });
+  });
+});
+
+test('a rule with two calculations is found from the table in two steps', () => {
+  let found = 0;
+  each((p) => {
+    const table = parseTable(p.question);
+    if (!table || table.m === 1 || table.c === 0) return;
+    found++;
+    const { known, m, c } = table;
+    const [grow, compare] = p.explanations;
+    expect(grow.title).toBe('1단계: 늘어나는 수 찾기');
+    expect(grow.content).toContain(`${known.map(([, y]) => y).join(', ')}`);
+    expect(grow.content).toContain(`${m}씩 커져요`);
+    expect(compare.title).toBe('2단계: 곱한 수와 비교하기');
+    expect(compare.content).toContain(`${known.map(([x]) => x * m).join(', ')}`);
+    expect(compare.content).toContain(`이보다 항상 ${c}만큼 커요`);
+    expect(p.explanations[2].content).toContain(`× ${m} + ${c}`);
+  });
+  expect(found).toBeGreaterThan(RUNS / 2);
+});
+
+test('the lab opens with the concept card and an example of the scene shown', async () => {
+  const { PatternsLab } = await importLabs(() => import('../../components/Lab/PatternsLab'));
+  const html = renderToStaticMarkup(createElement(PatternsLab));
+  const seen = html.replace(/<[^>]+>/g, '').replaceAll('\u2060', '');
+  expect(seen.indexOf('핵심 개념')).toBeGreaterThan(0);
+  expect(seen.indexOf('핵심 개념')).toBeLessThan(seen.indexOf('자동차와 바퀴'));
+  expect(seen).toContain('관계를 대응 관계라고 해요.');
+  // The example is the table and the formula of the first scene
+  expect(seen).toContain('자동차 수 1, 2, 3 → 바퀴 수 4, 8, 12: △ = □ × 4');
+  expect(seen).toContain('3 × 4 = 12');
+  expect(html).not.toMatch(/NaN|undefined/);
 });

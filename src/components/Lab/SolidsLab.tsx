@@ -10,9 +10,30 @@ import {
 import { GameIcon } from '../GameIcon';
 import { CubeNetsDiagram, CuboidNetDiagram, ShortEdgeNote } from '../Quiz/CuboidNetDiagram';
 import { ProblemDiagram } from '../Quiz/ProblemDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 type Solid = 'cuboid' | 'cube';
+
+// The ideas behind each solid, shown for the one that is chosen
+const CONCEPTS: Record<Solid, { points: string[]; example: string }> = {
+  cuboid: {
+    points: [
+      '직육면체는 직사각형 6개로 둘러싸인 상자 모양이에요.',
+      '마주 보는 두 면은 서로 평행하고, 만나는 두 면은 서로 수직이에요.',
+      '전개도는 모서리를 잘라서 평평하게 펼친 그림이에요.',
+    ],
+    example: '상자의 윗면과 아랫면은 서로 평행하고, 윗면과 앞면은 서로 수직이에요.',
+  },
+  cube: {
+    points: [
+      '정육면체는 정사각형 6개로 둘러싸인 주사위 모양이에요.',
+      '정육면체는 모서리 12개의 길이가 모두 같아요.',
+      '정사각형도 직사각형이라서, 정육면체도 직육면체라고 할 수 있어요.',
+    ],
+    example: '한 모서리가 2cm이면 모든 모서리 길이의 합은 2 × 12 = 24cm예요.',
+  },
+};
 
 const PARTS = [
   { name: '면', count: 6, note: '선분으로 둘러싸인 부분' },
@@ -140,8 +161,8 @@ export const SolidsLab: React.FC = () => {
             직육면체와 정육면체 연구실
           </h3>
           <p className="mt-1 text-sm text-slate-500">
-            상자 모양을 살펴보며 면, 모서리, 꼭짓점을 세고, 상자를 펼친 전개도에서 평행한 면과
-            수직인 면을 찾아봐요.
+            상자 모양에서 면, 모서리, 꼭짓점을 세어 봐요. 상자를 펼친 전개도에서 평행한 면과 수직인
+            면도 찾아봐요.
           </p>
         </div>
         <div
@@ -173,15 +194,14 @@ export const SolidsLab: React.FC = () => {
         </div>
       </div>
 
+      <LabConcept points={CONCEPTS[solid].points} example={CONCEPTS[solid].example} />
       <LabGuide />
 
       <div className="flex flex-col items-center gap-4 rounded-xl border border-violet-100 bg-violet-50 p-4 sm:flex-row">
         <PartsDiagram />
         <div className="flex-1 space-y-2">
           <h4 className="font-extrabold text-violet-950">
-            {isCube
-              ? '정육면체는 정사각형 6개로 둘러싸인 도형이에요'
-              : '직육면체는 직사각형 6개로 둘러싸인 도형이에요'}
+            {isCube ? '정육면체' : '직육면체'}의 면, 모서리, 꼭짓점을 세어 봐요
           </h4>
           <div className="grid grid-cols-3 gap-2">
             {PARTS.map((part) => (
@@ -198,12 +218,12 @@ export const SolidsLab: React.FC = () => {
             ))}
           </div>
           <p className="text-xs text-violet-900">
-            한 꼭짓점에서는 모서리 3개와 면 3개가 만나요. 마주 보는 면끼리는 평행하고(3쌍), 한 면과
-            맞닿은 나머지 면 4개는 그 면과 수직이에요.
+            한 꼭짓점에서는 모서리 3개와 면 3개가 만나요. 마주 보는 두 면은 서로 평행하고, 이런 짝이
+            3쌍 있어요. 한 면과 만나는 면 4개는 모두 그 면과 수직이에요.
           </p>
           <p className="text-xs text-violet-900">
             겨냥도는 보이는 모서리를 실선으로, 보이지 않는 모서리를 점선으로 그린 그림이에요. 모서리
-            12개 중 9개가 보이고 3개는 뒤에 숨어 있어요.
+            12개 가운데 9개가 보이고, 3개는 뒤에 숨어 있어요.
           </p>
         </div>
       </div>
@@ -227,7 +247,9 @@ export const SolidsLab: React.FC = () => {
         <ShortEdgeNote size={[a, b, c]} />
         <div className="rounded-2xl bg-slate-900 p-5 text-center text-white">
           <div className="text-xs text-slate-300">
-            {isCube ? '길이가 같은 모서리 12개' : '가로·세로·높이 모서리가 4개씩'}
+            {isCube
+              ? '길이가 같은 모서리가 12개 있어요'
+              : '가로, 세로, 높이와 길이가 같은 모서리가 4개씩 있어요'}
           </div>
           <div className="mt-1 text-xl font-black text-violet-300 sm:text-2xl">
             {isCube
@@ -240,7 +262,9 @@ export const SolidsLab: React.FC = () => {
 
       <div className="space-y-3 rounded-xl border border-violet-100 bg-violet-50 p-4">
         <div>
-          <h4 className="font-extrabold text-violet-950">전개도는 상자를 펼친 그림이에요</h4>
+          <h4 className="font-extrabold text-violet-950">
+            전개도는 상자의 모서리를 잘라 펼친 그림이에요
+          </h4>
           <p className="mt-1 text-sm leading-relaxed text-violet-900">
             접는 선은 점선, 자르는 선은 실선이에요. 위에서 길이를 바꾸면 전개도에 적힌 길이도 함께
             바뀌어요. 면을 눌러 평행한 면과 수직인 면을 찾아보세요.
@@ -314,7 +338,8 @@ export const SolidsLab: React.FC = () => {
           </div>
           <p className="flex-1 text-sm leading-relaxed text-violet-900">
             같은 상자라도 자르는 모서리에 따라 전개도의 모양이 달라져요. ①과 ②는 둘 다 정육면체의
-            전개도예요. 정육면체의 전개도는 모두 11가지예요. 접었을 때 맞닿는 두 변은 길이가 같아요.
+            전개도예요. 정육면체의 전개도는 모두 11가지예요. 접었을 때 맞닿아 한 모서리가 되는 두
+            변은 길이가 같아요.
           </p>
         </div>
       </div>

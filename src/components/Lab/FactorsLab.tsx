@@ -4,6 +4,7 @@ import { GAME_ASSETS } from '../../utils/gameAssets';
 import { copula, gcd, getFactors, josa, lcm } from '../../utils/mathHelpers';
 import { commonDivisions } from '../../utils/problemGenerators/factors';
 import { GameIcon } from '../GameIcon';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 export const FactorsLab: React.FC = () => {
@@ -57,7 +58,7 @@ export const FactorsLab: React.FC = () => {
             약수와 배수 시각화 실험실
           </h3>
           <p className="text-sm text-slate-500 mt-1">
-            타일을 모아 직사각형을 만들어보며 약수의 원리를 눈으로 확인해요.
+            타일로 직사각형을 만들며 약수를 찾고, 두 수의 공약수와 공배수를 비교해요.
           </p>
         </div>
 
@@ -86,6 +87,26 @@ export const FactorsLab: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {tab === 'rect' ? (
+        <LabConcept
+          points={[
+            '약수는 어떤 수를 나누어떨어지게 하는 수예요.',
+            '배수는 어떤 수를 1배, 2배, 3배… 한 수예요.',
+            '6 = 2 × 3이면 2와 3은 6의 약수이고, 6은 2와 3의 배수예요.',
+          ]}
+          example="6의 약수는 1, 2, 3, 6이고, 6의 배수는 6, 12, 18, …이에요."
+        />
+      ) : (
+        <LabConcept
+          points={[
+            '공약수는 두 수 모두의 약수인 수이고, 그중 가장 큰 수가 최대공약수예요.',
+            '공배수는 두 수 모두의 배수인 수이고, 그중 가장 작은 수가 최소공배수예요.',
+            '공배수는 끝없이 많아서 가장 작은 것만 구해요.',
+          ]}
+          example="4와 6의 공약수는 1, 2이고, 공배수는 12, 24, 36, …이에요."
+        />
+      )}
 
       <LabGuide />
 
@@ -119,8 +140,8 @@ export const FactorsLab: React.FC = () => {
 
           <div>
             <h4 className="text-sm font-bold text-slate-700 mb-2">
-              <GameIcon name="uiSetSquare" className="h-4 w-4" /> 만들 수 있는 직사각형 모양을
-              선택해보세요:
+              <GameIcon name="uiSetSquare" className="h-4 w-4" /> 만들 수 있는 직사각형을 골라
+              보세요:
             </h4>
             <div className="flex flex-wrap gap-2 tablet:gap-3">
               {pairs.map(([w, h]) => {
@@ -170,16 +191,17 @@ export const FactorsLab: React.FC = () => {
               ))}
             </div>
             <div className="mt-4 text-center text-sm text-amber-200 tablet:text-pretty">
-              <GameIcon name="uiBulb" className="h-4 w-4" /> {targetNum} = {w} × {h}이므로 이
-              직사각형의 두 변 <strong>{w}</strong>, <strong>{josa(h, '은')}</strong> {targetNum}의
-              약수이고, {josa(targetNum, '은')} {w === h ? w : `${josa(w, '과')} ${h}`}의 배수예요.
+              <GameIcon name="uiBulb" className="h-4 w-4" /> {targetNum} = {w} × {h}이니까{' '}
+              <strong>{w === h ? josa(w, '은') : `${josa(w, '과')} ${josa(h, '은')}`}</strong>{' '}
+              {targetNum}의 약수이고, {josa(targetNum, '은')}{' '}
+              {w === h ? w : `${josa(w, '과')} ${h}`}의 배수예요.
               <br />
-              만들 수 있는 모든 직사각형(
-              {pairs.map(([pw, ph]) => `${pw}×${ph}`).join(', ')})의 변을 모으면{' '}
+              만들 수 있는 직사각형({pairs.map(([pw, ph]) => `${pw} × ${ph}`).join(', ')})의 가로와
+              세로를 모두 모으면{' '}
               <strong>
                 {targetNum}의 약수 {josa(factors.join(', '), '이')}
               </strong>{' '}
-              모두 나와요!
+              다 나와요!
             </div>
           </div>
         </div>
@@ -231,8 +253,10 @@ export const FactorsLab: React.FC = () => {
               <div className="text-xl font-bold text-slate-800">최대공약수</div>
               <div className="text-4xl font-black text-amber-700 my-2">{calculatedGCD}</div>
               <div className="text-xs text-slate-600">
-                공약수 목록: <strong className="text-amber-700">{commonFactors.join(', ')}</strong>{' '}
-                중 가장 큰 수는 <strong>{calculatedGCD}</strong>
+                두 수의 공약수{' '}
+                <strong className="text-amber-700">{commonFactors.join(', ')}</strong> 중에서 가장
+                큰 수는 <strong>{calculatedGCD}</strong>
+                {copula(calculatedGCD)}.
                 <br />
                 공약수는 최대공약수 {calculatedGCD}의 약수와 같아요.
               </div>
@@ -245,7 +269,8 @@ export const FactorsLab: React.FC = () => {
               <div className="text-xl font-bold text-slate-800">최소공배수</div>
               <div className="text-4xl font-black text-blue-700 my-2">{calculatedLCM}</div>
               <div className="text-xs text-slate-600">
-                두 수가 처음으로 함께 만나는 배수는 <strong>{calculatedLCM}</strong>입니다!
+                두 수의 배수를 차례로 쓸 때 처음으로 같아지는 수는 <strong>{calculatedLCM}</strong>
+                {copula(calculatedLCM)}.
                 <br />
                 공배수는 최소공배수 {calculatedLCM}의 배수와 같아요: {calculatedLCM},{' '}
                 {calculatedLCM * 2}, {calculatedLCM * 3}, ...
@@ -261,11 +286,11 @@ export const FactorsLab: React.FC = () => {
                   {numA}, {numB} → {steps.join(' → ')}
                 </div>
                 <div>
-                  최대공약수는 나눈 수의 곱: {divisors.join(' × ')}
+                  최대공약수는 나눈 수를 모두 곱한 수: {divisors.join(' × ')}
                   {divisors.length > 1 && ` = ${calculatedGCD}`}
                 </div>
                 <div>
-                  최소공배수는 나눈 수와 남은 몫의 곱:{' '}
+                  최소공배수는 나눈 수와 마지막에 남은 두 수를 모두 곱한 수:{' '}
                   {[...divisors, numA / calculatedGCD, numB / calculatedGCD].join(' × ')} ={' '}
                   {calculatedLCM}
                 </div>

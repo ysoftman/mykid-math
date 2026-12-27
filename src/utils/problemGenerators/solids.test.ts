@@ -242,6 +242,24 @@ const rowHeight = (net: Net) =>
 
 const SIDES = ['위쪽 변', '오른쪽 변', '아래쪽 변', '왼쪽 변'];
 
+// A side of a face as it lies on the flat net: along the top or bottom of its face, and its two ends
+type Side = Net['sides'][number];
+const isLevel = ({ face, middle }: Side) =>
+  near(middle.y, face.y) || near(middle.y, face.y + face.height);
+const endsOf = (side: Side) => {
+  const half = side.length / 2;
+  const { x, y } = side.middle;
+  return isLevel(side)
+    ? [
+        { x: x - half, y },
+        { x: x + half, y },
+      ]
+    : [
+        { x, y: y - half },
+        { x, y: y + half },
+      ];
+};
+
 // The explanation has to name the faces by the letters drawn on this very net
 function checkExplanations(p: Problem, net: Net) {
   const [first, last] = [p.explanations[0].content, p.explanations.at(-1)?.content ?? ''];
@@ -267,6 +285,55 @@ function checkExplanations(p: Problem, net: Net) {
     expect(near(named[0].middle.x, (x1 + x2) / 2) && near(named[0].middle.y, (y1 + y2) / 2)).toBe(
       true,
     );
+    // The reason given is how the two sides lie on the flat net: around one point, at both ends of
+    // the row (two upright sides), or along the row and the far side of a lid (two level sides)
+    const level = named.map(isLevel);
+    const [a, b] = named.map(endsOf);
+    const corner = a.some((p) => b.some((q) => near(p.x, q.x) && near(p.y, q.y)));
+    expect(first.includes('한 점에서 만나')).toBe(corner);
+    expect(first.includes('양쪽 끝')).toBe(!corner && !level[0] && !level[1]);
+    expect(first.includes('뚜껑처럼')).toBe(!corner && level[0] && level[1]);
+    if (p.subtopic === '전개도에서 변의 길이') {
+      // "면 나의 왼쪽 변은 직육면체의 세로라서 5cm예요": the side that is named has that length
+      const [, letter, side, name, length] =
+        last.match(/^면 ([가-바])의 (\S+ 변)은 직육면체의 (가로|세로|높이)라서 (\d+)cm예요/) ?? [];
+      const partner = net.sides.filter((s) => s.face === namedFace(net, letter))[
+        SIDES.indexOf(side)
+      ];
+      expect(partner).toBe(named[1]);
+      expect(partner.length / scaleOf(net)).toBeCloseTo(Number(length), 6);
+      expect(p.question).toContain(`${name} ${length}cm`);
+      expect(last).toEndWith(`?도 ${p.correctAnswer}cm예요.`);
+    }
+  }
+  // Where a face is said to lie in the net is where it is drawn
+  const spot = first.match(
+    /^면 ([가-바])(?:는|와 면 [가-바]는) (옆으로 이어진 네 면|위(?:나|와) 아래에 따로)/,
+  );
+  expect(spot !== null).toBe([PARALLEL, '전개도에서 한 면의 둘레와 넓이'].includes(p.subtopic));
+  if (spot) {
+    const row = net.faces
+      .filter((f) => net.faces.filter((g) => near(g.y, f.y)).length === 4)
+      .sort((f, g) => f.x - g.x);
+    const place = row.indexOf(namedFace(net, spot[1]));
+    expect(place >= 0).toBe(spot[2].startsWith('옆으로'));
+    const nth = first.match(/왼쪽에서 (첫|둘|셋|넷)째 면/)?.[1];
+    if (nth) expect('첫둘셋넷'.indexOf(nth)).toBe(place);
+    if (p.subtopic === PARALLEL && place >= 0) {
+      // "한 칸 건너뛴 면": two apart in the row
+      const other = first.match(/^면 [가-바]와 면 ([가-바])는/)?.[1] ?? '';
+      expect(Math.abs(row.indexOf(namedFace(net, other)) - place)).toBe(2);
+    }
+    // "이 면의 두 변은 가로 3cm와 높이 4cm예요" gives the two sides as they are drawn
+    const sides = first.match(/두 변은 (가로|세로|높이) (\d+)cm와 (가로|세로|높이) (\d+)cm예요/);
+    expect(sides !== null).toBe(p.subtopic !== PARALLEL);
+    if (sides) {
+      const face = namedFace(net, spot[1]);
+      const drawn = [face.width, face.height].map((n) => Math.round(n / scaleOf(net)));
+      expect([Number(sides[2]), Number(sides[4])].sort()).toEqual(drawn.sort());
+      expect(p.question).toContain(`${sides[1]} ${sides[2]}cm`);
+      expect(p.question).toContain(`${sides[3]} ${sides[4]}cm`);
+    }
   }
   // "나머지 면 가, 다, 라, 마가 ... 4개예요." lists exactly the faces that are counted
   const list = last.match(/^(?:나머지|남은) 면 ([가-바](?:, [가-바])*)가/)?.[1].split(', ');
@@ -280,7 +347,7 @@ function checkExplanations(p: Problem, net: Net) {
     expect(first.match(/^면 ([가-바])는/)?.[1]).toBe(p.question.match(/면 ([가-바])의/)?.[1]);
   }
   // The face named in the last step is the choice that was right
-  const picked = last.match(/면 ([가-바])(?:를 고르면|에 있으므로).* (\d)번/);
+  const picked = last.match(/면 ([가-바])(?:를 고르면|에 있으니까).* (\d)번/);
   if (CHOICE_SUBTOPICS.includes(p.subtopic)) {
     expect(p.question.split('\n')[Number(picked?.[2])]).toEndWith(`면 ${picked?.[1]}`);
   } else expect(picked).toBeNull();
@@ -689,6 +756,144 @@ test('the short edge note appears exactly when the lab cannot draw to scale', ()
   }
 });
 
+test('hints point at an idea, not at the answer or the last calculation', () => {
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateSolidsProblem(difficulty);
+      // No number and no formula: "12개를 세 가지로 나눠 보세요" and "(가로 + 세로 + 높이) × 4" gave the answer away
+      expect(p.hint).not.toMatch(/\d|[×÷]|곱해요|나눠요|나눠 보세요/);
+      // 겨냥도 hints say how to read the lines for the part that is asked about
+      if (p.subtopic === '직육면체의 겨냥도') {
+        expect(p.hint).toContain(
+          p.question.includes('꼭짓점')
+            ? '꼭짓점'
+            : p.question.includes('모서리')
+              ? '실선과 점선'
+              : '면',
+        );
+      }
+    }
+  }
+});
+
+test('explanations are short lines in plain words that end by saying the answer', () => {
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateSolidsProblem(difficulty);
+      const contents = p.explanations.map((e) => e.content);
+      for (const line of contents.flatMap((content) => content.split('\n'))) {
+        expect(line.length).toBeLessThanOrEqual(50);
+      }
+      expect(contents.join(' ')).not.toMatch(/므로/);
+      expect(contents.at(-1)).toMatch(/요\.$/);
+      // A formula never stands alone: words lead into it
+      for (const content of contents) expect(content).toMatch(/[가-힣]/);
+    }
+  }
+});
+
+// How many times an edge of a cube is counted: 12 edges, and 14 sides around its net
+const TIMES: Record<string, number> = {
+  '정육면체의 모서리 길이의 합': 12,
+  '정육면체 전개도의 둘레': 14,
+};
+
+test('a product past the times table is split at the tens', () => {
+  const seen = new Set<string>();
+  for (let i = 0; i < 4000; i++) {
+    const p = generateSolidsProblem(i % 2 ? 'medium' : 'hard');
+    const last = p.explanations.at(-1)?.content ?? '';
+    const [n] = numbers(p.question);
+    const answer = p.correctAnswer as number;
+    const count = TIMES[p.subtopic];
+    if (count) {
+      expect(last).toContain(
+        n < 10
+          ? `${n} × ${count} = ${n} × 10 + ${n} × ${count - 10} = ${n * 10} + ${n * (count - 10)} = ${answer}cm`
+          : `10 × ${count} = ${answer}cm`,
+      );
+      seen.add(p.subtopic);
+    } else if (p.subtopic === '직육면체의 모서리 길이의 합') {
+      const [tens, ones] = [Math.floor(answer / 40) * 10, (answer / 4) % 10];
+      expect(last).toContain(
+        tens && ones
+          ? `${answer / 4} × 4 = ${tens} × 4 + ${ones} × 4 = ${tens * 4} + ${ones * 4} = ${answer}cm`
+          : `${answer / 4} × 4 = ${answer}cm`,
+      );
+      seen.add(p.subtopic);
+    } else if (p.subtopic !== '정육면체의 한 모서리 길이') {
+      // Nothing else multiplies past the times table; that one checks a division with "12 × 5 = 60"
+      expect(last).not.toMatch(/\d{2,} × \d|\d × \d{2,}/);
+    }
+  }
+  expect(seen.size).toBe(3);
+});
+
+test('sketch problems say what the drawing shows', async () => {
+  const { ProblemDiagram } = await importLabs(() => import('../../components/Quiz/ProblemDiagram'));
+  const seen = new Set<string>();
+  for (let i = 0; i < 3000; i++) {
+    const p = generateSolidsProblem(i % 2 ? 'easy' : 'medium');
+    if (p.visual?.kind !== 'cuboid') continue;
+    const html = renderToStaticMarkup(createElement(ProblemDiagram, { visual: p.visual }));
+    const lines = tags(html, 'line');
+    const dashed = lines.filter((l) => l.attrs['stroke-dasharray']);
+    const faces = tags(html, 'polygon').map(({ attrs }) => attrs.points.split(' '));
+    const [first, last] = [p.explanations[0].content, p.explanations.at(-1)?.content ?? ''];
+    if (p.subtopic === '직육면체의 겨냥도') {
+      // "실선을 세면 9개", "점선을 세면 3개" and the three faces with no dashed side
+      expect(lines.length - dashed.length).toBe(9);
+      expect(dashed).toHaveLength(3);
+      expect(faces).toHaveLength(3);
+      const ends = dashed.flatMap(({ attrs }) => [
+        `${attrs.x1},${attrs.y1}`,
+        `${attrs.x2},${attrs.y2}`,
+      ]);
+      // The three dashed lines run to one corner, the only one out of sight
+      expect(new Set(ends).size).toBe(4);
+      for (const face of faces) expect(face.some((corner) => ends.includes(corner))).toBe(true);
+      const hidden = ends.find((end) => ends.filter((e) => e === end).length === 3) ?? '';
+      for (const face of faces) expect(face).not.toContain(hidden);
+      const part = p.question.match(/(면|모서리|꼭짓점)[은는]/)?.[1] ?? '';
+      expect(last).toContain(
+        `${p.question.includes('보이지 않는') ? '보이지 않는' : '보이는'} ${part}`,
+      );
+      seen.add(part);
+    }
+    if (p.subtopic === '한 꼭짓점에서 만나는 모서리와 면') {
+      // "윗면, 앞면, 오른쪽 면이 모여 있어요": the dot is on the corner shared by the three faces in sight
+      const [{ attrs: dot }] = tags(html, 'circle');
+      const corner = `${dot.cx},${dot.cy}`;
+      expect(faces.filter((face) => face.includes(corner))).toHaveLength(3);
+      const solid = lines.filter(
+        ({ attrs }) =>
+          !attrs['stroke-dasharray'] &&
+          [`${attrs.x1},${attrs.y1}`, `${attrs.x2},${attrs.y2}`].includes(corner),
+      );
+      expect(solid).toHaveLength(3);
+      expect(first).toMatch(/^점 찍은 꼭짓점/);
+      seen.add('vertex');
+    }
+    if (last.includes('색칠한 윗면')) {
+      expect(p.visual.highlight).toBe('top');
+      seen.add('top');
+    }
+  }
+  expect([...seen].sort()).toEqual(['top', 'vertex', '꼭짓점', '면', '모서리']);
+});
+
+test('the question about joined sides asks for the side that becomes the same edge', () => {
+  let asked = 0;
+  for (let i = 0; i < 2000; i++) {
+    const p = generateSolidsProblem('hard');
+    if (p.subtopic !== JOIN) continue;
+    // Sides that only touch at a corner are not meant
+    expect(p.question).toContain('색칠한 변과 맞닿아 한 모서리가 되는 변이 있는 면은 몇 번인가요?');
+    asked++;
+  }
+  expect(asked).toBeGreaterThan(50);
+});
+
 test('the lab shows a net that follows the sliders and leaves grade 6 content out', async () => {
   const { SolidsLab } = await importLabs(() => import('../../components/Lab/SolidsLab'));
   const lab = renderToStaticMarkup(createElement(SolidsLab));
@@ -706,6 +911,19 @@ test('the lab shows a net that follows the sliders and leaves grade 6 content ou
   expect(fills).toEqual(['#c4b5fd', ...Array(4).fill('#a7f3d0'), '#fcd34d']);
   expect(lab).toContain('평행한 면 1개');
   expect(lab).toContain('수직인 면 4개');
+  // The concept card comes right before the guide: what a 직육면체 is, in three short sentences
+  const [, card = ''] =
+    lab.match(/<section aria-labelledby[^>]*>(.*?)<\/section><ol aria-label="실험 순서"/) ?? [];
+  const points = [...card.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(([, item]) =>
+    item.replace(/<[^>]+>/g, ''),
+  );
+  expect(card).toContain('핵심 개념');
+  expect(points).toHaveLength(3);
+  expect(points[0]).toBe('직육면체는 직사각형 6개로 둘러싸인 상자 모양이에요.');
+  for (const point of points) expect(point.length).toBeLessThanOrEqual(45);
+  // Captions are sentences of their own, not one long sentence with a bracket in it
+  expect(lab).not.toContain('평행하고(3쌍)');
+  expect(lab).toContain('이런 짝이 3쌍 있어요.');
   // The two example nets fold into a cube and are not the same net turned or flipped
   const examples = lab
     .split('<figure')

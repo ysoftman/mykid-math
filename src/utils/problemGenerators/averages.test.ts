@@ -63,6 +63,62 @@ const SUBTOPICS: Record<Difficulty, string[]> = {
 };
 
 const numbers = (text: string) => (text.match(/\d+/g) ?? []).map(Number);
+// "1회 90점, 2회 60점" gives [90, 60]: only the numbers that carry the unit of the data
+const measured = (text: string) =>
+  [...text.matchAll(/(\d+)(?:점|번|쪽)/g)].map((m) => Number(m[1]));
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+// How often each event happens, counted by hand: [the event, ways it happens, all the ways]
+const EVENTS: [RegExp, number, number][] = [
+  [/1부터 6까지 적힌 주사위를 한 번 굴릴 때 7이 나올/, 0, 6],
+  [/빨간 구슬만 5개 든 주머니에서 파란 구슬을 꺼낼/, 0, 5],
+  [/전부 파란색으로 칠한 회전판에서 화살이 빨간색에 멈출/, 0, 1],
+  [/흰 바둑돌만 들어 있는 통에서 검은 바둑돌을 꺼낼/, 0, 1],
+  [/동전을 한 번 던질 때 그림 면이 나올/, 1, 2],
+  [/^주사위를 한 번 굴릴 때 짝수가 나올/, 3, 6],
+  [/^주사위를 한 번 굴릴 때 3 이하의 수가 나올/, 3, 6],
+  [/빨간 구슬 3개와 파란 구슬 3개가 든 주머니에서 빨간 구슬을 꺼낼/, 3, 6],
+  [/똑같은 크기의 4칸 중 2칸이 노란색인 회전판에서 화살이 노란색에 멈출/, 2, 4],
+  [/빨간 구슬만 5개 든 주머니에서 빨간 구슬을 꺼낼/, 5, 5],
+  [/1부터 6까지 적힌 주사위를 한 번 굴릴 때 6 이하의 수가 나올/, 6, 6],
+  [/전부 파란색으로 칠한 회전판에서 화살이 파란색에 멈출/, 1, 1],
+  [/흰 바둑돌만 들어 있는 통에서 흰 바둑돌을 꺼낼/, 1, 1],
+  [/^주사위를 한 번 굴릴 때 1이 나올/, 1, 6],
+  [/빨간 구슬 1개와 파란 구슬 5개가 든 주머니에서 빨간 구슬을 꺼낼/, 1, 6],
+  [/똑같은 크기의 4칸 중 1칸이 노란색인 회전판에서 화살이 노란색에 멈출/, 1, 4],
+  [/1부터 10까지 적힌 카드 중 한 장을 뽑을 때 10이 나올/, 1, 10],
+  [/^주사위를 한 번 굴릴 때 5 이하의 수가 나올/, 5, 6],
+  [/빨간 구슬 5개와 파란 구슬 1개가 든 주머니에서 빨간 구슬을 꺼낼/, 5, 6],
+  [/똑같은 크기의 4칸 중 3칸이 노란색인 회전판에서 화살이 노란색에 멈출/, 3, 4],
+  [/1부터 10까지 적힌 카드 중 한 장을 뽑을 때 9 이하의 수가 나올/, 9, 10],
+];
+const WORDS = ['불가능하다', '~아닐 것 같다', '반반이다', '~일 것 같다', '확실하다'];
+
+// The event a sentence is about: "... 꺼낼 가능성" up to the word 가능성
+function eventOf(text: string) {
+  const event = text.slice(0, text.indexOf(' 가능성'));
+  const found = EVENTS.filter(([pattern]) => pattern.test(event));
+  if (found.length !== 1) throw new Error(`${found.length} events match "${text}"`);
+  const [, part, total] = found[0];
+  // Never, less than half, half, more than half, always
+  const word = WORDS[part === 0 ? 0 : part === total ? 4 : Math.sign(part * 2 - total) + 2];
+  return { event, part, total, word };
+}
+
+// A sum worked out the way it is written: × and ÷ first, then + and -
+function workOut(written: string): number {
+  const terms = written.split(/ (?=[+-] )/).map((term) => {
+    const [first, ...rest] = term.replace(/^[+-] /, '').split(/ (?=[×÷] )/);
+    const product = rest.reduce(
+      (value, factor) =>
+        factor[0] === '×' ? value * Number(factor.slice(2)) : value / Number(factor.slice(2)),
+      Number(first),
+    );
+    return term.startsWith('- ') ? -product : product;
+  });
+  return sum(terms);
+}
+const SUMS = /\d+(?: [+\-×÷] \d+)*(?: = \d+(?: [+\-×÷] \d+)*)+/g;
 
 // Position, from 1, of the only largest or smallest value
 function only(values: number[], most: boolean): number {
@@ -159,7 +215,34 @@ function solve({ question, subtopic, difficulty }: Problem): number {
     expect(parts[to] + move).toBe(n[0] / people);
     return move;
   }
-  // Types from before this file: checked by generators.test.ts, apart from the two below
+  if (subtopic === '평균 구하기') {
+    const values = measured(stem);
+    expect(values.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(values).size).toBeGreaterThan(1);
+    // The mean is a whole number, so nothing is left over to round
+    expect(sum(values) % values.length).toBe(0);
+    return sum(values) / values.length;
+  }
+  if (subtopic === '평균으로 모르는 값 구하기') {
+    const [mean, ...known] = measured(stem);
+    // "4일 동안", "1회부터 4회까지", "네 과목": as many values as the sentence says, one of them unknown
+    const [, days, tests, subjects] =
+      stem.match(/(\d+)일 동안|부터 (\d+)회까지|(\S+) 과목 점수의 평균/) ?? [];
+    const count = Number(days ?? tests) || ['', '한', '두', '세', '네', '다섯'].indexOf(subjects);
+    expect(count).toBe(known.length + 1);
+    const missing = mean * count - sum(known);
+    expect(missing).toBeLessThanOrEqual(100);
+    return missing;
+  }
+  if (subtopic === '평균 올리기') {
+    const [taken, mean, next, tests, target] = n;
+    expect([next, tests]).toEqual([taken + 1, taken + 1]);
+    expect(target).toBeGreaterThan(mean);
+    const score = target * tests - mean * taken;
+    expect(score).toBeLessThanOrEqual(100);
+    return score;
+  }
+  // The other two mean types are checked by generators.test.ts
   if (subtopic === '평균으로 전체 합 구하기') return n[0] * n[1];
   if (subtopic === '가능성이 반반인 경우') return n[0] / 2;
   return Number.NaN;
@@ -195,6 +278,123 @@ test.each(DIFFICULTIES)('%s problems match an independent calculation', (difficu
     const asked = questions.get(subtopic);
     if (asked) expect(asked.size).toBeGreaterThan(30);
   }
+});
+
+test('a chance in words or as a number follows from counting the cases', () => {
+  const reasons = new Map<string, string>();
+  const explain = (text: string, why: string) => {
+    const { event, part, total } = eventOf(text);
+    reasons.set(event, why);
+    // Between never and always, the reason is where the count stands against the half
+    if (part * 2 === total) expect(why).toMatch(/절반이에요|둘 중 하나/);
+    else if (part > 0 && part < total)
+      expect(why).toContain(part * 2 > total ? '절반보다 많아요' : '절반보다 적어요');
+  };
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateAveragesProblem(difficulty);
+      const [stem, ...lines] = p.question.split('\n');
+      const said = p.explanations.map((e) => e.content);
+
+      if (p.subtopic === '가능성을 수로 나타내기') {
+        const { part, total, word } = eventOf(stem);
+        const { num, den } = p.correctAnswer as { num: number; den: number };
+        expect(p.answerType).toBe('fraction');
+        // Only 0, 1/2 and 1 are taught as numbers
+        expect([
+          [0, 1],
+          [1, 2],
+          [1, 1],
+        ]).toContainEqual([num, den]);
+        expect(num * total).toBe(part * den);
+        // The solution reasons about this event, names its word, then its number
+        const [why, named] = said[0].split('\n');
+        explain(stem, why);
+        expect(named).toBe(`그래서 가능성은 '${word}'예요.`);
+        const value = den === 1 ? `${num}` : `${num}/${den}`;
+        expect(said.at(-1)).toMatch(new RegExp(`그래서 답은 ${value}(이에요|예요)\\.$`));
+      }
+
+      if (p.subtopic === '가능성을 말로 나타내기') {
+        const cases = lines.map((line) => eventOf(line.slice(2)));
+        expect(new Set(cases.map((c) => c.word)).size).toBe(3);
+        const [, asked] = stem.match(/가능성이 '(.+)'인 것은/) ?? [];
+        if (asked) expect(WORDS).toContain(asked);
+        const right = asked
+          ? cases.findIndex((c) => c.word === asked) + 1
+          : only(
+              cases.map((c) => c.part / c.total),
+              wantsMost(stem),
+            );
+        expect(p.correctAnswer).toBe(right);
+        // Every choice gets its own reason and word, one to a line
+        const worked = said[0].split('\n');
+        expect(worked).toHaveLength(3);
+        cases.forEach(({ word }, k) => {
+          const [, why] =
+            worked[k].match(new RegExp(`^${k + 1}번: (.+) 그래서 '${word}'예요\\.$`)) ?? [];
+          expect(why).toBeDefined();
+          explain(lines[k].slice(2), why);
+        });
+      }
+    }
+  }
+  // Each of the events was met, and no two share a reason that fits any event
+  expect(reasons.size).toBe(EVENTS.length);
+  expect(new Set(reasons.values()).size).toBe(EVENTS.length);
+});
+
+test('hints point at the idea and leave the last calculation to the child', () => {
+  const NO_NUMBERS = [
+    '평균으로 전체 합 구하기',
+    '평균으로 모르는 값 구하기',
+    '평균 올리기',
+    '가능성이 반반인 경우',
+  ];
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateAveragesProblem(difficulty);
+      // No worked sum such as "55 × 4" or "= 220"
+      expect(p.hint).not.toMatch(/\d\s*[+\-×÷]\s*\d|=\s*\d/);
+      if (NO_NUMBERS.includes(p.subtopic)) expect(p.hint).not.toMatch(/\d|[×÷=]/);
+      if (typeof p.correctAnswer === 'number') {
+        expect(p.hint).not.toMatch(new RegExp(`(?<![\\d/])${p.correctAnswer}(?![\\d/])`));
+      }
+    }
+  }
+});
+
+test('explanations say one short thing per line in plain words and add up', () => {
+  let sums = 0;
+  for (const difficulty of DIFFICULTIES) {
+    for (let i = 0; i < RUNS; i++) {
+      const p = generateAveragesProblem(difficulty);
+      for (const { title, content } of p.explanations) {
+        // Spoken the way the rest of the app speaks, never the textbook's 입니다 or 이므로
+        expect(content).not.toMatch(/입니다|습니다|이므로/);
+        // A step says what it is doing; a bare sum is not an explanation
+        if (!/[가-힣]+요[.,]/.test(content))
+          throw new Error(`${title} only calculates: ${content}`);
+        for (const line of content.split('\n')) {
+          if (line.length > 60) throw new Error(`${line.length} letters in one line: ${line}`);
+          for (const [written] of line.matchAll(SUMS)) {
+            const values = written.split(' = ').map(workOut);
+            if (new Set(values).size !== 1) throw new Error(`${written} in "${content}"`);
+            sums++;
+          }
+        }
+      }
+      // Bags of different sizes can only be compared once each total is known
+      if (p.subtopic === COMPARE && difficulty === 'hard' && p.question.includes('파란 구슬')) {
+        expect(p.explanations.map((e) => e.title)).toEqual([
+          '1단계: 전체 구슬 수 구하기',
+          '2단계: 전체의 절반과 비교하기',
+          '3단계: 가능성 비교하기',
+        ]);
+      }
+    }
+  }
+  expect(sums).toBeGreaterThan(RUNS);
 });
 
 test('chance wording stays within the textbook and gives nothing away', () => {
@@ -299,6 +499,15 @@ test('the lab compares two spinners and keeps its earlier sections', async () =>
   expect(html).not.toMatch(/NaN|undefined|Infinity/);
   expect(html).toContain('평균 = 자료 값의 합 ÷ 자료의 수');
   expect(html).toContain('가능성은 말과 수로 나타내요');
+  // The ideas of the unit come first, right under the title: the mean, then the chance
+  const concept = html.match(/<section aria-labelledby[^>]*>.*?<\/section>/)?.[0] ?? '';
+  expect(concept).toContain('핵심 개념');
+  const points = [...concept.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => m[1]);
+  expect(points).toHaveLength(3);
+  expect(points[0]).toContain('평균은');
+  expect(points[2]).toContain('가능성은');
+  expect(concept).toContain('(80 + 90 + 70) ÷ 3 = 240 ÷ 3 = 80점');
+  expect(html.indexOf(concept)).toBeLessThan(html.indexOf('평균 = 자료 값의 합 ÷ 자료의 수'));
   // Each drawing, up to its slider, has as many sections and red sections as the words beside it say
   const spinners = [
     ...html.matchAll(/<svg[^>]*aria-label="([^"]*회전판): (\d+)칸 중 (\d+)칸이 빨간색".*?<input/g),

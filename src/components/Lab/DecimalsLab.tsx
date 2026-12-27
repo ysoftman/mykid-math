@@ -1,8 +1,9 @@
 import type React from 'react';
 import { useState } from 'react';
 import { GAME_ASSETS } from '../../utils/gameAssets';
-import { josa, simplifyFraction } from '../../utils/mathHelpers';
+import { copula, josa, simplifyFraction } from '../../utils/mathHelpers';
 import { Fraction } from '../MathText';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
 
 // 10 × 10 squares, each worth 0.01. fill gives the color of one square; the lines between the
@@ -69,10 +70,19 @@ export const DecimalsLab: React.FC = () => {
           분수와 소수 모눈 실험실
         </h3>
         <p className="text-sm text-slate-500 mt-1">
-          100칸 모눈에 색칠한 칸 수를 바꾸면 소수, 분모가 100인 분수, 기약분수가 함께 바뀌어요. 다른
-          분수와 크기도 비교해 봐요.
+          모눈에 색칠한 칸 수를 바꿔 보세요. 같은 크기를 소수와 분수로 함께 보여 줘요. 다른 분수와
+          크기도 비교해 봐요.
         </p>
       </div>
+
+      <LabConcept
+        points={[
+          '모눈 한 칸은 1/100이에요. 소수로 쓰면 0.01이에요.',
+          '분모를 10, 100으로 고치면 분수를 소수로 쓸 수 있어요.',
+          '분수와 소수의 크기는 둘 다 소수로 바꾸어 비교해요.',
+        ]}
+        example="3/4 = 75/100 = 0.75라서 3/4은 75칸이에요."
+      />
 
       <LabGuide />
 
@@ -193,14 +203,14 @@ export const DecimalsLab: React.FC = () => {
             </p>
             <p>
               {cells === otherCells ? (
-                <>칸 수가 {cells}칸으로 같으므로 두 수의 크기가 같아요.</>
+                <>칸 수가 {cells}칸으로 같아서 두 수의 크기가 같아요.</>
               ) : (
                 <>
                   {cells}칸과 {otherCells}칸을 비교하면{' '}
                   <strong className="whitespace-nowrap text-white">
                     {value} {sign} {other}
                   </strong>
-                  이므로{' '}
+                  {copula(other)}.{' '}
                   <span className="whitespace-nowrap">
                     {josa(value, '은')} <Fraction num={num} den={den} />
                     보다 {cells > otherCells ? '커요' : '작아요'}.
@@ -214,13 +224,13 @@ export const DecimalsLab: React.FC = () => {
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <p>
-          <strong>기억해요:</strong> 분수를 분모가 10, 100인 분수로 고치면 소수로 나타낼 수 있고,
-          소수를 분모가 10, 100인 분수로 고친 다음 약분하면 기약분수가 돼요.
+          <strong>기억해요:</strong> 소수를 분수로 바꿀 때는 먼저 분모가 10, 100인 분수로 써요.
+          그다음 약분하면 기약분수가 돼요.
         </p>
         <p className="mt-2">
-          <strong>소수점의 이동:</strong> 10, 100을 곱하면 소수점이 오른쪽으로 0의 개수만큼
-          옮겨지고, 수의 <Fraction num={1} den={10} />, <Fraction num={1} den={100} />을 구하면
-          왼쪽으로 옮겨져요.{' '}
+          <strong>소수점의 이동:</strong> 10, 100을 곱하면 소수점이 0의 개수만큼 오른쪽으로
+          옮겨져요. <Fraction num={1} den={10} />, <Fraction num={1} den={100} />을 구하면 왼쪽으로
+          옮겨져요.{' '}
           <span className="whitespace-nowrap">
             {value} × 10 = {cells / 10},
           </span>{' '}

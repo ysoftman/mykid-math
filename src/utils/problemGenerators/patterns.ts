@@ -1,5 +1,5 @@
 import type { Difficulty, Problem, StepExplanation } from '../../types/math';
-import { josa, pickOne, randomInt, shuffle } from '../mathHelpers';
+import { copula, josa, pickOne, randomInt, shuffle, since } from '../mathHelpers';
 
 // △ = □ × m + c covers every rule: × m (c = 0), + c or - c (m = 1) and two-step rules such as □ × 2 + 1
 export interface Rule {
@@ -20,6 +20,29 @@ const undo = (r: Rule, y: number) =>
   [
     r.c !== 0 && `${y}${tail(-r.c)} = ${y - r.c}`,
     r.m !== 1 && `${y - r.c} ÷ ${r.m} = ${(y - r.c) / r.m}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+// Why each of those equations is the right one: "2를 곱해서 20이 되었으니 20을 2로 나눠요."
+function undoWords(r: Rule, y: number) {
+  const k = Math.abs(r.c);
+  if (r.c === 0) {
+    return `${josa(r.m, '을')} 곱해서 ${josa(y, '이')} 되었으니 ${josa(y, '을')} ${josa(r.m, '으로')} 나눠요.`;
+  }
+  if (r.m === 1) {
+    return r.c > 0
+      ? `${josa(k, '을')} 더해서 ${josa(y, '이')} 되었으니 ${y}에서 ${josa(k, '을')} 빼요.`
+      : `${josa(k, '을')} 빼서 ${josa(y, '이')} 되었으니 ${y}에 ${josa(k, '을')} 더해요.`;
+  }
+  return r.c > 0
+    ? `나중에 더한 ${josa(k, '을')} 먼저 빼고, 곱한 ${josa(r.m, '으로')} 나눠요.`
+    : `나중에 뺀 ${josa(k, '을')} 먼저 더하고, 곱한 ${josa(r.m, '으로')} 나눠요.`;
+}
+// "20 × 2 = 40, 40 + 2 = 42": the multiplication first, then what is added or taken away
+const apply = (r: Rule, x: number) =>
+  [
+    r.m !== 1 && `${x} × ${r.m} = ${x * r.m}`,
+    r.c !== 0 && `${x * r.m}${tail(r.c)} = ${x * r.m + r.c}`,
   ]
     .filter(Boolean)
     .join(', ');
@@ -242,32 +265,83 @@ const TWO_STEP = [sticks, sticks, tables, sequence];
 const tableText = (s: Scenario, xs: (number | string)[], ys: (number | string)[]) =>
   `${josa(s.x, '이')} ${xs.join(', ')}${s.xUnit}일 때 ${josa(s.y, '은')} 차례로 ${ys.join(', ')}${s.yUnit}입니다.`;
 
+// The rule in words. A rule with two calculations is told the way it is calculated.
 const describe = (s: Scenario, r: Rule) =>
   r.c === 0
     ? `${josa(s.y, '은')} ${s.x}의 ${r.m}배예요.`
     : r.m === 1
       ? `${josa(s.y, '은')} ${s.x}보다 항상 ${Math.abs(r.c)}만큼 ${r.c > 0 ? '커요' : '작아요'}.`
-      : `${josa(s.x, '이')} 1씩 커질 때 ${josa(s.y, '은')} ${r.m}씩 커지고, ${josa(s.x, '이')} 1일 때 ${josa(s.y, '은')} ${r.m + r.c}입니다. 그래서 ${s.x}에 ${josa(r.m, '을')} 곱하고 ${josa(r.c, '을')} 더하면 ${josa(s.y, '이')} 돼요.`;
+      : `${s.x}에 ${josa(r.m, '을')} 곱하고 ${josa(Math.abs(r.c), '을')} ${r.c > 0 ? '더하면' : '빼면'} ${josa(s.y, '이')} 돼요.`;
+
+type Pairs = [x: number, y: number][];
+
+// How the rule shows in the pairs of a table. A rule with two calculations is found in two steps:
+// how much y grows, then how far it is from x times that number.
+function findRule(s: Scenario, pairs: Pairs = []): StepExplanation[] {
+  const r = s.rule;
+  if (r.m !== 1 && r.c !== 0 && pairs.length > 0) {
+    const ys = pairs.map(([, y]) => y);
+    const products = pairs.map(([x]) => x * r.m);
+    return [
+      {
+        title: '1단계: 늘어나는 수 찾기',
+        content: `${josa(s.x, '이')} 1씩 커질 때 ${josa(s.y, '은')} ${josa(ys.join(', '), '으로')} ${r.m}씩 커져요.`,
+      },
+      {
+        title: '2단계: 곱한 수와 비교하기',
+        content: `${s.x}에 ${josa(r.m, '을')} 곱하면 ${products.join(', ')}${copula(products[products.length - 1])}.\n${josa(s.y, '은')} 이보다 항상 ${Math.abs(r.c)}만큼 ${r.c > 0 ? '커요' : '작아요'}.`,
+      },
+    ];
+  }
+  // Two pairs of the table are enough to show a rule with one calculation
+  const seen = pairs.slice(0, 2).map(([x, y]) => `${ruleExpr(r, x)} = ${y}`);
+  const last = pairs[Math.min(pairs.length, 2) - 1]?.[1];
+  return [
+    {
+      title: '1단계: 대응 관계 찾기',
+      content: `${seen.length > 0 ? `짝 지어진 두 수를 비교하면 ${seen.join(', ')}${copula(last)}.\n` : ''}${describe(s, r)}`,
+    },
+  ];
+}
 
 // Steps from the rule to the answer; value is x when forward and y otherwise
-function solve(s: Scenario, value: number, forward: boolean): StepExplanation[] {
+function solve(s: Scenario, value: number, forward: boolean, pairs?: Pairs): StepExplanation[] {
   const r = s.rule;
+  const found = findRule(s, pairs);
   const formula = `(${s.y}) = ${ruleExpr(r, `(${s.x})`)}`;
+  const rest: [string, string][] = forward
+    ? [
+        ['식으로 나타내기', formula],
+        ['계산하기', `${s.x} ${josa(value, '을')} 식에 넣어요.\n${apply(r, value)}`],
+      ]
+    : [
+        ['식으로 나타내기', formula],
+        [
+          '식에 수 넣기',
+          `${josa(s.y, '이')} ${since(value)} ${ruleExpr(r, `(${s.x})`)} = ${value}`,
+        ],
+        ['거꾸로 계산하기', `${undoWords(r, value)}\n${undo(r, value)}`],
+      ];
   return [
-    { title: '1단계: 대응 관계 찾기', content: describe(s, r) },
-    {
-      title: '2단계: 식으로 나타내기',
-      content: forward ? formula : `${formula}이므로 (${s.x}) = ${inverseExpr(r, `(${s.y})`)}`,
-    },
-    {
-      title: '3단계: 계산하기',
-      content: forward ? `${ruleExpr(r, value)} = ${applyRule(r, value)}` : undo(r, value),
-    },
+    ...found,
+    ...rest.map(([title, content], i) => ({
+      title: `${found.length + i + 1}단계: ${title}`,
+      content,
+    })),
     {
       title: '답',
       content: forward ? `${applyRule(r, value)}${s.yUnit}` : `${(value - r.c) / r.m}${s.xUnit}`,
     },
   ];
+}
+
+// Whether the numbers left in a row, once the one at blank is hidden, go up by the same amount per place.
+// "1, 3, ?, 7" would look as if 5 were missing whatever the other row says.
+function evenlySpaced(gaps: number[], blank: number) {
+  const at = [0];
+  for (const g of gaps) at.push(at[at.length - 1] + g);
+  const [a, b, c] = [0, 1, 2, 3].filter((i) => i !== blank);
+  return (at[b] - at[a]) * (c - b) === (at[c] - at[b]) * (b - a);
 }
 
 const TABLE_HINT =
@@ -316,7 +390,10 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
               title: '1단계: 식에 수 넣기',
               content: `□ 자리에 ${josa(x, '을')} 넣으면 △ = ${ruleExpr(r, x)}`,
             },
-            { title: '2단계: 계산하기', content: `${ruleExpr(r, x)} = ${y}` },
+            {
+              title: '2단계: 계산하기',
+              content: `${hard ? '곱셈을 먼저 계산해요.\n' : ''}${apply(r, x)}`,
+            },
             { title: '답', content: `△ = ${y}` },
           ]
         : [
@@ -324,7 +401,7 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
               title: '1단계: 식에 수 넣기',
               content: `△ 자리에 ${josa(y, '을')} 넣으면 ${ruleExpr(r, '□')} = ${y}`,
             },
-            { title: '2단계: 거꾸로 계산하기', content: undo(r, y) },
+            { title: '2단계: 거꾸로 계산하기', content: `${undoWords(r, y)}\n${undo(r, y)}` },
             { title: '답', content: `□ = ${x}` },
           ],
     };
@@ -358,6 +435,7 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
   if (type === 'arrange' || type === 'arrange_back') {
     const forward = type === 'arrange';
     const xs = [1, 2, 3, 4];
+    const pairs = xs.map((v): [number, number] => [v, applyRule(r, v)]);
     const x = forward ? pickOne([10, 15, 20]) : randomInt(...s.range);
     return {
       ...base,
@@ -367,20 +445,31 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
         xs,
         xs.map((v) => applyRule(r, v)),
       )} ${forward ? s.forward(x) : s.backward(applyRule(r, x))}`,
-      hint: `${josa(s.x, '이')} 1씩 커질 때 ${josa(s.y, '이')} 얼마씩 커지는지 먼저 찾고, ${josa(s.x, '이')} 1일 때의 값과 비교해 식을 세워 보세요.`,
+      hint: `${josa(s.x, '이')} 1씩 커질 때 ${josa(s.y, '이')} 얼마씩 커지는지 먼저 찾아보세요. 그다음 그 수를 ${s.x}에 곱해서 ${josa(s.y, '과')} 비교해 보세요.`,
       correctAnswer: forward ? applyRule(r, x) : x,
-      explanations: solve(s, forward ? x : applyRule(r, x), forward),
+      explanations: solve(s, forward ? x : applyRule(r, x), forward, pairs),
     };
   }
 
   if (type === 'table_fill' || type === 'table_back') {
-    // table_fill hides a y under consecutive xs; table_back hides an x, with uneven gaps so it cannot be read off the x row
+    // table_fill hides a y under consecutive xs. table_back hides an x: the gaps between the xs are uneven,
+    // and the three xs left are never evenly spaced, so the first row alone neither gives nor suggests a number.
     const forward = type === 'table_fill';
-    const gaps = forward ? [1, 1, 1] : shuffle([1, 2, 3]);
+    let gaps = [1, 1, 1];
+    let blank = randomInt(1, 3);
+    while (!forward && evenlySpaced(gaps, blank)) {
+      // Two sets of gaps, so the last number of the first row is not the same every time
+      gaps = shuffle(
+        pickOne([
+          [1, 2, 3],
+          [1, 2, 2],
+        ]),
+      );
+      blank = randomInt(1, 3);
+    }
     const xs = [s.start];
     for (const g of gaps) xs.push(xs[xs.length - 1] + g);
     const ys = xs.map((v) => applyRule(r, v));
-    const blank = randomInt(1, 3);
     const hide = (values: number[]) => values.map((v, i) => (i === blank ? '?' : v));
     return {
       ...base,
@@ -390,7 +479,13 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
       } ?에 알맞은 수를 구하세요.`,
       hint: TABLE_HINT,
       correctAnswer: forward ? ys[blank] : xs[blank],
-      explanations: solve(s, forward ? xs[blank] : ys[blank], forward),
+      explanations: solve(
+        s,
+        forward ? xs[blank] : ys[blank],
+        forward,
+        // The pairs that the table shows in full
+        xs.flatMap((v, i): [number, number][] => (i === blank ? [] : [[v, ys[i]]])),
+      ),
     };
   }
 
@@ -414,9 +509,11 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
       explanations: [
         {
           title: '1단계: 짝 지어진 수 비교하기',
-          content: [0, 1, 2]
+          content: `${times ? `${josa(s.y, '을')} ${josa(s.x, '으로')} 나누어 봐요.` : `${s.y}에서 ${josa(s.x, '을')} 빼 봐요.`}\n${[
+            0, 1, 2,
+          ]
             .map((i) => (times ? `${ys[i]} ÷ ${xs[i]} = ${k}` : `${ys[i]} - ${xs[i]} = ${k}`))
-            .join(', '),
+            .join(', ')}`,
         },
         { title: '2단계: 대응 관계 말하기', content: describe(s, r) },
         { title: '답', content: times ? `${k}배` : `${k}` },
@@ -439,6 +536,10 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
     : ops.map((o) => (Math.random() < 0.5 ? `△ = □ ${o} ${k}` : `□ = △ ${INVERSE[o]} ${k}`));
   const answer = (twoStep ? rules.indexOf(r) : ops.indexOf(op)) + 1;
   const last = xs.length - 1;
+  const found = findRule(
+    s,
+    xs.map((v, i): [number, number] => [v, ys[i]]),
+  );
   return {
     ...base,
     subtopic: '대응 관계를 식으로 나타내기',
@@ -448,16 +549,18 @@ export function generatePatternsProblem(difficulty: Difficulty): Problem {
     hint: '표의 수를 식의 □와 △ 자리에 넣어 보세요. 모든 짝에서 맞는 식이 정답이에요.',
     correctAnswer: answer,
     explanations: [
-      { title: '1단계: 대응 관계 찾기', content: describe(s, r) },
+      ...found,
       {
-        title: '2단계: 식으로 나타내기',
+        title: `${found.length + 1}단계: 식으로 나타내기`,
         content: `${josa(s.x, '을')} □, ${josa(s.y, '을')} △로 나타내면 △ = ${ruleExpr(r, '□')}${
-          twoStep ? '' : ` 또는 □ = ${inverseExpr(r, '△')}`
-        }입니다.`,
+          twoStep
+            ? ''
+            : `\n${josa(`거꾸로 □ = ${inverseExpr(r, '△')}`, '으로')} 써도 같은 관계예요.`
+        }`,
       },
       {
-        title: '3단계: 표에서 확인하기',
-        content: `□가 ${xs[last]}일 때 ${ruleExpr(r, xs[last])} = ${ys[last]}`,
+        title: `${found.length + 2}단계: 표에서 확인하기`,
+        content: `□에 ${josa(xs[last], '을')} 넣으면 ${ruleExpr(r, xs[last])} = ${josa(ys[last], '으로')} 표의 △와 같아요.`,
       },
       { title: '답', content: `${answer}번` },
     ],

@@ -13,11 +13,35 @@ export interface CalcStep {
   rule: 'bracket' | 'muldiv' | 'left';
 }
 
-export const RULE_TEXT: Record<CalcStep['rule'], string> = {
+const RULE_TEXT = {
   bracket: '( )가 있으면 ( ) 안을 가장 먼저 계산해요.',
   muldiv: '곱셈과 나눗셈은 덧셈과 뺄셈보다 먼저 계산해요.',
-  left: '덧셈과 뺄셈만 있거나 곱셈과 나눗셈만 있으면 앞에서부터 차례로 계산해요.',
 };
+
+// Why this part goes first. A 'left' step means that only + - or only × ÷ are in the expression,
+// so it names the two that are there: from the start (first), or once the others are done.
+export function ruleText(s: CalcStep, first = true): string {
+  if (s.rule !== 'left') return RULE_TEXT[s.rule];
+  const kinds = /[+-]/.test(s.part) ? '덧셈과 뺄셈' : '곱셈과 나눗셈';
+  return `${kinds}만 ${first ? '있는 식은' : '남으면'} 앞에서부터 차례로 계산해요.`;
+}
+
+// The rules each step brings in, each said once; the last operation is alone and needs none.
+// In 42 - 4 × 9 ÷ 2 the first rule picks × and ÷ over -, and a second one picks 4 × 9 over 9 ÷ 2.
+function newRules(expr: string, steps: CalcStep[]): string[][] {
+  const seen = new Set<string>();
+  const once = (key: string, text: string) => (seen.has(key) ? [] : [seen.add(key) && text]);
+  return steps.map((s, i) => {
+    if (i === steps.length - 1) return [];
+    const after = (i ? steps[i - 1].rest : expr).slice(s.end);
+    return [
+      ...once(s.rule, ruleText(s, i === 0)),
+      ...(s.rule === 'muldiv' && /^ [×÷]/.test(after)
+        ? once('next', '곱셈과 나눗셈끼리는 앞에서부터 차례로 계산해요.')
+        : []),
+    ];
+  });
+}
 
 // The operation to do next in an expression such as "20 - (3 + 4) × 2": brackets, then × ÷, then + -, leftmost first
 export function nextStep(expr: string): CalcStep | null {
@@ -151,10 +175,13 @@ const KINDS: Record<Kind, { subtopic: string } & Record<Difficulty, string[]>> =
   },
 };
 
-// [pattern, question, unit, the expression in words, limits on the numbers if the story needs any];
-// a to d are the numbers in the order the pattern uses them
+// [pattern, question, unit, the expression in words, what to work out first (the hint),
+// limits on the numbers if the story needs any]; a to d are the numbers in the order the pattern uses them.
+// The words carry brackets only where the expression does, so that every ( ) means "this goes first".
 type Fill<T> = (a: number, b: number, c: number, d: number) => T;
-type Story = [string, Fill<string>, string, string, Fill<boolean>?];
+type Story = [string, Fill<string>, string, string, string, Fill<boolean>?];
+
+const BRACKET_HINT = '식에서 먼저 계산할 부분은 ( )로 묶어요.';
 
 const STORIES: Record<Difficulty, Story[]> = {
   easy: [
@@ -163,28 +190,32 @@ const STORIES: Record<Difficulty, Story[]> = {
       (a, b, c) =>
         `버스에 ${a}명이 타고 있었습니다. 이번 정류장에서 ${b}명이 내리고 ${c}명이 탔습니다. 지금 버스에 타고 있는 사람은 몇 명인가요?`,
       '명',
-      '(처음 사람 수) - (내린 사람 수) + (탄 사람 수)',
+      '처음 사람 수 - 내린 사람 수 + 탄 사람 수',
+      '내린 사람은 빼고 탄 사람은 더해요. 덧셈과 뺄셈은 앞에서부터 차례로 계산해요.',
     ],
     [
       'N - n × n',
       (a, b, c) =>
         `사탕이 ${a}개 있습니다. 친구 ${c}명에게 ${b}개씩 나누어 주면 남는 사탕은 몇 개인가요?`,
       '개',
-      '(처음 사탕 수) - (한 명에게 준 사탕 수) × (친구 수)',
+      '처음 사탕 수 - 한 명에게 준 사탕 수 × 친구 수',
+      '먼저 친구들에게 준 사탕이 모두 몇 개인지 곱셈으로 구해 보세요.',
     ],
     [
       'n × n + n',
       (a, b, c) =>
         `귤이 한 봉지에 ${a}개씩 ${b}봉지 있고, 낱개로 ${c}개가 더 있습니다. 귤은 모두 몇 개인가요?`,
       '개',
-      '(한 봉지의 귤 수) × (봉지 수) + (낱개 귤 수)',
+      '한 봉지의 귤 수 × 봉지 수 + 낱개 귤 수',
+      '먼저 봉지에 든 귤이 모두 몇 개인지 곱셈으로 구해 보세요.',
     ],
     [
       'N ÷ n + n',
       (a, b, c) =>
-        `연필 ${a}자루를 ${b}명이 똑같이 나누어 가졌습니다. ${KID_CALL}는 나누어 받은 연필에 ${c}자루를 더 샀습니다. ${KID_CALL}가 가진 연필은 몇 자루인가요?`,
+        `연필 ${a}자루를 ${b}명이 똑같이 나누어 가졌습니다. 그중 한 명인 ${KID_CALL}는 ${c}자루를 더 샀습니다. ${KID_CALL}가 가진 연필은 모두 몇 자루인가요?`,
       '자루',
-      '(전체 연필 수) ÷ (사람 수) + (더 산 연필 수)',
+      '전체 연필 수 ÷ 사람 수 + 더 산 연필 수',
+      '먼저 한 명이 나누어 받은 연필이 몇 자루인지 나눗셈으로 구해 보세요.',
     ],
   ],
   medium: [
@@ -193,58 +224,66 @@ const STORIES: Record<Difficulty, Story[]> = {
       (a, b, c) =>
         `남학생 ${a}명과 여학생 ${b}명이 ${c}모둠으로 똑같이 나누어 앉으려고 합니다. 한 모둠은 몇 명인가요?`,
       '명',
-      '( )를 써서 (남학생 수 + 여학생 수) ÷ (모둠 수)',
+      '(남학생 수 + 여학생 수) ÷ 모둠 수',
+      `먼저 학생이 모두 몇 명인지 구해야 해요. ${BRACKET_HINT}`,
     ],
     [
       '(N - n) ÷ n',
       (a, b, c) =>
         `색종이 ${a}장 중에서 ${b}장을 쓰고, 남은 색종이를 ${c}명이 똑같이 나누어 가졌습니다. 한 명이 가진 색종이는 몇 장인가요?`,
       '장',
-      '( )를 써서 (처음 색종이 수 - 쓴 색종이 수) ÷ (사람 수)',
+      '(처음 색종이 수 - 쓴 색종이 수) ÷ 사람 수',
+      `먼저 쓰고 남은 색종이가 몇 장인지 구해야 해요. ${BRACKET_HINT}`,
     ],
     [
       '(n + n) × n',
       (a, b, c) =>
-        `한 상자에 사과 ${a}개와 배 ${b}개를 담았습니다. ${c}상자에 담은 과일은 모두 몇 개인가요?`,
+        `상자마다 사과 ${a}개와 배 ${b}개를 담았습니다. ${c}상자에 담은 과일은 모두 몇 개인가요?`,
       '개',
-      '( )를 써서 (사과 수 + 배 수) × (상자 수)',
+      '(한 상자의 사과 수 + 한 상자의 배 수) × 상자 수',
+      `먼저 한 상자에 담은 과일이 몇 개인지 구해야 해요. ${BRACKET_HINT}`,
     ],
     [
       'N - (n + n)',
       (a, b, c) =>
         `구슬 ${a}개 중에서 동생에게 ${b}개, 친구에게 ${c}개를 주었습니다. 남은 구슬은 몇 개인가요?`,
       '개',
-      '( )를 써서 (처음 구슬 수) - (동생에게 준 수 + 친구에게 준 수)',
+      '처음 구슬 수 - (동생에게 준 수 + 친구에게 준 수)',
+      `먼저 나누어 준 구슬이 모두 몇 개인지 구해 보세요. ${BRACKET_HINT}`,
     ],
   ],
   hard: [
     [
       'n × n ÷ n - n',
       (a, b, c, d) =>
-        `쿠키를 한 판에 ${a}개씩 ${b}판 구워 ${c}명이 똑같이 나누어 가졌습니다. ${KID_CALL}는 받은 쿠키 중 ${d}개를 먹었습니다. ${KID_CALL}에게 남은 쿠키는 몇 개인가요?`,
+        `쿠키를 한 판에 ${a}개씩 ${b}판 구워 ${c}명이 똑같이 나누어 가졌습니다. 그중 한 명인 ${KID_CALL}는 받은 쿠키 중 ${d}개를 먹었습니다. ${KID_CALL}에게 남은 쿠키는 몇 개인가요?`,
       '개',
-      '(한 판의 쿠키 수) × (판 수) ÷ (사람 수) - (먹은 쿠키 수)',
+      '한 판의 쿠키 수 × 판 수 ÷ 사람 수 - 먹은 쿠키 수',
+      '구운 쿠키 수, 한 명이 받은 쿠키 수, 남은 쿠키 수를 차례로 구해 보세요.',
     ],
     [
       'N - n × n - n',
       (a, b, c, d) =>
         `${a}쪽짜리 책을 하루에 ${b}쪽씩 ${c}일 동안 읽고, 오늘 ${d}쪽을 더 읽었습니다. 남은 쪽수는 몇 쪽인가요?`,
       '쪽',
-      '(전체 쪽수) - (하루에 읽은 쪽수) × (읽은 날수) - (오늘 읽은 쪽수)',
+      '전체 쪽수 - 하루에 읽은 쪽수 × 읽은 날수 - 오늘 읽은 쪽수',
+      '먼저 며칠 동안 읽은 쪽수를 곱셈으로 구해 보세요. 읽은 쪽수는 전체 쪽수에서 빼요.',
     ],
     [
       '(N - n) ÷ n + n',
       (a, b, c, d) =>
         `딱지 ${a}장 중에서 ${b}장을 잃어버리고, 남은 딱지를 ${c}묶음으로 똑같이 나누었습니다. 한 묶음에 ${d}장씩 더 넣으면 한 묶음은 몇 장이 되나요?`,
       '장',
-      '( )를 써서 (처음 딱지 수 - 잃어버린 수) ÷ (묶음 수) + (더 넣은 수)',
+      '(처음 딱지 수 - 잃어버린 수) ÷ 묶음 수 + 더 넣은 수',
+      `먼저 잃어버리고 남은 딱지가 몇 장인지 구해야 해요. ${BRACKET_HINT}`,
     ],
     [
       'n × (N - n) + n',
       (a, b, c, d) =>
-        `한 반에 ${b}명씩 ${a}개 반이 있습니다. 반마다 ${c}명씩 결석했고, 선생님 ${d}명이 함께 왔습니다. 온 사람은 모두 몇 명인가요?`,
+        `한 반에 ${b}명씩 ${a}개 반이 체험 학습을 가기로 했습니다. 그날 반마다 ${c}명씩 결석했고, 선생님 ${d}명이 함께 갔습니다. 체험 학습을 간 사람은 모두 몇 명인가요?`,
       '명',
-      '( )를 써서 (반 수) × (한 반의 학생 수 - 결석한 학생 수) + (선생님 수)',
+      '반 수 × (한 반의 학생 수 - 결석한 학생 수) + 선생님 수',
+      `먼저 한 반에서 간 학생이 몇 명인지 구해야 해요. ${BRACKET_HINT}`,
       // The size of a real class
       (_, b) => b >= 15 && b <= 30,
     ],
@@ -253,13 +292,8 @@ const STORIES: Record<Difficulty, Story[]> = {
 
 const numbersOf = (expr: string) => (expr.match(/\d+/g) ?? []).map(Number);
 
-const hintFor = (expr: string) =>
-  [
-    expr.includes('(') ? RULE_TEXT.bracket : '',
-    /[×÷]/.test(expr) && /[+-]/.test(expr) ? RULE_TEXT.muldiv : RULE_TEXT.left,
-  ]
-    .filter(Boolean)
-    .join(' ');
+// Only the rules this expression uses, in the order it uses them
+const hintFor = (expr: string, steps: CalcStep[]) => newRules(expr, steps).flat().join(' ');
 
 const stepTitle = (s: CalcStep) =>
   s.rule === 'bracket'
@@ -268,19 +302,34 @@ const stepTitle = (s: CalcStep) =>
       ? '앞에서부터 계산하기'
       : `${s.part.includes('×') ? '곱셈' : '나눗셈'} 먼저 계산하기`;
 
-// One explanation per operation: the part worked out, then how the whole expression shrinks
+// One explanation per operation: the rule when it is a new one, the part worked out, then how the
+// whole expression shrinks
 function explain(expr: string, steps: CalcStep[], from = 1): StepExplanation[] {
+  const rules = newRules(expr, steps);
   return steps.map((s, i) => {
     const before = i ? steps[i - 1].rest : expr;
     const result = `${s.part} = ${s.value}`;
     return before === s.part
       ? { title: `${i + from}단계: 남은 계산하기`, content: result }
-      : { title: `${i + from}단계: ${stepTitle(s)}`, content: `${result}\n${before} = ${s.rest}` };
+      : {
+          title: `${i + from}단계: ${stepTitle(s)}`,
+          content: [...rules[i], result, `${before} = ${s.rest}`].join('\n'),
+        };
   });
 }
 
-// "20 - (3 + 4) = 20 - 7 = 13"
-const chain = (expr: string, steps: CalcStep[]) => [expr, ...steps.map((s) => s.rest)].join(' = ');
+// "20 - (3 + 4) = 20 - 7 = 13"; three or more calculations take a line each, as written in a notebook
+function chain(expr: string, steps: CalcStep[]): string {
+  const lines = [expr, ...steps.map((s) => s.rest)];
+  return lines.join(steps.length > 2 ? '\n= ' : ' = ');
+}
+
+// Where one of the two compared expressions starts: "( )가 없으면 나눗셈 3 ÷ 3부터 계산해요."
+function startOf([first]: CalcStep[]): string {
+  if (first.rule === 'bracket') return `( )가 있으면 ( ) 안의 ${first.part}부터 계산해요.`;
+  if (first.rule === 'left') return '( )가 없으면 앞에서부터 차례로 계산해요.';
+  return `( )가 없으면 ${first.part.includes('×') ? '곱셈' : '나눗셈'} ${first.part}부터 계산해요.`;
+}
 
 export function generateMixedOpsProblem(difficulty: Difficulty): Problem {
   const id = `mix_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
@@ -295,7 +344,7 @@ export function generateMixedOpsProblem(difficulty: Difficulty): Problem {
   ]);
 
   if (type === 'word') {
-    const [pattern, text, unit, plan, fits] = pickOne(STORIES[difficulty]);
+    const [pattern, text, unit, plan, hint, fits] = pickOne(STORIES[difficulty]);
     const { expr, steps } = build(pattern, max, (e) => {
       const [a, b, c, d] = numbersOf(e);
       return !fits || fits(a, b, c, d);
@@ -306,10 +355,13 @@ export function generateMixedOpsProblem(difficulty: Difficulty): Problem {
       ...base,
       subtopic: '혼합 계산 문장제',
       question: text(a, b, c, d),
-      hint: `하나의 식으로 나타내 보세요. ${plan}`,
+      hint,
       correctAnswer: answer,
       explanations: [
-        { title: '1단계: 하나의 식으로 나타내기', content: `${plan}\n${expr}` },
+        {
+          title: '1단계: 하나의 식으로 나타내기',
+          content: `${plan}\n${expr}${expr.includes('(') ? '\n먼저 계산할 부분을 ( )로 묶었어요.' : ''}`,
+        },
         ...explain(expr, steps, 2),
         { title: '답', content: `${answer}${unit}` },
       ],
@@ -328,14 +380,20 @@ export function generateMixedOpsProblem(difficulty: Difficulty): Problem {
       ...base,
       subtopic: '( )가 있는 식과 없는 식 비교',
       question: `두 식 ${josa(plain, '과')} ${bracketed}의 계산 결과의 차를 구하세요.`,
-      hint: `수와 기호가 같아도 ( )가 있으면 계산 순서가 달라져요. ${RULE_TEXT.bracket}`,
+      hint: '수와 기호가 같아도 ( )가 있으면 ( ) 안을 먼저 계산해서 결과가 달라져요. 두 식을 따로 계산한 다음, 큰 결과에서 작은 결과를 빼세요.',
       correctAnswer: big - small,
       explanations: [
-        { title: '1단계: ( )가 없는 식 계산하기', content: chain(plain, plainSteps) },
-        { title: '2단계: ( )가 있는 식 계산하기', content: chain(bracketed, bracketedSteps) },
+        {
+          title: '1단계: ( )가 없는 식 계산하기',
+          content: `${startOf(plainSteps)}\n${chain(plain, plainSteps)}`,
+        },
+        {
+          title: '2단계: ( )가 있는 식 계산하기',
+          content: `${startOf(bracketedSteps)}\n${chain(bracketed, bracketedSteps)}`,
+        },
         {
           title: '3단계: 차 구하기',
-          content: `${big} - ${small} = ${big - small}\n( )가 있으면 계산 순서가 달라져서 결과도 달라져요.`,
+          content: `큰 결과에서 작은 결과를 빼요.\n${big} - ${small} = ${big - small}\n계산 순서가 달라져서 결과가 ${big - small}만큼 달라졌어요.`,
         },
       ],
     };
@@ -360,12 +418,12 @@ export function generateMixedOpsProblem(difficulty: Difficulty): Problem {
       ...base,
       subtopic: '가장 먼저 계산할 부분 찾기',
       question: `다음 식에서 가장 먼저 계산해야 하는 부분은 몇 번인가요?\n${expr}\n${choices.map((c, i) => `${'①②③④'[i]} ${c}`).join('\n')}`,
-      hint: '( ) 안 → 곱셈과 나눗셈 → 덧셈과 뺄셈 순서로 계산하고, 같은 종류끼리는 앞에서부터 계산해요.',
+      hint: '계산 순서는 ( ) 안 → 곱셈과 나눗셈 → 덧셈과 뺄셈이에요. 덧셈과 뺄셈끼리, 곱셈과 나눗셈끼리는 앞에서부터 계산해요.',
       correctAnswer: answer,
       explanations: [
         {
           title: '1단계: 계산 순서 정하기',
-          content: `${RULE_TEXT[steps[0].rule]} 그래서 ${josa(steps[0].part, '을')} 가장 먼저 계산해요.`,
+          content: `${ruleText(steps[0])}\n그래서 ${josa(steps[0].part, '을')} 가장 먼저 계산해요.`,
         },
         { title: '2단계: 순서대로 계산하기', content: chain(expr, steps) },
         { title: '답', content: `${answer}번` },
@@ -378,7 +436,7 @@ export function generateMixedOpsProblem(difficulty: Difficulty): Problem {
     ...base,
     subtopic: KINDS[type].subtopic,
     question: `다음을 계산하세요:  ${expr}`,
-    hint: hintFor(expr),
+    hint: hintFor(expr, steps),
     correctAnswer: answerOf(steps),
     explanations: explain(expr, steps),
   };

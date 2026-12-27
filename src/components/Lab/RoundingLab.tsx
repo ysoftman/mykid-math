@@ -13,7 +13,18 @@ import {
 } from '../../utils/problemGenerators/rounding';
 import { GameIcon } from '../GameIcon';
 import { NumberLineDiagram } from '../Quiz/NumberLineDiagram';
+import { LabConcept } from './LabConcept';
 import { LabGuide } from './LabGuide';
+
+// The example is the number the second experiment starts with
+const CONCEPT = {
+  points: [
+    '이상과 이하는 그 수도 들어가고(●), 초과와 미만은 그 수가 들어가지 않아요(○).',
+    '올림은 구하려는 자리 아래 수를 올리고, 버림은 그 수를 버려요.',
+    '반올림은 바로 아래 자리 숫자가 5보다 작으면 버리고, 5와 같거나 크면 올려요.',
+  ],
+  example: '347을 십의 자리까지 나타내면 올림 350, 버림 340, 반올림 350',
+};
 
 const LINE_MAX = 12;
 const NATURALS = Array.from({ length: LINE_MAX }, (_, i) => i + 1);
@@ -140,6 +151,7 @@ export function RoundingLab() {
         </p>
       </div>
 
+      <LabConcept points={CONCEPT.points} example={CONCEPT.example} />
       <LabGuide />
 
       <div className="space-y-3">
@@ -311,11 +323,11 @@ export function RoundingLab() {
           </div>
           <p className="mt-3 text-sm text-slate-200">
             {n % unit === 0
-              ? `${place} 아래 수가 0이므로 올림, 버림, 반올림한 값이 모두 그대로예요.`
+              ? `${place} 아래 수가 0이라서 올림, 버림, 반올림을 해도 모두 그대로예요.`
               : `${below} 숫자 ${josa(digit, '은')} ${
                   digit >= 5
-                    ? '5와 같거나 크므로 반올림하면 올려요.'
-                    : '5보다 작으므로 반올림하면 버려요.'
+                    ? '5와 같거나 커서 반올림하면 올려요.'
+                    : '5보다 작아서 반올림하면 버려요.'
                 }`}
           </p>
         </div>
@@ -324,9 +336,9 @@ export function RoundingLab() {
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
-          <strong>기억해요:</strong> 이상과 이하는 그 수를 포함하고, 초과와 미만은 그 수를 포함하지
-          않아요. 십의 자리까지 반올림할 때는 바로 아래 자리인 일의 자리 숫자를 살펴봐요. 그래서
-          ‘반올림하여 십의 자리까지’와 ‘일의 자리에서 반올림’은 같은 뜻이에요.
+          <strong>기억해요:</strong> 십의 자리까지 반올림할 때는 바로 아래 자리인 일의 자리 숫자를
+          살펴봐요. 그래서 ‘반올림하여 십의 자리까지’와 ‘일의 자리에서 반올림’은 같은 뜻이에요. 아래
+          수가 모두 0이면 올림을 해도 그대로예요. 300을 올림하여 백의 자리까지 나타내면 300이에요.
         </p>
       </div>
     </section>
