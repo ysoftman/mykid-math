@@ -224,7 +224,7 @@ export const FriendDuel: React.FC = () => {
               : 'bg-rose-50 border border-rose-200 text-rose-900'
           }`}
         >
-          <div className="font-extrabold">
+          <div role="status" className="font-extrabold">
             {turnResult.correct ? (
               <>
                 <GameIcon name="uiParty" /> 정답! +1점

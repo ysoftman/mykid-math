@@ -101,17 +101,21 @@ export const GameProblem: React.FC<GameProblemProps> = ({
           className="flex flex-wrap items-center gap-3"
         >
           {problem.answerType === 'fraction' ? (
-            <FractionInput
-              numerator={fracNum}
-              denominator={fracDen}
-              onChangeNumerator={setFracNum}
-              onChangeDenominator={setFracDen}
-              disabled={disabled}
-            />
+            // Its two boxes say 분자 and 분모; the group says what they are for
+            <div role="group" aria-label="답" className="inline-flex">
+              <FractionInput
+                numerator={fracNum}
+                denominator={fracDen}
+                onChangeNumerator={setFracNum}
+                onChangeDenominator={setFracDen}
+                disabled={disabled}
+              />
+            </div>
           ) : (
             <input
               type="text"
               inputMode="decimal"
+              aria-label="답"
               value={numAnswer}
               disabled={disabled}
               onChange={(e) => setNumAnswer(cleanAnswerInput(e.target.value, '.'))}
@@ -135,7 +139,11 @@ export const GameProblem: React.FC<GameProblemProps> = ({
               : '기약분수로 적어요. 답이 0이나 자연수면 분자 칸에만!'}
           </p>
         )}
-        {notice && <p className="text-xs font-bold text-amber-700">{notice}</p>}
+        {notice && (
+          <p role="status" className="text-xs font-bold text-amber-700">
+            {notice}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -291,7 +291,7 @@ export const ShoppingGame: React.FC<ShoppingGameProps> = ({ onReward, onStatsCha
               : 'bg-rose-50 border-rose-200 text-rose-900'
           }`}
         >
-          <div className="font-extrabold">
+          <div role="status" className="font-extrabold">
             <GameIcon name={answered ? 'uiParty' : 'uiBulb'} />{' '}
             <MathText
               text={
