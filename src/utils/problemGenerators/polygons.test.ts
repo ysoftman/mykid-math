@@ -772,11 +772,14 @@ test('the kind of piece does not give the answer away', () => {
 
 test('no description of a picture tells how many sides there are when that is asked', () => {
   let asked = 0;
-  for (const { question, visual } of all) {
+  for (const { question, visual, subtopic } of all) {
     if (!visual) continue;
     const html = renderToStaticMarkup(createElement(FigureDiagram, visual as Visual));
     const labels = [...html.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]);
-    const isAsked = /(변|꼭짓점)은 모두 몇 개|다각형의 이름은/.test(question);
+    // A shape with sides is a polygon, so the word is left out too where polygons are to be found
+    const isAsked =
+      /(변|꼭짓점)은 모두 몇 개|다각형의 이름은/.test(question) ||
+      subtopic === '다각형과 다각형이 아닌 도형';
     expect(
       labels.some((label) => /변이 \d+개/.test(label)),
       question,
@@ -784,6 +787,33 @@ test('no description of a picture tells how many sides there are when that is as
     if (isAsked) asked++;
   }
   expect(asked).toBeGreaterThan(20);
+});
+
+test('where polygons are to be found, neither the colour nor the description tells which they are', () => {
+  // Only the closed shapes were filled and called "변이 5개인 도형", the open ones "곧은 선 4개"
+  const FILL = /<polygon[^>]*fill="#ede9fe"/g;
+  const seen = { sorted: 0, filled: 0 };
+  for (const { question, visual, subtopic } of all) {
+    if (visual?.kind !== 'figure') continue;
+    const html = renderToStaticMarkup(createElement(FigureDiagram, visual));
+    const labels = [...html.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]);
+    const closed = visual.shapes.filter(({ open, points }) => !open && points.length > 0);
+    if (subtopic !== '다각형과 다각형이 아닌 도형') {
+      // Every other picture keeps its fill
+      expect(html.match(FILL) ?? [], question).toHaveLength(closed.length);
+      seen.filled += closed.length;
+      continue;
+    }
+    expect(html, question).not.toMatch(FILL);
+    expect(labels).toHaveLength(4);
+    for (const label of labels) expect(label).toMatch(/^[가나다라①②③④]: 선분 \d+개로 그린 도형$/);
+    // Both kinds are in the picture, so there is something to tell apart
+    expect(closed.length).toBeGreaterThan(0);
+    expect(closed.length).toBeLessThan(4);
+    seen.sorted++;
+  }
+  expect(seen.sorted).toBeGreaterThan(30);
+  expect(seen.filled).toBeGreaterThan(300);
 });
 
 test('the quiz hands out the polygon unit', () => {

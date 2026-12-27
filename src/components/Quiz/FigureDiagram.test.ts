@@ -347,6 +347,48 @@ test('그림 설명은 변의 수를 묻는 도형의 변의 수를 말하지 �
   expect(label).toBe('변의 수를 세어 볼 도형');
 });
 
+test('열린 도형과 닫힌 도형을 가려내는 그림은 모두 칠하지 않고 같은 말로 설명한다', () => {
+  const open: FigureShape = { points: regular(5), open: true, title: '나' };
+  const sorting = draw([
+    { points: regular(4), title: '가' },
+    open,
+    { points: regular(6), title: '다' },
+  ]);
+  // Only the closed ones were filled and called "변이 4개인 도형": the colour and the words were the answer
+  expect(sorting.map(({ outline }) => outline.length)).toEqual([0, 0, 0]);
+  expect(sorting.map(({ label }) => label)).toEqual([
+    '가: 선분 4개로 그린 도형',
+    '나: 선분 4개로 그린 도형',
+    '다: 선분 6개로 그린 도형',
+  ]);
+  // The outlines themselves are still there, closed or with their gap
+  const stroked = ({ tag, rest }: { tag: string; rest: string }) =>
+    tag === 'polygon' && attr(rest, 'stroke') === '#7c3aed' && attr(rest, 'fill') === 'none';
+  expect(sorting.map(({ tags }) => tags.filter(stroked).length)).toEqual([1, 0, 1]);
+  expect(sorting.map(({ sides }) => sides.length)).toEqual([0, 4, 0]);
+  expect(sorting.flatMap(({ tags }) => tags.filter(({ tag }) => tag === 'rect'))).toEqual([]);
+
+  // Shapes of one kind are not there to be told apart
+  const closed = draw([
+    { points: regular(4), title: '가' },
+    { points: regular(6), title: '나' },
+  ]);
+  expect(closed.map(({ outline }) => outline.length)).toEqual([1, 1]);
+  expect(closed.map(({ label }) => label)).toEqual(['가: 변이 4개인 도형', '나: 변이 6개인 도형']);
+  expect(draw([open])[0].label).toBe('나: 곧은 선 4개');
+  // Nor are shapes with names or sizes on them, such as an angle next to a triangle
+  const [triangle, angle] = draw([
+    { points: FIGURES.정삼각형, names: 'ㄱㄴㄷ', angles: ['60°', null, null] },
+    angleShape(60, 0, { names: 'ㄹㅁㅂ', angles: [null, '?', null] }),
+  ]);
+  expect(triangle.outline).toHaveLength(1);
+  expect(triangle.label).toStartWith('변이 3개인 도형, 꼭짓점 ㄱ, ㄴ, ㄷ');
+  expect(angle.label).toStartWith('두 변이 만나 이루는 각, 점 ㄹ, ㅁ, ㅂ');
+  const [counted] = draw([{ points: regular(7), asksSides: true }, open]);
+  expect(counted.outline).toHaveLength(1);
+  expect(counted.label).toBe('변의 수를 세어 볼 도형');
+});
+
 test('꼭짓점이 아닌 점의 이름도 점으로 말한다', () => {
   const quad: FigureShape = { points: FIGURES.마름모, names: 'ㄱㄴㄷㄹ' };
   const [crossing, end] = draw([
@@ -781,6 +823,22 @@ function eachFigure(
     Math.random = random;
   }
 }
+
+test('각도·삼각형·사각형 문제의 닫힌 도형은 모두 칠하고 변의 수로 설명한다', () => {
+  // Only a picture of bare open and closed outlines side by side goes without a fill, and these units have none
+  let closed = 0;
+  eachFigure(['angles', 'triangles', 'quads'], 20261226, (figure, about) => {
+    draw(figure.shapes, figure).forEach(({ outline, label }, k) => {
+      const { points, open } = figure.shapes[k];
+      const filled = !open && points.length > 0;
+      expect(outline.length, about).toBe(filled ? 1 : 0);
+      expect(label, about).not.toContain('그린 도형');
+      if (filled) expect(label, about).toMatch(/변이 \d+개인 도형|변의 수를 세어 볼 도형/);
+      closed += Number(filled);
+    });
+  });
+  expect(closed).toBeGreaterThan(300);
+});
 
 // Names of 직선 that stand nearer to another one, or where another one would go on, and how many there are
 function readLineNames(figure: Props) {

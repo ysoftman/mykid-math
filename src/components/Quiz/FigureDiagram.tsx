@@ -816,8 +816,19 @@ const spoken = (text: string) => (text === '?' ? '모르는 값' : text);
 const pathSides = (points: Vec[]) =>
   new Set(points.slice(1).map((p, i) => [p, points[i]].map(String).toSorted().join('|'))).size;
 
+const OUTLINE = new Set(['points', 'open', 'title']);
+// Nothing is named, measured or marked: only an outline and the title under it
+const isBare = (shape: FigureShape) =>
+  Object.entries(shape).every(
+    ([key, mark]) => OUTLINE.has(key) || mark === undefined || mark.length === 0,
+  );
+// Bare outlines, some open and some closed, are shown to be told apart, as in "which of these is a 다각형".
+// There all are drawn and described alike: a fill or a word that only the closed ones get would be the answer.
+const toTellApart = (shapes: FigureShape[]) =>
+  shapes.every(isBare) && shapes.some(({ open }) => open) && shapes.some(({ open }) => !open);
+
 // What the picture shows. The name of the shape can be the answer, so it stays out.
-function describe(shape: FigureShape, grid: boolean) {
+function describe(shape: FigureShape, grid: boolean, alike: boolean) {
   const { points, open, sides = [], angles = [], lines = [] } = shape;
   const n = points.length;
   const names = [...(shape.names ?? '')];
@@ -835,13 +846,15 @@ function describe(shape: FigureShape, grid: boolean) {
     [...new Set(names.filter((_, i) => isCorner[i] === corners))].join(', ');
   const parts = [
     n > 0 &&
-      (open
-        ? n === 3
-          ? '두 변이 만나 이루는 각'
-          : `곧은 선 ${pathSides(points)}개`
-        : shape.asksSides
-          ? '변의 수를 세어 볼 도형'
-          : `변이 ${isCorner.filter(Boolean).length}개인 도형`),
+      (alike
+        ? `선분 ${pathSides(open ? points : [...points, points[0]])}개로 그린 도형`
+        : open
+          ? n === 3
+            ? '두 변이 만나 이루는 각'
+            : `곧은 선 ${pathSides(points)}개`
+          : shape.asksSides
+            ? '변의 수를 세어 볼 도형'
+            : `변이 ${isCorner.filter(Boolean).length}개인 도형`),
     grid && '모눈 위에 그린 그림',
     namesOf(true) && `꼭짓점 ${namesOf(true)}`,
     namesOf(false) && `점 ${namesOf(false)}`,
@@ -948,11 +961,14 @@ function Shape({
   squares,
   scaleOf,
   rays,
-}: Layout) {
+  filled,
+}: Layout & { filled: boolean }) {
   const span = ([from, to]: Vec) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
   return (
     <>
-      {!shape.open && points.length > 0 && <polygon points={path(points)} fill="#ede9fe" />}
+      {filled && !shape.open && points.length > 0 && (
+        <polygon points={path(points)} fill="#ede9fe" />
+      )}
       {/* On top of the fill, so the squares inside the shape can be counted too */}
       {squares && (
         <path
@@ -986,7 +1002,7 @@ function Shape({
           y={px(y0)}
           width={px(x1 - x0)}
           height={px(y1 - y0)}
-          fill={inside ? '#ede9fe' : 'var(--color-white)'}
+          fill={inside && filled ? '#ede9fe' : 'var(--color-white)'}
         />
       ))}
       {scaleOf && <Protractor {...scaleOf} rays={rays} />}
@@ -1020,6 +1036,7 @@ function Shape({
 
 export function FigureDiagram({ shapes, grid = false, fit }: Props) {
   const placed = useMemo(() => arrange(shapes, grid, fit), [shapes, grid, fit]);
+  const alike = toTellApart(shapes);
   const sizes = placed.map(({ box }) => size(box));
   // All in one row when that needs no shrinking; otherwise they wrap at the smallest readable size
   const row = Math.max(
@@ -1056,11 +1073,11 @@ export function FigureDiagram({ shapes, grid = false, fit }: Props) {
                     key={i}
                     viewBox={[item.box.x0 - PAD, item.box.y0 - PAD, w, h].map(px).join(' ')}
                     role="img"
-                    aria-label={describe(item.shape, grid)}
+                    aria-label={describe(item.shape, grid, alike)}
                     className="h-auto max-w-full overflow-visible"
                     style={{ width: `calc(${px(w)} * var(--scale))` }}
                   >
-                    <Shape {...item} />
+                    <Shape {...item} filled={!alike} />
                   </svg>
                 );
               })}
