@@ -74,6 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <nav className="hidden lg:flex items-center bg-slate-100 p-1 rounded-2xl gap-1 tablet:gap-2 tablet:max-[1120px]:[&>button]:px-1">
           <button
             onClick={() => onTabChange('roadmap')}
+            aria-current={currentTab === 'roadmap' ? 'page' : undefined}
             className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-bold rounded-xl transition-all ${
               currentTab === 'roadmap'
                 ? 'bg-white text-indigo-700 shadow-sm'
@@ -85,6 +86,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             onClick={() => onTabChange('lab')}
+            aria-current={currentTab === 'lab' ? 'page' : undefined}
             className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-bold rounded-xl transition-all ${
               currentTab === 'lab'
                 ? 'bg-white text-indigo-700 shadow-sm'
@@ -98,6 +100,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             onClick={() => onTabChange('quiz')}
+            aria-current={currentTab === 'quiz' ? 'page' : undefined}
             className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-bold rounded-xl transition-all ${
               currentTab === 'quiz'
                 ? 'bg-white text-indigo-700 shadow-sm'
@@ -111,6 +114,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             onClick={() => onTabChange('review')}
+            aria-current={currentTab === 'review' ? 'page' : undefined}
             className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-bold rounded-xl transition-all relative ${
               currentTab === 'review'
                 ? 'bg-white text-rose-700 shadow-sm'
@@ -136,6 +140,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               key={tab}
               onClick={() => onTabChange(tab)}
+              aria-current={currentTab === tab ? 'page' : undefined}
               className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 text-xs font-bold rounded-xl transition-all ${
                 currentTab === tab
                   ? 'bg-white text-indigo-700 shadow-sm'
@@ -170,6 +175,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={handleSoundToggle}
             title={soundOn ? '효과음 끄기' : '효과음 켜기'}
+            // The name stays the same and the pressed state tells on from off
+            aria-label="효과음"
+            aria-pressed={soundOn}
             className="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-sm transition-colors border border-slate-200"
           >
             <GameIcon name={soundOn ? 'uiSoundOn' : 'uiSoundOff'} className="h-7 w-7" />
@@ -209,6 +217,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             key={tab}
             onClick={() => onTabChange(tab)}
+            aria-current={currentTab === tab ? 'page' : undefined}
             className={`flex flex-col items-center gap-0.5 rounded-xl px-0.5 py-1 leading-tight whitespace-nowrap ${
               currentTab === tab
                 ? `${tab === 'review' ? 'text-rose-700' : 'text-indigo-700'} bg-white shadow-2xs`
