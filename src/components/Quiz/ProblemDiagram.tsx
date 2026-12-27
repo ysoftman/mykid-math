@@ -21,14 +21,26 @@ import { PrismDiagram } from './PrismDiagram';
 import { RoundSolidDiagram } from './RoundSolidDiagram';
 import { ShapePatternDiagram } from './ShapePatternDiagram';
 
+// Corners of a regular polygon around (100, cy), the first one at the top
+const regularPoints = (n: number, r: number, cy: number) =>
+  Array.from({ length: n }, (_, i) => {
+    const turn = (2 * Math.PI * i) / n;
+    return [100 + r * Math.sin(turn), cy - r * Math.cos(turn)]
+      .map((v) => Number(v.toFixed(2)))
+      .join(',');
+  }).join(' ');
+
+// Each fits a card of 200×180. Their lines of symmetry are counted on the picture, so a shape has to look
+// like what its name says and like nothing else: the regular ones are exact, and the 평행사변형 has two
+// clearly different sides and no corner near a right angle, or it would pass for a 마름모 or a 직사각형.
 const SHAPE_POINTS: Record<SymmetryFigureId, string> = {
   square: '42,30 158,30 158,146 42,146',
   rectangle: '25,55 175,55 175,125 25,125',
-  'equilateral-triangle': '100,24 168,146 32,146',
+  'equilateral-triangle': regularPoints(3, 81, 105),
   'isosceles-triangle': '100,24 150,146 50,146',
   rhombus: '100,35 175,90 100,145 25,90',
-  parallelogram: '52,35 172,35 148,145 28,145',
-  hexagon: '100,22 160,55 160,125 100,158 40,125 40,55',
+  parallelogram: '55,50 185,50 145,130 15,130',
+  hexagon: regularPoints(6, 68, 90),
   trapezoid: '42,35 122,35 174,145 30,145',
 };
 
