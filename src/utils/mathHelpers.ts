@@ -71,6 +71,12 @@ export function josa(n: number | string, particle: keyof typeof VOWEL_FORM): str
 // "이에요" after 3 or 3명, "예요" after 4 or 4개. Only the ending, so a lab can style the number on its own.
 export const copula = (n: number | string) => (josa(n, '이').endsWith('이') ? '이에요' : '예요');
 
+// A reason before what follows from it, with the same choice as 이에요/예요.
+// "60이라서", "75라서", "3명이라서", "4개라서"
+export const because = (n: number | string) => `${n}${copula(n) === '이에요' ? '이라서' : '라서'}`;
+// "30이니까", "4니까", "10명이니까", "5마리니까"
+export const since = (n: number | string) => `${n}${copula(n) === '이에요' ? '이니까' : '니까'}`;
+
 export type Step = [title: string, content: string];
 // Numbers the titles of an explanation; a step that does not apply can be passed as false
 export const steps = (...list: (Step | false)[]) =>
