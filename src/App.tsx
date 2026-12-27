@@ -1,5 +1,6 @@
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { GameHub } from './components/Games/GameHub';
 import { AnglesLab } from './components/Lab/AnglesLab';
 import { AveragesLab } from './components/Lab/AveragesLab';
@@ -82,6 +83,9 @@ export const App: React.FC = () => {
     else setIsScratchPadOpen(true);
   };
 
+  // A screen that fails to draw is left behind by moving to another tab or unit
+  const screenKey = `${currentTab}:${selectedTopicId}`;
+
   const handleSelectTopicFromRoadmap = (topicId: TopicId) => {
     setSelectedTopicId(topicId);
     setCurrentTab('lab'); // First guide to interactive lab, or user can jump to quiz
@@ -105,95 +109,100 @@ export const App: React.FC = () => {
         // up, or the problem up from behind the open pad, which lies over the lower half
         className={`flex-1 max-w-5xl w-full mx-auto px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8 space-y-6 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] ${isScratchPadOpen ? 'sm:pb-[480px]' : 'xl:pb-8'}`}
       >
+        {/* Outside the screen it sits above, so a unit that fails to draw can still be changed */}
         {(currentTab === 'lab' || currentTab === 'quiz') && (
-          <TopicBar
-            view={currentTab}
-            topicId={selectedTopicId}
-            onSelect={setSelectedTopicId}
-            onSwitchView={() => setCurrentTab(currentTab === 'lab' ? 'quiz' : 'lab')}
-          />
+          <ErrorBoundary resetKey={screenKey}>
+            <TopicBar
+              view={currentTab}
+              topicId={selectedTopicId}
+              onSelect={setSelectedTopicId}
+              onSwitchView={() => setCurrentTab(currentTab === 'lab' ? 'quiz' : 'lab')}
+            />
+          </ErrorBoundary>
         )}
 
         {/* View Router */}
-        {currentTab === 'roadmap' && (
-          <Roadmap
-            stats={stats}
-            selectedTopicId={selectedTopicId}
-            onSelectTopic={handleSelectTopicFromRoadmap}
-            onOpenWrongNotes={() => setCurrentTab('review')}
-            onStartQuiz={() => setCurrentTab('quiz')}
-            onDataImported={refreshStats}
-          />
-        )}
+        <ErrorBoundary resetKey={screenKey}>
+          {currentTab === 'roadmap' && (
+            <Roadmap
+              stats={stats}
+              selectedTopicId={selectedTopicId}
+              onSelectTopic={handleSelectTopicFromRoadmap}
+              onOpenWrongNotes={() => setCurrentTab('review')}
+              onStartQuiz={() => setCurrentTab('quiz')}
+              onDataImported={refreshStats}
+            />
+          )}
 
-        {currentTab === 'lab' && (
-          <div className="space-y-6">
-            {/* Interactive Labs per Topic */}
-            {selectedTopicId === 'bigNumbers' && <BigNumbersLab />}
-            {selectedTopicId === 'angles' && <AnglesLab />}
-            {selectedTopicId === 'mulDiv' && <MulDivLab />}
-            {selectedTopicId === 'triangles' && <TrianglesLab />}
-            {selectedTopicId === 'barGraphs' && <BarGraphsLab />}
-            {selectedTopicId === 'relations' && <RelationsLab />}
-            {selectedTopicId === 'fractionAdd' && <FractionAddLab />}
-            {selectedTopicId === 'quads' && <QuadsLab />}
-            {selectedTopicId === 'decimalAdd' && <DecimalAddLab />}
-            {selectedTopicId === 'polygons' && <PolygonsLab />}
-            {selectedTopicId === 'lineGraphs' && <LineGraphsLab />}
-            {selectedTopicId === 'moves' && <MovesLab />}
-            {selectedTopicId === 'mixedOps' && <MixedOpsLab />}
-            {selectedTopicId === 'factors' && <FactorsLab />}
-            {selectedTopicId === 'patterns' && <PatternsLab />}
-            {selectedTopicId === 'fractions' && <FractionsLab />}
-            {selectedTopicId === 'decimals' && <DecimalsLab />}
-            {selectedTopicId === 'geometry' && <GeometryLab />}
-            {selectedTopicId === 'rounding' && <RoundingLab />}
-            {selectedTopicId === 'symmetry' && <SymmetryLab />}
-            {selectedTopicId === 'decimalMul' && <DecimalMulLab />}
-            {selectedTopicId === 'solids' && <SolidsLab />}
-            {selectedTopicId === 'averages' && <AveragesLab />}
-            {selectedTopicId === 'fractionDiv' && <FractionDivLab />}
-            {selectedTopicId === 'prisms' && <PrismsLab />}
-            {selectedTopicId === 'decimalDiv' && <DecimalDivLab />}
-            {selectedTopicId === 'ratios' && <RatiosLab />}
-            {selectedTopicId === 'graphs' && <GraphsLab />}
-            {selectedTopicId === 'volume' && <VolumeLab />}
-            {selectedTopicId === 'blocks' && <BlocksLab />}
-            {selectedTopicId === 'circle' && <CircleLab />}
-            {selectedTopicId === 'roundSolids' && <RoundSolidsLab />}
-          </div>
-        )}
+          {currentTab === 'lab' && (
+            <div className="space-y-6">
+              {/* Interactive Labs per Topic */}
+              {selectedTopicId === 'bigNumbers' && <BigNumbersLab />}
+              {selectedTopicId === 'angles' && <AnglesLab />}
+              {selectedTopicId === 'mulDiv' && <MulDivLab />}
+              {selectedTopicId === 'triangles' && <TrianglesLab />}
+              {selectedTopicId === 'barGraphs' && <BarGraphsLab />}
+              {selectedTopicId === 'relations' && <RelationsLab />}
+              {selectedTopicId === 'fractionAdd' && <FractionAddLab />}
+              {selectedTopicId === 'quads' && <QuadsLab />}
+              {selectedTopicId === 'decimalAdd' && <DecimalAddLab />}
+              {selectedTopicId === 'polygons' && <PolygonsLab />}
+              {selectedTopicId === 'lineGraphs' && <LineGraphsLab />}
+              {selectedTopicId === 'moves' && <MovesLab />}
+              {selectedTopicId === 'mixedOps' && <MixedOpsLab />}
+              {selectedTopicId === 'factors' && <FactorsLab />}
+              {selectedTopicId === 'patterns' && <PatternsLab />}
+              {selectedTopicId === 'fractions' && <FractionsLab />}
+              {selectedTopicId === 'decimals' && <DecimalsLab />}
+              {selectedTopicId === 'geometry' && <GeometryLab />}
+              {selectedTopicId === 'rounding' && <RoundingLab />}
+              {selectedTopicId === 'symmetry' && <SymmetryLab />}
+              {selectedTopicId === 'decimalMul' && <DecimalMulLab />}
+              {selectedTopicId === 'solids' && <SolidsLab />}
+              {selectedTopicId === 'averages' && <AveragesLab />}
+              {selectedTopicId === 'fractionDiv' && <FractionDivLab />}
+              {selectedTopicId === 'prisms' && <PrismsLab />}
+              {selectedTopicId === 'decimalDiv' && <DecimalDivLab />}
+              {selectedTopicId === 'ratios' && <RatiosLab />}
+              {selectedTopicId === 'graphs' && <GraphsLab />}
+              {selectedTopicId === 'volume' && <VolumeLab />}
+              {selectedTopicId === 'blocks' && <BlocksLab />}
+              {selectedTopicId === 'circle' && <CircleLab />}
+              {selectedTopicId === 'roundSolids' && <RoundSolidsLab />}
+            </div>
+          )}
 
-        {currentTab === 'quiz' && (
-          <QuizRunner
-            key={selectedTopicId}
-            topicId={selectedTopicId}
-            onStatsUpdated={refreshStats}
-            onReward={setReward}
-            isScratchPadOpen={isScratchPadOpen}
-            onToggleScratchPad={toggleScratchPad}
-          />
-        )}
+          {currentTab === 'quiz' && (
+            <QuizRunner
+              key={selectedTopicId}
+              topicId={selectedTopicId}
+              onStatsUpdated={refreshStats}
+              onReward={setReward}
+              isScratchPadOpen={isScratchPadOpen}
+              onToggleScratchPad={toggleScratchPad}
+            />
+          )}
 
-        {currentTab === 'review' && (
-          <ReviewNote
-            onClose={() => setCurrentTab('roadmap')}
-            onRefreshStats={refreshStats}
-            onReward={setReward}
-          />
-        )}
+          {currentTab === 'review' && (
+            <ReviewNote
+              onClose={() => setCurrentTab('roadmap')}
+              onRefreshStats={refreshStats}
+              onReward={setReward}
+            />
+          )}
 
-        {currentTab === 'shop' && <Shop stats={stats} onStatsChanged={refreshStats} />}
+          {currentTab === 'shop' && <Shop stats={stats} onStatsChanged={refreshStats} />}
 
-        {currentTab === 'games' && (
-          <GameHub
-            onReward={(r) => {
-              refreshStats();
-              setReward(r);
-            }}
-            onStatsChanged={refreshStats}
-          />
-        )}
+          {currentTab === 'games' && (
+            <GameHub
+              onReward={(r) => {
+                refreshStats();
+                setReward(r);
+              }}
+              onStatsChanged={refreshStats}
+            />
+          )}
+        </ErrorBoundary>
       </main>
 
       {/* Floating ScratchPad Modal */}
