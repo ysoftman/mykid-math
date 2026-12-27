@@ -3,54 +3,323 @@ import { useState } from 'react';
 import { sound } from '../../utils/audio';
 import { GAME_ASSETS } from '../../utils/gameAssets';
 import { GameIcon } from '../GameIcon';
+import { LabConcept } from './LabConcept';
 
 type LabMode = 'congruence' | 'line' | 'point';
 type ShapePose = 'move' | 'flip' | 'turn';
 
+// What each tab is about, in the words of the textbook
+export const SYMMETRY_CONCEPTS: Record<LabMode, { points: string[]; example: string }> = {
+  congruence: {
+    points: [
+      '모양과 크기가 같아서 포개었을 때 완전히 겹치는 두 도형을 합동이라고 해요.',
+      '포개었을 때 겹치는 점, 변, 각이 대응점, 대응변, 대응각이에요.',
+      '대응변의 길이는 서로 같고, 대응각의 크기도 서로 같아요.',
+    ],
+    example: '합동인 두 삼각형에서 변 ㄱㄴ이 5cm이면 대응변 ㄹㅁ도 5cm예요.',
+  },
+  line: {
+    points: [
+      '한 직선을 따라 접어서 완전히 겹치는 도형이 선대칭 도형이에요.',
+      '그 직선을 대칭축이라고 해요. 대칭축은 여러 개일 수도 있어요.',
+      '대칭축은 대응점끼리 이은 선분과 수직으로 만나고, 그 선분을 똑같이 둘로 나눠요.',
+    ],
+    example: '정사각형의 대칭축은 4개, 정삼각형의 대칭축은 3개예요.',
+  },
+  point: {
+    points: [
+      '한 점을 중심으로 180° 돌려서 처음 도형과 완전히 겹치는 도형이 점대칭 도형이에요.',
+      '그 점을 대칭의 중심이라고 해요. 대칭의 중심은 1개뿐이에요.',
+      '대칭의 중심은 대응점끼리 이은 선분을 똑같이 둘로 나눠요.',
+    ],
+    example: '평행사변형은 점대칭 도형이에요. 정삼각형은 점대칭 도형이 아니에요.',
+  },
+};
+
+// What the two tabs with one figure say: above the picture, then under it before and after the button
+export const SYMMETRY_NOTES = {
+  line: {
+    intro:
+      '노란 선이 대칭축이에요. 도형을 대칭축을 따라 접으면 왼쪽 절반과 오른쪽 절반이 완전히 겹쳐요. 접기 전에 점선이 대칭축과 어떻게 만나는지 먼저 살펴보세요.',
+    before:
+      '점선은 대응점끼리 이은 선분이에요. 대칭축과 수직으로 만나고, 같은 표시를 한 두 부분은 길이가 같아요. 대칭축 위의 꼭짓점은 접어도 제자리예요.',
+    after:
+      '도형의 양쪽이 완전히 포개졌어요. 이 선이 대칭축이라는 뜻이에요. 점선은 오른쪽 절반이 있던 자리예요.',
+  },
+  point: {
+    intro:
+      '가운데 노란 점이 대칭의 중심이에요. 도형을 이 점을 중심으로 180° 돌리면 처음 도형과 완전히 겹쳐요. 돌리기 전에 점선이 어디를 지나는지 먼저 살펴보세요.',
+    before:
+      '점선은 대응점끼리 이은 선분이에요. 모두 대칭의 중심을 지나고, 같은 표시를 한 두 부분은 길이가 같아요. 돌릴 때 빨간 점이 어디로 가는지 지켜보세요.',
+    after:
+      '180° 돌렸더니 처음 도형과 완전히 겹쳤어요. 빨간 점은 맞은편 꼭짓점 자리로 갔어요. 점선은 도형이 처음 있던 자리예요.',
+  },
+};
+
 const CONGRUENT_POINTS = '-65,-39 -4,-54 58,-24 38,35 -30,52 -63,8';
-const SYMMETRY_POINTS = [
-  [-150, -66],
-  [-78, -88],
-  [-34, -35],
-  [-53, 24],
-  [-121, 48],
-  [-157, 5],
+
+type Point = [number, number];
+
+// The right half of the figure of the 선대칭 tab, from the top of the axis (x = 0) down to its bottom. The left
+// half is drawn as its mirror image, so the two halves meet on the axis and make one figure.
+export const LINE_HALF: Point[] = [
+  [0, -72],
+  [56, -40],
+  [84, 12],
+  [44, 62],
+  [0, 78],
 ];
-const POINT_SYMMETRY_POINTS = [
-  [-138, -70],
-  [-65, -88],
-  [-29, -31],
-  [-61, 35],
-  [-137, 16],
+// The figure of the 점대칭 tab around its centre (0, 0): a parallelogram, which turns onto itself but has no
+// line to fold it along, so the two ideas stay apart
+export const POINT_FIGURE: Point[] = [
+  [-95, -55],
+  [45, -55],
+  [95, 55],
+  [-45, 55],
 ];
 
-const polygonPoints = (points: number[][]) => points.map(([x, y]) => `${x},${y}`).join(' ');
+// Where the axis and the centre lie in their pictures. The views start at 0 0, so the point a shape is
+// folded or turned around is the same in every browser.
+const LINE_AXIS: Point = [170, 114];
+const POINT_CENTER: Point = [170, 122];
+const MOVING = 'transition-transform duration-700 motion-reduce:transition-none';
 
-// Dashed segments between matching corners, drawn over the shapes so that both ends show
-const matchLines = (points: number[][], turned: boolean) =>
-  points.map(([x, y]) => {
-    const other = { x: 280 - x, y: turned ? 150 - y : 150 + y };
+const pointsOf = (points: Point[]) => points.map(([x, y]) => `${x},${y}`).join(' ');
+
+// Short strokes across the middle of the segment from a to b. Two segments with the same number of strokes
+// are equally long.
+function EqualMarks({ a, b, count }: { a: Point; b: Point; count: number }) {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const [ux, uy] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+  const [mx, my] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  return Array.from({ length: count }, (_, i) => {
+    const along = (i - (count - 1) / 2) * 5;
+    const [x, y] = [mx + ux * along, my + uy * along];
     return (
-      <g key={`${x},${y}`} fill="#ffffff" stroke="#ffffff">
-        <line
-          x1={280 + x}
-          y1={150 + y}
-          x2={other.x}
-          y2={other.y}
-          strokeDasharray="4 4"
-          strokeWidth="1.5"
-        />
-        <circle cx={280 + x} cy={150 + y} r="3.5" />
-        <circle cx={other.x} cy={other.y} r="3.5" />
-      </g>
+      <line
+        key={along}
+        x1={x - uy * 6}
+        y1={y + ux * 6}
+        x2={x + uy * 6}
+        y2={y - ux * 6}
+        strokeWidth="2"
+      />
     );
   });
+}
+
+// One figure with the axis through its middle. Folded, the right half lies on the left half.
+export function LineSymmetryPicture({ folded }: { folded: boolean }) {
+  const [ax, ay] = LINE_AXIS;
+  const right = LINE_HALF.map(([x, y]): Point => [ax + x, ay + y]);
+  const left = LINE_HALF.map(([x, y]): Point => [ax - x, ay + y]);
+  // A corner on the axis is its own match, so only the other corners get a dashed segment
+  const pairs = LINE_HALF.filter(([x]) => x > 0);
+  // The shortest segment gets one stroke on each part and the longest the most, so the marks have room
+  const strokes = (x: number) => pairs.filter(([other]) => other <= x).length;
+  const top = ay + LINE_HALF[0][1];
+  const bottom = ay + (LINE_HALF.at(-1) as Point)[1];
+  return (
+    <svg
+      viewBox="0 0 340 216"
+      role="img"
+      aria-label={
+        folded
+          ? '대칭축을 따라 접은 도형. 오른쪽 절반이 왼쪽 절반 위에 완전히 포개졌고, 오른쪽 절반이 있던 자리는 점선으로 남아 있어요.'
+          : `대칭축이 가운데를 지나는 도형 하나. 왼쪽 절반과 오른쪽 절반이 대칭축에서 맞닿아 있고, 대응점끼리 이은 점선 ${pairs.length}개가 대칭축과 수직으로 만나요.`
+      }
+      className="mx-auto block w-full max-w-md tablet:max-w-xl"
+    >
+      <polygon
+        points={pointsOf(left)}
+        fill="#06b6d4"
+        fillOpacity="0.84"
+        stroke="#a5f3fc"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      {/* Where the right half lay, so that the folded figure still reads as one figure folded in half */}
+      {folded && (
+        <polygon
+          points={pointsOf(right)}
+          fill="none"
+          stroke="#fecdd3"
+          strokeWidth="2"
+          strokeDasharray="6 5"
+        />
+      )}
+      <polygon
+        points={pointsOf(right)}
+        fill="#fb7185"
+        fillOpacity="0.75"
+        stroke="#ffe4e6"
+        strokeWidth="3"
+        strokeLinejoin="round"
+        style={{ transform: `scaleX(${folded ? -1 : 1})`, transformOrigin: `${ax}px ${ay}px` }}
+        className={MOVING}
+      />
+      {!folded &&
+        pairs.map(([x, y]) => (
+          <g key={y} fill="#ffffff" stroke="#ffffff">
+            <line
+              x1={ax - x}
+              y1={ay + y}
+              x2={ax + x}
+              y2={ay + y}
+              strokeDasharray="4 4"
+              strokeWidth="1.5"
+            />
+            {/* The right angle where the segment meets the axis */}
+            <path d={`M ${ax + 9} ${ay + y} v -9 h -9`} fill="none" strokeWidth="1.5" />
+            <EqualMarks a={[ax - x, ay + y]} b={[ax, ay + y]} count={strokes(x)} />
+            <EqualMarks a={[ax, ay + y]} b={[ax + x, ay + y]} count={strokes(x)} />
+            <circle cx={ax - x} cy={ay + y} r="3.5" />
+            <circle cx={ax + x} cy={ay + y} r="3.5" />
+          </g>
+        ))}
+      <line x1={ax} y1={top - 16} x2={ax} y2={bottom + 16} stroke="#fbbf24" strokeWidth="3" />
+      <text x={ax} y={top - 24} fill="#fde68a" fontSize="14" textAnchor="middle">
+        대칭축
+      </text>
+    </svg>
+  );
+}
+
+// One figure with the centre inside it. Turned by 180°, it lies on the dashed outline of its first place.
+export function PointSymmetryPicture({ turned }: { turned: boolean }) {
+  const [cx, cy] = POINT_CENTER;
+  const corners = POINT_FIGURE.map(([x, y]): Point => [cx + x, cy + y]);
+  const [markX, markY] = corners[0];
+  const half = corners.length / 2;
+  // Each corner with the one across the centre
+  const pairs = corners
+    .slice(0, half)
+    .map((corner, i): [Point, Point] => [corner, corners[i + half]]);
+  const turn = {
+    transform: `rotate(${turned ? 180 : 0}deg)`,
+    transformOrigin: `${cx}px ${cy}px`,
+  };
+  const labelY = cy + Math.min(...POINT_FIGURE.map(([, y]) => y)) - 16;
+  return (
+    <svg
+      viewBox="0 0 340 244"
+      role="img"
+      aria-label={
+        turned
+          ? '대칭의 중심으로 180도 돌린 평행사변형. 처음 자리를 나타내는 점선과 완전히 겹치고, 빨간 점은 맞은편 꼭짓점 자리로 갔어요.'
+          : `대칭의 중심이 가운데에 있는 평행사변형 하나. 마주 보는 꼭짓점끼리 이은 점선 ${pairs.length}개가 모두 대칭의 중심을 지나요. 꼭짓점 하나에 빨간 점이 있어요.`
+      }
+      className="mx-auto block w-full max-w-md tablet:max-w-xl"
+    >
+      <polygon
+        points={pointsOf(corners)}
+        fill="#06b6d4"
+        fillOpacity="0.84"
+        stroke="#0e7490"
+        strokeWidth="2"
+        strokeLinejoin="round"
+        style={turn}
+        className={MOVING}
+      />
+      {/* The first place of the figure and of its red dot. The turned figure looks the same as before, so
+          these and the dot show that it did turn. */}
+      {turned && (
+        <>
+          <polygon
+            points={pointsOf(corners)}
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="2"
+            strokeDasharray="7 5"
+          />
+          <circle
+            cx={markX}
+            cy={markY}
+            r="11"
+            fill="none"
+            stroke="#fca5a5"
+            strokeWidth="2"
+            strokeDasharray="3 3"
+          />
+        </>
+      )}
+      {!turned &&
+        pairs.map(([a, b], i) => (
+          <g key={a.join()} fill="#ffffff" stroke="#ffffff">
+            <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} strokeDasharray="4 4" strokeWidth="1.5" />
+            <EqualMarks a={a} b={[cx, cy]} count={i + 1} />
+            <EqualMarks a={[cx, cy]} b={b} count={i + 1} />
+            <circle cx={a[0]} cy={a[1]} r="3.5" />
+            <circle cx={b[0]} cy={b[1]} r="3.5" />
+          </g>
+        ))}
+      <circle
+        cx={markX}
+        cy={markY}
+        r="7"
+        fill="#ef4444"
+        stroke="#ffffff"
+        strokeWidth="2"
+        style={turn}
+        className={MOVING}
+      />
+      <circle cx={cx} cy={cy} r="7" fill="#fbbf24" />
+      <circle cx={cx} cy={cy} r="18" fill="none" stroke="#fbbf24" strokeDasharray="3 4" />
+      <line x1={cx} y1={labelY + 5} x2={cx} y2={cy - 20} stroke="#fbbf24" strokeWidth="1.5" />
+      <text x={cx} y={labelY} fill="#fde68a" fontSize="14" textAnchor="middle">
+        대칭의 중심
+      </text>
+    </svg>
+  );
+}
+
+// The text and the button under a picture, before and after the button is pressed. The two texts lie in the
+// same place, and so do the two names of the button. The one that is not shown keeps its room, so the
+// picture above does not jump while it folds or turns.
+function PictureControls({
+  notes,
+  names,
+  done,
+  onPress,
+}: {
+  notes: { before: string; after: string };
+  names: [string, string];
+  done: boolean;
+  onPress: () => void;
+}) {
+  const shown = (yes: boolean) => `col-start-1 row-start-1 ${yes ? '' : 'invisible'}`;
+  return (
+    <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="grid text-sm text-slate-600">
+        <p className={`self-center ${shown(!done)}`}>{notes.before}</p>
+        <p className={`flex items-center gap-2 ${shown(done)}`}>
+          <GameIcon name="symSuccess" className="h-10 w-10" />
+          {notes.after}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          sound.playSwish();
+          onPress();
+        }}
+        className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-cyan-700 active:scale-95"
+      >
+        <GameIcon name="uiUndo" />
+        <span className="grid text-center">
+          <span className={shown(!done)}>{names[0]}</span>
+          <span className={shown(done)}>{names[1]}</span>
+        </span>
+      </button>
+    </div>
+  );
+}
 
 export const SymmetryLab: React.FC = () => {
   const [mode, setMode] = useState<LabMode>('congruence');
   const [pose, setPose] = useState<ShapePose>('turn');
   const [lineFolded, setLineFolded] = useState(false);
-  const [pointFolded, setPointFolded] = useState(false);
+  const [pointTurned, setPointTurned] = useState(false);
 
   const modeButton = (id: LabMode, title: string) => (
     <button
@@ -96,6 +365,11 @@ export const SymmetryLab: React.FC = () => {
         </div>
       </div>
 
+      <LabConcept
+        points={SYMMETRY_CONCEPTS[mode].points}
+        example={SYMMETRY_CONCEPTS[mode].example}
+      />
+
       {mode === 'congruence' && (
         <div className="space-y-5">
           <div className="rounded-xl border border-cyan-100 bg-cyan-50 p-4">
@@ -104,9 +378,9 @@ export const SymmetryLab: React.FC = () => {
               모양과 크기가 같으면 합동이에요
             </h4>
             <p className="mt-1 text-sm leading-relaxed text-cyan-900">
-              두 도형은 방향이 달라도 옮기거나 뒤집거나 돌려서 완전히 포개지면 합동이에요. 포개었을
-              때 겹치는 꼭짓점을 대응점, 겹치는 변을 대응변, 겹치는 각을 대응각이라고 해요. 대응변의
-              길이와 대응각의 크기는 서로 같아요.
+              놓인 방향이 달라도 옮기거나, 뒤집거나, 돌려서 완전히 포개지면 합동이에요. 아래
+              버튼으로 도형 나를 놓는 방법을 바꾸어 보세요. 어떻게 놓아도 도형 가와 모양과 크기가
+              같아요.
             </p>
           </div>
 
@@ -187,7 +461,7 @@ export const SymmetryLab: React.FC = () => {
               </svg>
             </div>
             <p className="text-center text-sm font-semibold text-slate-600">
-              방향이 바뀌어도 변의 길이와 도형의 크기는 그대로예요.
+              놓인 방향이 바뀌어도 변의 길이와 각의 크기는 그대로예요.
             </p>
           </div>
         </div>
@@ -201,64 +475,20 @@ export const SymmetryLab: React.FC = () => {
               선대칭은 선을 따라 접으면 포개져요
             </h4>
             <p className="mt-1 text-sm leading-relaxed text-cyan-900">
-              노란 선이 대칭축이에요. 대응점끼리 이은 선분은 대칭축과 수직으로 만나고, 대칭축이 그
-              선분을 똑같이 둘로 나눠요. 대칭축은 도형에 따라 여러 개일 수 있어요. 정사각형은 4개,
-              정삼각형은 3개, 정육각형은 6개예요.
+              {SYMMETRY_NOTES.line.intro}
             </p>
           </div>
 
           <div className="overflow-hidden rounded-2xl bg-slate-900 p-3 sm:p-5">
-            <svg
-              viewBox="110 24 340 196"
-              role="img"
-              aria-label="대칭축을 기준으로 좌우가 서로 거울처럼 대응하는 도형"
-              className="mx-auto block w-full max-w-md tablet:max-w-xl"
-            >
-              <g transform="translate(280 150)">
-                <polygon
-                  points={polygonPoints(SYMMETRY_POINTS)}
-                  fill="#06b6d4"
-                  fillOpacity="0.84"
-                  stroke="#a5f3fc"
-                  strokeWidth="3"
-                />
-              </g>
-              <g transform={`translate(280 150) ${lineFolded ? '' : 'scale(-1 1)'}`}>
-                <polygon
-                  points={polygonPoints(SYMMETRY_POINTS)}
-                  fill="#fb7185"
-                  fillOpacity="0.75"
-                  stroke="#ffe4e6"
-                  strokeWidth="3"
-                />
-              </g>
-              {!lineFolded && matchLines(SYMMETRY_POINTS, false)}
-              <line x1="280" y1="46" x2="280" y2="214" stroke="#fbbf24" strokeWidth="3" />
-              <text x="280" y="39" fill="#fde68a" fontSize="14" textAnchor="middle">
-                대칭축
-              </text>
-            </svg>
+            <LineSymmetryPicture folded={lineFolded} />
           </div>
 
-          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-            <p className="flex items-center gap-2 text-sm text-slate-600">
-              {lineFolded && <GameIcon name="symSuccess" className="h-10 w-10" />}
-              {lineFolded
-                ? '양쪽 도형이 포개졌어요. 이 선이 대칭축이라는 뜻이에요.'
-                : '점선은 대응점끼리 이은 선분이에요. 대칭축과 수직으로 만나고, 대칭축까지의 거리가 양쪽에서 같아요.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                sound.playSwish();
-                setLineFolded((folded) => !folded);
-              }}
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-cyan-700 active:scale-95"
-            >
-              <GameIcon name="uiUndo" />
-              {lineFolded ? '다시 펼치기' : '축을 따라 접어 보기'}
-            </button>
-          </div>
+          <PictureControls
+            notes={SYMMETRY_NOTES.line}
+            names={['축을 따라 접어 보기', '다시 펼치기']}
+            done={lineFolded}
+            onPress={() => setLineFolded((folded) => !folded)}
+          />
         </div>
       )}
 
@@ -270,72 +500,29 @@ export const SymmetryLab: React.FC = () => {
               점대칭은 한 점을 중심으로 180° 돌려요
             </h4>
             <p className="mt-1 text-sm leading-relaxed text-cyan-900">
-              가운데 노란 점이 대칭의 중심이에요. 대응점끼리 이은 선분은 대칭의 중심을 지나고,
-              대칭의 중심에서 두 대응점까지의 거리는 같아요.
+              {SYMMETRY_NOTES.point.intro}
             </p>
           </div>
 
           <div className="overflow-hidden rounded-2xl bg-slate-900 p-3 sm:p-5">
-            <svg
-              viewBox="130 50 300 200"
-              role="img"
-              aria-label="중심을 기준으로 180도 돌리면 포개지는 점대칭 도형"
-              className="mx-auto block w-full max-w-md tablet:max-w-xl"
-            >
-              <g transform="translate(280 150)">
-                <polygon
-                  points={polygonPoints(POINT_SYMMETRY_POINTS)}
-                  fill="#06b6d4"
-                  fillOpacity="0.84"
-                  stroke="#a5f3fc"
-                  strokeWidth="3"
-                />
-              </g>
-              <g transform={`translate(280 150) ${pointFolded ? '' : 'rotate(180)'}`}>
-                <polygon
-                  points={polygonPoints(POINT_SYMMETRY_POINTS)}
-                  fill="#fbbf24"
-                  fillOpacity="0.6"
-                  stroke="#fef3c7"
-                  strokeWidth="3"
-                />
-              </g>
-              {!pointFolded && matchLines(POINT_SYMMETRY_POINTS, true)}
-              <circle cx="280" cy="150" r="7" fill="#fbbf24" />
-              <circle cx="280" cy="150" r="18" fill="none" stroke="#fbbf24" strokeDasharray="3 4" />
-              <text x="290" y="104" fill="#fde68a" fontSize="14" textAnchor="middle">
-                대칭의 중심
-              </text>
-            </svg>
+            <PointSymmetryPicture turned={pointTurned} />
           </div>
 
-          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-            <p className="flex items-center gap-2 text-sm text-slate-600">
-              {pointFolded && <GameIcon name="symSuccess" className="h-10 w-10" />}
-              {pointFolded
-                ? '두 도형이 포개졌어요. 이 점을 중심으로 180° 돌렸어요.'
-                : '점선은 대응점끼리 이은 선분이에요. 모두 대칭의 중심을 지나고, 중심이 선분을 똑같이 둘로 나눠요.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                sound.playSwish();
-                setPointFolded((folded) => !folded);
-              }}
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-cyan-700 active:scale-95"
-            >
-              <GameIcon name="uiUndo" />
-              {pointFolded ? '다시 돌려 보기' : '180° 돌려 포개기'}
-            </button>
-          </div>
+          <PictureControls
+            notes={SYMMETRY_NOTES.point}
+            names={['180° 돌려 보기', '처음으로 되돌리기']}
+            done={pointTurned}
+            onPress={() => setPointTurned((turned) => !turned)}
+          />
         </div>
       )}
 
       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
         <GameIcon name="uiBulb" className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
-          <strong>기억해요:</strong> 선대칭은 대칭축을 따라 접고, 점대칭은 대칭의 중심을 기준으로
-          180° 돌려서 확인해요. 두 경우 모두 도형끼리 합동이에요.
+          <strong>기억해요:</strong> 선대칭 도형은 대칭축을 따라 접어서, 점대칭 도형은 대칭의
+          중심으로 180° 돌려서 확인해요. 점대칭 도형이 모두 선대칭 도형인 것은 아니에요. 점대칭 탭의
+          평행사변형은 180° 돌리면 완전히 겹치지만, 어떻게 접어도 완전히 겹치지 않아요.
         </p>
       </div>
     </section>
