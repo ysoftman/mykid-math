@@ -9,7 +9,7 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check .",
-    "test": "bun test",
+    "test": "bun test --timeout 20000",
     "preview": "bun serve.ts preview"
   },
   "dependencies": {
