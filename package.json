@@ -25,6 +25,6 @@
     "@types/react-dom": "^19.2.7",
     "bun-plugin-tailwind": "^0.1.2",
     "tailwindcss": "^4.3.3",
-    "typescript": "~6.0.2"
+    "typescript": "~7.1.2"
   }
 }
