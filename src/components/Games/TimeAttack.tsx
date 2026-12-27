@@ -35,6 +35,29 @@ interface TimeAttackProps {
 type Phase = 'ready' | 'playing' | 'done';
 type Feedback = { correct: boolean; answer: string };
 
+// How the last answer went. It lies right over the next problem, so a wrong answer says whose answer it gives.
+export const AnswerFeedback: React.FC<{ feedback: Feedback }> = ({ feedback }) => (
+  <div
+    role="status"
+    className={`text-sm font-bold px-3 py-2 rounded-2xl ${
+      feedback.correct
+        ? 'bg-emerald-50 text-emerald-900 border border-emerald-200'
+        : 'bg-rose-50 text-rose-900 border border-rose-200'
+    }`}
+  >
+    {feedback.correct ? (
+      <>
+        <GameIcon name="uiCorrect" /> 정답!
+      </>
+    ) : (
+      <>
+        <GameIcon name="uiCross" />{' '}
+        <MathText text={`아쉬워요! 앞 문제의 정답은 ${feedback.answer}`} />
+      </>
+    )}
+  </div>
+);
+
 // Saves the right answers of a game that is left in the middle, and empties their count, so that leaving
 // twice (the page goes, then the screen with it) saves them once. Says whether there was anything to save.
 export function saveLeftGame(unsaved: { current: number }): boolean {
@@ -233,25 +256,8 @@ export const TimeAttack: React.FC<TimeAttackProps> = ({
         </div>
       </div>
 
-      {feedback && (
-        <div
-          className={`text-sm font-bold px-3 py-2 rounded-2xl ${
-            feedback.correct
-              ? 'bg-emerald-50 text-emerald-900 border border-emerald-200'
-              : 'bg-rose-50 text-rose-900 border border-rose-200'
-          }`}
-        >
-          {feedback.correct ? (
-            <>
-              <GameIcon name="uiCorrect" /> 정답!
-            </>
-          ) : (
-            <>
-              <GameIcon name="uiCross" /> <MathText text={`아쉬워요! 정답은 ${feedback.answer}`} />
-            </>
-          )}
-        </div>
-      )}
+      {/* Keyed so that every answer is a new message to a screen reader, even after the same result */}
+      {feedback && <AnswerFeedback key={solvedCount} feedback={feedback} />}
 
       <div ref={problemBoxRef}>
         <GameProblem
